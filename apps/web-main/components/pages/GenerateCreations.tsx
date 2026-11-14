@@ -282,10 +282,10 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
         event.stopPropagation();
         const asList = aria === '列表视图';
         setListView(asList);
-        // 高亮滑块由容器的 --seg-index 控制（0=工作台，1=列表，2=网格）；不跟着点的一侧走，
+        // 高亮滑块由容器的 --seg-index 控制（0=列表，1=网格）；不跟着点的一侧走，
         // 用户看到的就是「按钮没反应」，所以这里连 class / aria 一起同步。
         const seg = (event.target as HTMLElement).closest('.generate-toolbar-seg') as HTMLElement | null;
-        seg?.style.setProperty('--seg-index', asList ? '1' : '2');
+        seg?.style.setProperty('--seg-index', asList ? '0' : '1');
         for (const button of seg ? [...seg.querySelectorAll<HTMLButtonElement>('button')] : []) {
           const active = button.getAttribute('aria-label') === aria;
           button.classList.toggle('is-active', active);

@@ -324,9 +324,9 @@ export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}
                     <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path>
                   </svg>
                 </button>
-                <div className="generate-toolbar-seg" style={{ "--seg-index": "1" } as React.CSSProperties}>
+                <WorkbenchToggle />
+                <div className="generate-toolbar-seg" style={{ "--seg-index": "0" } as React.CSSProperties}>
                   <i className="generate-toolbar-seg-pill" aria-hidden="true"></i>
-                  <WorkbenchToggle />
                   <button className="is-active" type="button" aria-label="列表视图" aria-pressed="true">
                     <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-layout-list" aria-hidden="true">
                       <rect width={7} height={7} x="3" y="3" rx="1"></rect>
