@@ -6,7 +6,7 @@
 import * as React from 'react';
 import type { ToolbarCounts } from './GenerateImageContent';
 import { AudioTour } from './AudioTour';
-import { WorkbenchBar, WorkbenchToggle } from './GenerateWorkbench';
+import { WorkbenchToggle } from './GenerateWorkbench';
 
 export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}) {
   const c = { works: counts?.works ?? 0, templates: counts?.templates ?? 0, expired: counts?.expired ?? 0 };
@@ -378,7 +378,6 @@ export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}
             </div>
           </div>
           <div className="AudioCreations_playerHost__G5eHT"></div>
-          <WorkbenchBar mediaType="audio" />
         </main>
       </div>
     </>

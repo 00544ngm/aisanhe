@@ -1,4 +1,4 @@
-/*
+﻿/*
  * 濠㈣泛绉撮崺銏ゆ偋閸綆娲柣鈺傜墬閻楀崬顕ｈ箛銉х**闁告瑯浜ｉ々顐︽儎閺嶇數绀夊☉鎾崇У閺佸ジ宕㈤悢濂夋綏闊浂鍋嗛崣?CSS**闁? *
  * 闁告鍠庨～?/css/*.css 闁哄嫷鍨划鐘电棯婢跺摜鐟愰柟鑸垫尭閸╁矂鎯冮崟顒€鈪甸柛鏍ф噸妤犲洭鎮ч埡瀣闁衡偓閻熸壆鏆婂ù鍏艰壘閵囨垿宕?闊浂鍋嗛崣搴ｂ偓闈涙贡閸?闁汇劌瀚崜鐗堢▕婢舵稓绀? * 闁圭鍋撳ù鐘劜婢у秹寮垫径澶嬪弿婵繐缍侀崗姗€寮ㄩ幑鎰闂佹彃鐭夌槐婵嬬嵁鐠虹儤韬?app/layout.tsx 闂佹彃鏈〒鍫曞触鎼粹€愁潱閺夌偛顫曢埀? *
  * 闁宠法濯寸粭?闁轰焦鐟ㄩ鍕晬濮樺磭绠归梺?*濞戞挸绉烽々?*闁告绮弫?`.generate-prompt-box` / `.generate-prompt-textarea`
@@ -458,70 +458,13 @@ html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active .gene
 /* ---------- 生成页左侧：移除「底部」布局切换按钮 ---------- */
 .generate-side-panel .generate-layout-toggle{display:none!important}
 
-/* ---------- 编辑工作台：左栏让位，作品区铺满 ---------- */
-.generate-shell[data-workbench='on']{grid-template-columns:minmax(0,1fr)!important}
-.generate-shell[data-workbench='on']>.generate-left-col{display:none!important}
 
-.generate-workbench{
-  position:absolute;
-  left:50%;
-  bottom:22px;
-  transform:translateX(-50%);
-  width:min(940px,calc(100% - 48px));
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-  padding:14px 16px 10px;
-  border:1px solid rgba(0,0,0,.07);
-  border-radius:26px;
-  background:#fff;
-  box-shadow:0 14px 44px rgba(20,20,24,.14),0 2px 6px rgba(20,20,24,.06);
-  z-index:20;
+/* ---------- 底部面板：用的是线上原本的 composer 布局，这里只补两处收口 ---------- */
+/* 1) 面板贴底时，作品区底部留出空间，最后一行作品不会被卡片压住 */
+.generate-shell[data-layout='composer'] .generate-main-scroll-area{
+  padding-bottom:calc(var(--generate-composer-h,205px) + 40px)!important;
 }
-.generate-shell[data-workbench='on'] .generate-main-scroll-area{padding-bottom:150px}
-
-/* 第一行：输入区（无边框，像对话输入框） */
-.generate-workbench-input{
-  width:100%;height:42px;padding:0 6px;
-  border:0;outline:none;background:transparent;
-  font-size:15px;color:#16161a;
+/* 2) 滑块里的「底部面板」按钮不要独立底色，选中态交给滑块 */
+.generate-toolbar-seg button[aria-label='底部面板']{
+  background:transparent!important;border:0!important;box-shadow:none!important;
 }
-.generate-workbench-input::placeholder{color:#9a9aa2}
-.generate-workbench-input:disabled{cursor:not-allowed;color:#b6b6be}
-
-/* 第二行：作品 / 修改方式 / 发送 */
-.generate-workbench-tools{display:flex;align-items:center;gap:8px;padding:2px 2px 2px}
-.generate-workbench-picked{
-  display:inline-flex;align-items:center;gap:6px;
-  height:32px;padding:0 12px;border-radius:999px;flex:none;
-  border:1px solid rgba(0,0,0,.1);
-  font-size:12px;color:#494950;
-  max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
-.generate-workbench-picked-dot{width:7px;height:7px;border-radius:50%;background:var(--site-accent,#ee4bad);flex:none}
-.generate-workbench-modes{display:flex;gap:6px;flex:none}
-.generate-workbench-modes button{
-  height:32px;padding:0 12px;border-radius:999px;cursor:pointer;
-  border:1px solid rgba(0,0,0,.1);
-  background:#fff;color:#494950;
-  font-size:12px;line-height:1;
-  transition:background .15s ease,border-color .15s ease,color .15s ease;
-}
-.generate-workbench-modes button:hover{background:#f6f6f8}
-.generate-workbench-modes button.is-active{
-  border-color:var(--site-accent,#ee4bad);
-  color:#b3165f;
-  background:color-mix(in srgb,var(--site-accent,#ee4bad) 14%,#fff);
-}
-.generate-workbench-spacer{flex:1 1 auto}
-.generate-workbench-submit{
-  flex:none;width:38px;height:38px;border-radius:50%;cursor:pointer;
-  border:0;display:inline-flex;align-items:center;justify-content:center;
-  color:#fff;background:#16161a;
-  transition:opacity .15s ease,background .15s ease;
-}
-.generate-workbench-submit:disabled{background:#ededf0;color:#b6b6be;cursor:not-allowed}
-
-/* 滑块里的工作台按钮：不要独立底色，靠滑块表示选中 */
-.generate-toolbar-seg button[aria-label='编辑工作台']{background:transparent!important;border:0!important;box-shadow:none!important}
-

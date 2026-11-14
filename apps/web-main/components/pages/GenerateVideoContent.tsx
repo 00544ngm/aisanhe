@@ -6,7 +6,7 @@
 import * as React from 'react';
 import type { ToolbarCounts } from './GenerateImageContent';
 import { GenerateCreations } from './GenerateCreations';
-import { WorkbenchBar, WorkbenchToggle } from './GenerateWorkbench';
+import { WorkbenchToggle } from './GenerateWorkbench';
 
 export function GenerateVideoContent({ counts }: { counts?: ToolbarCounts } = {}) {
   const c = { works: counts?.works ?? 0, templates: counts?.templates ?? 0, expired: counts?.expired ?? 0 };
@@ -1127,7 +1127,6 @@ export function GenerateVideoContent({ counts }: { counts?: ToolbarCounts } = {}
               </div>
             </div>
           </div>
-          <WorkbenchBar mediaType="video" />
         </main>
       </div>
     </>

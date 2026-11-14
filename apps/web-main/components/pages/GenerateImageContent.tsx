@@ -5,7 +5,7 @@
  
 import * as React from 'react';
 import { GenerateCreations } from './GenerateCreations';
-import { WorkbenchBar, WorkbenchToggle } from './GenerateWorkbench';
+import { WorkbenchToggle } from './GenerateWorkbench';
 
 /** 工具栏计数由服务端按当前账号统计后传入（旧版是从线上 DOM 抄死的 1081/28/3899）。 */
 export type ToolbarCounts = { works?: number; templates?: number; expired?: number };
@@ -433,7 +433,6 @@ export function GenerateImageContent({ counts }: { counts?: ToolbarCounts } = {}
               </div>
             </div>
           </div>
-          <WorkbenchBar mediaType="image" />
         </main>
       </div>
     </>
