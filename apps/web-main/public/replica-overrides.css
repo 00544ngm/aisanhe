@@ -1,4 +1,4 @@
-﻿/*
+/*
  * 濠㈣泛绉撮崺銏ゆ偋閸綆娲柣鈺傜墬閻楀崬顕ｈ箛銉х**闁告瑯浜ｉ々顐︽儎閺嶇數绀夊☉鎾崇У閺佸ジ宕㈤悢濂夋綏闊浂鍋嗛崣?CSS**闁? *
  * 闁告鍠庨～?/css/*.css 闁哄嫷鍨划鐘电棯婢跺摜鐟愰柟鑸垫尭閸╁矂鎯冮崟顒€鈪甸柛鏍ф噸妤犲洭鎮ч埡瀣闁衡偓閻熸壆鏆婂ù鍏艰壘閵囨垿宕?闊浂鍋嗛崣搴ｂ偓闈涙贡閸?闁汇劌瀚崜鐗堢▕婢舵稓绀? * 闁圭鍋撳ù鐘劜婢у秹寮垫径澶嬪弿婵繐缍侀崗姗€寮ㄩ幑鎰闂佹彃鐭夌槐婵嬬嵁鐠虹儤韬?app/layout.tsx 闂佹彃鏈〒鍫曞触鎼粹€愁潱閺夌偛顫曢埀? *
  * 闁宠法濯寸粭?闁轰焦鐟ㄩ鍕晬濮樺磭绠归梺?*濞戞挸绉烽々?*闁告绮弫?`.generate-prompt-box` / `.generate-prompt-textarea`
@@ -429,19 +429,18 @@ html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active .gene
   [class*="nav-menu-in"]{animation:none!important}
 }
 
-/* ---------- 生成页左侧：媒体类型 tab 常驻展开（原来悬停才滑出文字、还会挤动旁边的 tab） ---------- */
-.generate-side-panel .generate-media-menu{
-  flex:1 1 auto!important;
-  width:100%!important;
-  min-width:0!important;
-}
+/* ---------- 生成页：媒体类型 tab 常驻展开（原来悬停才滑出文字、还会挤动旁边的 tab） ---------- */
+/* 两种布局都适用：图标 + 文字一直显示，宽度固定，鼠标划过不弹、不挤 */
 .generate-side-panel .generate-media-tab{
-  flex:1 1 0!important;
+  flex:0 0 auto!important;
   width:auto!important;
   min-width:0!important;
-  padding:0 8px!important;
+  padding:0 10px!important;
   gap:6px;
   justify-content:center;
+}
+.generate-side-panel .generate-media-tab:hover{
+  flex:0 0 auto!important;
 }
 .generate-side-panel .generate-media-tab .generate-media-tab-titleclip{
   display:inline-flex!important;
@@ -453,6 +452,16 @@ html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active .gene
   transform:none!important;
   opacity:1!important;
   width:auto!important;
+}
+
+/* 只有「面板在左侧」时才把整行铺满、四个 tab 等分；贴底时那格很窄，等分会挤成一团 */
+.generate-side-panel[data-layout='sidebar'] .generate-media-menu{
+  flex:1 1 auto!important;
+  width:100%!important;
+  min-width:0!important;
+}
+.generate-side-panel[data-layout='sidebar'] .generate-media-tab{
+  flex:1 1 0!important;
 }
 
 /* ---------- 生成页左侧：移除「底部」布局切换按钮 ---------- */
