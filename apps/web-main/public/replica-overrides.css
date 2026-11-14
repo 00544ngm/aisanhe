@@ -431,27 +431,39 @@ html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active .gene
 
 /* ---------- 生成页：媒体类型 tab 常驻展开（原来悬停才滑出文字、还会挤动旁边的 tab） ---------- */
 /* 两种布局都适用：图标 + 文字一直显示，宽度固定，鼠标划过不弹、不挤 */
-.generate-side-panel .generate-media-tab{
+.generate-side-panel .generate-media-menu button.generate-media-tab{
   flex:0 0 auto!important;
   width:auto!important;
   min-width:0!important;
+  max-width:none!important;
   padding:0 10px!important;
   gap:6px;
   justify-content:center;
 }
-.generate-side-panel .generate-media-tab:hover{
+.generate-side-panel .generate-media-menu button.generate-media-tab:hover{
   flex:0 0 auto!important;
+  width:auto!important;
+  min-width:0!important;
 }
+/* 关键：原来 titleclip 是 absolute + inset:0 的浮层，文字不占布局宽度，
+   只把文字显示出来就会在 29px 的按钮里往外溢、糊成一片。
+   这里把它拉回文档流，按钮才会按「图标 + 文字」自己撑开。 */
 .generate-side-panel .generate-media-tab .generate-media-tab-titleclip{
+  position:static!important;
+  inset:auto!important;
+  z-index:auto!important;
+  pointer-events:auto!important;
   display:inline-flex!important;
   width:auto!important;
   overflow:visible!important;
+  border-radius:0!important;
 }
 .generate-side-panel .generate-media-tab .generate-media-tab-title{
   position:static!important;
   transform:none!important;
   opacity:1!important;
   width:auto!important;
+  padding:0 4px!important;
 }
 
 /* 只有「面板在左侧」时才把整行铺满、四个 tab 等分；贴底时那格很窄，等分会挤成一团 */
@@ -460,7 +472,7 @@ html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active .gene
   width:100%!important;
   min-width:0!important;
 }
-.generate-side-panel[data-layout='sidebar'] .generate-media-tab{
+.generate-side-panel[data-layout='sidebar'] .generate-media-menu button.generate-media-tab{
   flex:1 1 0!important;
 }
 
