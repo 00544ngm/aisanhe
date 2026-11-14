@@ -572,3 +572,17 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 .generate-toolbar-seg button[aria-label='底部面板']{
   background:transparent!important;border:0!important;box-shadow:none!important;
 }
+
+/* ---------- 空间页入场动画：粒子字标 ---------- */
+.canvas-intro-particles{
+  position:relative;
+  width:100%;
+  height:236px;
+}
+.canvas-intro-particles>canvas{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:block;
+}

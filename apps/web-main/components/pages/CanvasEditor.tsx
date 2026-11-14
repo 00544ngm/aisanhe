@@ -19,6 +19,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { AdminSelect } from './AdminSelect';
+import { CanvasIntroParticles } from './CanvasIntroParticles';
 import { CANVAS_CSS } from './canvas-editor/style';
 import {
   Props,
@@ -54,6 +55,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
   const router = useRouter();
   const rf = useReactFlow();
   const [msg, setMsg] = React.useState<string | null>(null);
+  // 空空间入场动画：进空间就播；用户第一次按下（点卡片或空白处）就收起来。
+  const [introPlaying, setIntroPlaying] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [_dirty, setDirty] = React.useState(false);
   const [running, setRunning] = React.useState(false);
@@ -1404,11 +1407,13 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                  .canvas-empty-cards 用 display:contents 让 4 张卡直接落到网格上，
                  每张卡用 grid-area 定位（1/1、2/1、1/3、2/3）。
                  官方 headline 里其实是一块 468x236 的 <canvas> 动画，这里降级为文字。 */
-              <div className="canvas-empty-root" data-canvas-empty="1" data-panel-open={leftOpen ? 'true' : 'false'} data-ai-open={aiOpen ? 'true' : 'false'}>
+              <div className="canvas-empty-root" data-canvas-empty="1" data-panel-open={leftOpen ? 'true' : 'false'} data-ai-open={aiOpen ? 'true' : 'false'} onPointerDownCapture={() => setIntroPlaying(false)} onClickCapture={() => setIntroPlaying(false)}>
                 <div className="canvas-empty-content">
                   <div className="canvas-empty-headline">
                     {dropping ? (
                       <p className="canvas-empty-headline__sub">松开即可放入素材</p>
+                    ) : introPlaying ? (
+                      <CanvasIntroParticles config={{ color: 4 }} />
                     ) : (
                       <>
                         <h2 className="canvas-empty-headline__title">SanHe AI — 空间已就绪</h2>
