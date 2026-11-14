@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next';
+﻿import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import { AuthProvider } from '@/lib/auth';
 import { LanguageProvider } from '@/lib/lang';
@@ -70,7 +70,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href="/css/ae60f691bbe85732.css" precedence="site" />
         <link rel="stylesheet" href="/css/da86e8749fb35483.css" precedence="site" />
         <link rel="stylesheet" href="/css/fc056a68e0a93a18.css" precedence="site" />
-        <link rel="stylesheet" href="/replica-overrides.css?v=20261114i" precedence="replica" />
+        <link rel="stylesheet" href="/replica-overrides.css?v=20261114m" precedence="replica" />
         <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <LanguageProvider initialLang="中文">
           <AuthProvider initialUser={session.user}>
