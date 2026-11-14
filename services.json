@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "note": "端口与依赖序的唯一来源。up.ps1 / health.ps1 均读此文件。",
+  "services": {
+    "api": {
+      "port": 3300,
+      "cwd": "apps/api",
+      "cmd": "node src/server.js",
+      "health": "http://127.0.0.1:3300/api/health",
+      "env": {
+        "PORT": "3300",
+        "DB_DRIVER": "pg",
+        "SQLITE_PATH": "../var/wangpai.db",
+        "LOG_DIR": "../var/logs",
+        "LOG_LEVEL": "info",
+        "PUBLIC_BASE_URL": "http://localhost:3301",
+        "PUBLIC_ORIGINS": "http://localhost:3301,http://127.0.0.1:3301",
+        "UPSTREAM_PROXY_URL": "http://127.0.0.1:10808",
+        "UPSTREAM_PROXY_HOSTS": "oauth2.googleapis.com,wangpaiai.com",
+        "DATABASE_URL": "postgres://postgres@127.0.0.1:5432/sanhe",
+        "SMTP_HOST": "smtp.qq.com",
+        "SMTP_PORT": "465",
+        "SMTP_SECURE": "1",
+        "SMTP_USER": "3831339313@qq.com",
+        "MAIL_FROM": "3831339313@qq.com",
+        "MAIL_FROM_NAME": "SanHe AI",
+        "INITIAL_CREDITS": "1000"
+      },
+      "envNote": "DEV_LOGIN / SKIP_CAPTCHA 不写在这里。它们是越权级开关：DEV_LOGIN=1 会让本机任何人 curl /api/dev/login 拿到任意账号（含 admin）的 JWT，SKIP_CAPTCHA=1 会关掉人机验证。本地需要时请单次运行时手动设，例如：$env:DEV_LOGIN='1'; $env:SKIP_CAPTCHA='1'; node src/server.js（非生产 + 仅回环仍会二次校验）。自动化测试请用 corepack pnpm --filter @wangpai/api test（apps/api/test/run.mjs 自带临时库与这些开关），或 scripts/test-smoke.ps1 的 DeepAuth 段（缺 DEV_LOGIN 时会 SKIP 而不是 FAIL）。",
+      "enabled": true,
+      "dependsOn": []
+    },
+    "web-main": {
+      "port": 3301,
+      "cwd": "apps/web-main",
+      "cmd": "corepack pnpm dev",
+      "health": "http://127.0.0.1:3301/",
+      "enabled": true,
+      "dependsOn": [
+        "api"
+      ],
+      "env": {
+        "API_BACKEND": "http://127.0.0.1:3300"
+      }
+    },
+    "web-canvas": {
+      "port": 3302,
+      "cwd": "apps/web-canvas",
+      "cmd": "corepack pnpm dev",
+      "health": "http://127.0.0.1:3302/",
+      "enabled": true,
+      "dependsOn": [
+        "api"
+      ]
+    },
+    "gateway": {
+      "port": 3300,
+      "cwd": "gateway",
+      "cmd": "new-api --port 3300",
+      "health": "http://127.0.0.1:3300/api/status",
+      "enabled": false,
+      "dependsOn": [],
+      "note": "P1 启用。new-api 是独立进程(AGPLv3)，不作为库引用，仅 HTTP 调用。"
+    }
+  },
+  "startOrder": [
+    "api",
+    "web-main",
+    "web-canvas"
+  ],
+  "startOrderWithGateway": [
+    "gateway",
+    "api",
+    "web-main",
+    "web-canvas"
+  ],
+  "domainMap": {
+    "/": {
+      "service": "web-main",
+      "note": "主站"
+    },
+    "/canvas": {
+      "service": "web-canvas",
+      "note": "画布，P5 同域反代后生效"
+    },
+    "/api": {
+      "service": "api",
+      "note": "业务后端"
+    },
+    "/v1": {
+      "service": "gateway",
+      "note": "模型网关，仅 api 内部调用"
+    }
+  }
+}

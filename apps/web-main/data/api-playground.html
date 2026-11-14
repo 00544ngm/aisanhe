@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>王牌AI 合作方 API 测试台</title>
+<style>
+  :root {
+    --bg: #0d0e11; --panel: #16181d; --panel2: #1d2026; --border: #2a2e36;
+    --text: #e8eaed; --dim: #9aa0a8; --faint: #6b7078;
+    --accent: #4c7dff; --good: #34c77b; --bad: #ff5d5d; --warn: #e8a33d;
+    --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: none; margin: 0; padding: 28px 32px 80px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--dim); font-size: 12.5px; margin-bottom: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  /* Full-width two-column layout: main flow (config + submit) left, secondary
+     (usage / account / webhook / log) right. Collapses to one column < 1080px. */
+  .cols { display: grid; grid-template-columns: 1fr; gap: 0 16px; align-items: start; }
+  @media (min-width: 1080px) { .cols { grid-template-columns: 1.15fr 0.85fr; } }
+  .col { min-width: 0; }
+  .card h2 { font-size: 14px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .step { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+  label { display: block; font-size: 12px; color: var(--dim); margin: 10px 0 4px; }
+  input, select, textarea {
+    width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 64px; font-family: inherit; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 140px; }
+  button {
+    background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 8px 16px;
+    font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 12px;
+  }
+  button.ghost { background: var(--panel2); border: 1px solid var(--border); color: var(--text); font-weight: 400; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .hint { font-size: 12px; color: var(--faint); margin-top: 8px; }
+  .models { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
+  .model { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; background: var(--panel2); }
+  .model.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .model .name { font-weight: 600; font-size: 13px; }
+  .model .meta { font-size: 11.5px; color: var(--dim); margin-top: 4px; font-family: var(--mono); }
+  .model .price { color: var(--warn); font-size: 12px; margin-top: 4px; }
+  .statusline { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; }
+  .chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .chip.processing { background: rgba(232,163,61,.15); color: var(--warn); }
+  .chip.done { background: rgba(52,199,123,.15); color: var(--good); }
+  .chip.failed { background: rgba(255,93,93,.15); color: var(--bad); }
+  .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0%; transition: width .6s; }
+  #video, #resultImage, #resultAudio { width: 100%; max-width: 560px; border-radius: 10px; margin-top: 12px; background: #000; display: none; }
+  #resultImage { height: auto; }
+  #resultDownload { display: none; color: var(--accent); margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--faint); font-weight: 500; font-size: 11.5px; }
+  td.num { font-family: var(--mono); }
+  #log { background: #0a0b0d; border: 1px solid var(--border); border-radius: 10px; padding: 12px; font: 11.5px/1.7 var(--mono); max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; color: var(--dim); }
+  #log .req { color: var(--accent); } #log .ok { color: var(--good); } #log .err { color: var(--bad); }
+  .price-catalog { display: grid; gap: 20px; margin-top: 12px; }
+  .price-catalog-group { display: grid; gap: 12px; }
+  .price-catalog-group-title { margin: 0; color: #f4f4f5; font-size: 15px; font-weight: 600; }
+  .price-catalog-group-count { color: #8b8b8b; font-size: 12px; font-weight: 400; }
+  .price-catalog-model { display: grid; gap: 8px; }
+  .price-catalog-model-head { padding: 2px 0; }
+  .price-catalog-name { font-weight: 600; color: #f4f4f5; }
+  .price-catalog-id { color: #8b8b8b; font-family: var(--mono); font-size: 11.5px; margin-top: 3px; }
+  .price-catalog-tier-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+  .price-catalog-tier { aspect-ratio: 1 / 1; background: #050505; border: 1px solid #2f2f2f; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; color: #e5e5e5; }
+  .price-catalog-tier:hover { background: #151515; cursor: pointer; }
+  .price-catalog-tier-label { color: #b5b5b5; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
+  .price-catalog-price { color: #f4f4f5; font-family: var(--mono); font-size: 15px; font-weight: 600; }
+  .price-catalog-price small { display: block; margin-top: 3px; color: #8b8b8b; font: 11px/1.2 -apple-system, "Segoe UI", sans-serif; }
+  /* reference uploader tiles */
+  .refgroup-label { font-size: 11.5px; color: var(--dim); margin: 12px 0 4px; }
+  .refgrid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .reftile {
+    position: relative; width: 84px; height: 84px; border: 1px dashed var(--border);
+    border-radius: 10px; background: var(--panel2); cursor: pointer; overflow: hidden;
+    display: grid; place-items: center; text-align: center; transition: border-color .15s;
+  }
+  .reftile.media { width: 156px; }
+  .reftile:hover { border-color: var(--accent); }
+  .reftile.filled { border-style: solid; border-color: var(--border); }
+  .reftile.err { border-style: solid; border-color: var(--bad); }
+  .reftile .ph { color: var(--faint); font-size: 11px; line-height: 1.35; padding: 4px; pointer-events: none; }
+  .reftile .ph b { display: block; font-size: 20px; font-weight: 400; color: var(--dim); margin-bottom: 2px; }
+  .reftile .thumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .reftile .fname { font-size: 11px; color: var(--text); padding: 8px; line-height: 1.35; word-break: break-all;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .reftile .fname b { display: block; font-size: 20px; margin-bottom: 2px; }
+  .reftile .idx { position: absolute; top: 4px; left: 5px; font-size: 10px; color: #fff;
+    background: rgba(0,0,0,.5); padding: 0 6px; border-radius: 6px; pointer-events: none; }
+  .reftile .rm { position: absolute; top: 3px; right: 4px; width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; font-size: 14px; line-height: 1; }
+  .reftile .rm:hover { background: var(--bad); }
+  .reftile .busy { position: absolute; inset: 0; background: rgba(0,0,0,.55); color: #fff;
+    font-size: 11px; display: grid; place-items: center; }
+  .reftile .busy.fail { background: rgba(180,40,40,.65); }
+  /* @-mention menu under the prompt */
+  .mention-menu { position: fixed; z-index: 90; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 5px; box-shadow: 0 8px 28px rgba(0,0,0,.45); min-width: 180px; max-height: 240px; overflow: auto; }
+  .mention-menu .mi { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 7px;
+    cursor: pointer; font-size: 13px; color: var(--text); }
+  .mention-menu .mi:hover, .mention-menu .mi.active { background: var(--panel2); }
+  .mention-menu .mi .tok { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+  .mention-menu .mi .thumb { width: 26px; height: 26px; border-radius: 5px; object-fit: cover; flex: none; }
+  .mention-menu .mi .ic { width: 26px; height: 26px; border-radius: 5px; background: var(--panel2); display: grid; place-items: center; flex: none; }
+  /* preview lightbox */
+  .lb { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; place-items: center; z-index: 200; }
+  .lb.open { display: grid; }
+  .lb-content { max-width: 90vw; max-height: 88vh; display: grid; place-items: center; }
+  .lb-content img, .lb-content video { max-width: 90vw; max-height: 88vh; border-radius: 10px; background: #000; }
+  .lb-content audio { width: 70vw; max-width: 520px; }
+  .lb-close { position: fixed; top: 16px; right: 24px; color: #fff; font-size: 34px; line-height: 1; cursor: pointer; user-select: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>王牌AI 合作方 API 测试台</h1>
+  <div class="sub">单文件演示页 — 也是接入参考实现：拉模型 →（上传参考素材）→ 提交 → 轮询 → 取片 → 对账。完整契约见 partner-api.md。</div>
+
+  <div class="cols">
+  <div class="col">
+  <div class="card">
+    <h2><span class="step">1</span> 接入配置</h2>
+    <div class="row">
+      <div style="flex:1.2">
+        <label>Base URL</label>
+        <input id="base" value="https://wangpaiai.com/api/v1" />
+      </div>
+      <div style="flex:2">
+        <label>API key（Bearer）</label>
+        <input id="key" placeholder="wp_live_…" />
+      </div>
+    </div>
+    <button id="loadModels">拉取可用模型</button>
+    <div class="hint">key 只存在本页 sessionStorage，关闭标签页后自动清除；不会发往除 Base URL 外的任何地方。</div>
+    <div class="models" id="models"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">2</span> 提交生成</h2>
+    <label>提示词 prompt</label>
+    <textarea id="prompt">a paper plane gliding over a sunlit desk, soft focus</textarea>
+    <div class="row" id="enumRow"></div>
+    <div id="refSection" style="display:none">
+      <label style="margin-top:14px">参考素材（选文件 → 自动上传到站内 → 填入对应输入位）</label>
+      <div class="hint" style="margin-top:0">可填写符合要求的公网直链，后端会抓取、校验并转存；内网地址或不合规素材会被拒绝。也可经 <code>POST /uploads</code> 上传后复用站内地址。</div>
+      <div id="refRow"></div>
+    </div>
+    <button id="submit" disabled>提交生成</button>
+    <span class="hint" id="costHint"></span>
+    <div class="statusline" id="statusline" style="display:none">
+      <span class="chip processing" id="chip">processing</span>
+      <div class="bar"><i id="barfill"></i></div>
+      <span id="pct" style="font-family:var(--mono)">0%</span>
+    </div>
+    <video id="video" controls playsinline></video>
+    <img id="resultImage" alt="生成结果" />
+    <audio id="resultAudio" controls></audio>
+    <a id="resultDownload" target="_blank" rel="noopener noreferrer" download>打开 / 下载成品</a>
+    <div class="hint" id="resultMeta"></div>
+  </div>
+  </div>
+
+  <div class="col">
+  <div class="card">
+    <h2><span class="step">3</span> 本月对账 /usage</h2>
+    <div class="hint">生成完成条数按数据库状态统计，可能仍在等待媒体入库；非失败任务金额包含进行中的任务，不能直接当成已交付成品金额。退款到账另核对余额或账本。</div>
+    <button id="loadUsage" class="ghost" style="margin-top:0">拉取本月用量</button>
+    <div id="usageBox"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">4</span> 账户自查 /account</h2>
+    <button id="loadAccount" class="ghost" style="margin-top:0">查询余额 / 今日额度</button>
+    <div id="accountBox"></div>
+  </div>
+
+  <div class="card">
+    <h2>Webhook 签名校验（参考）</h2>
+    <div class="hint">收到回调时，用我方发你的签名密钥校验 <code>X-Wangpai-Signature</code>：</div>
+    <pre style="white-space:pre-wrap;font-family:var(--mono);font-size:12px;overflow:auto">// Node
+const expected = "sha256=" + require("crypto")
+  .createHmac("sha256", SECRET).update(rawBody).digest("hex");
+// 与 X-Wangpai-Signature 头做 timingSafeEqual 比较</pre>
+  </div>
+
+  <div class="card">
+    <h2>请求日志</h2>
+    <div id="log"></div>
+  </div>
+  </div>
+  </div>
+
+  <div class="card">
+    <h2>模型价格提取</h2>
+    <div class="hint">点击“拉取可用模型”后，这里会列出当前 API key 实际可用的全部模型、每个参数组合和对应元宝基础价。部分参考视频模型按实测素材时长另加费，整单金额以提交返回的 generation.cost 为准。</div>
+    <div id="priceCatalog"></div>
+  </div>
+</div>
+
+<div class="lb" id="lightbox"><span class="lb-close" id="lbClose">×</span><div class="lb-content" id="lbContent"></div></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const log = (cls, text) => {
+    const el = document.createElement("div");
+    el.className = cls;
+    el.textContent = `[${new Date().toLocaleTimeString("zh-CN", { hour12: false })}] ${text}`;
+    $("log").prepend(el);
+  };
+  // Every API- or file-derived string that lands in innerHTML goes through this.
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+
+  // ── config persistence ──
+  $("base").value = localStorage.getItem("wp.base") || $("base").value;
+  $("key").value = sessionStorage.getItem("wp.key") || "";
+  const saveCfg = () => {
+    localStorage.setItem("wp.base", $("base").value.trim());
+    sessionStorage.setItem("wp.key", $("key").value.trim());
+  };
+
+  async function api(path, opts = {}) {
+    saveCfg();
+    const base = $("base").value.trim().replace(/\/$/, "");
+    const url = `${base}${path}`;
+    log("req", `${opts.method || "GET"} ${url}${opts.body ? " " + opts.body : ""}`);
+    const res = await fetch(url, {
+      ...opts,
+      headers: {
+        authorization: `Bearer ${$("key").value.trim()}`,
+        ...(opts.body ? { "content-type": "application/json" } : {}),
+        ...(opts.headers || {}),
+      },
+    });
+    const body = await res.json().catch(() => ({}));
+    log(res.ok ? "ok" : "err", `${res.status} ${JSON.stringify(body).slice(0, 400)}`);
+    if (!res.ok) throw Object.assign(new Error(body.error || `HTTP ${res.status}`), { code: body.code, status: res.status });
+    return body;
+  }
+
+  // multipart upload to /uploads — same Bearer auth, but NO json content-type
+  // (let the browser set the multipart boundary). Returns the 站内 url string.
+  async function apiUpload(file) {
+    saveCfg();
+    const base = $("base").value.trim().replace(/\/$/, "");
+    const url = `${base}/uploads`;
+    const fd = new FormData();
+    fd.set("file", file);
+    log("req", `POST ${url} (${file.name}, ${(file.size / 1024).toFixed(0)}KB, ${file.type || "?"})`);
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { authorization: `Bearer ${$("key").value.trim()}` },
+      body: fd,
+    });
+    const body = await res.json().catch(() => ({}));
+    log(res.ok ? "ok" : "err", `${res.status} ${JSON.stringify(body).slice(0, 400)}`);
+    if (!res.ok) throw Object.assign(new Error(body.error || `HTTP ${res.status}`), { code: body.code, status: res.status });
+    return body.url;
+  }
+
+  // ── step 1: models ──
+  let models = [];
+  let selected = null;
+  let refs = {}; // inputId → uploaded 站内 url (cleared on model change)
+  let refTokens = []; // {label, token, kind, id} for the prompt @-mention menu
+
+  $("loadModels").onclick = async () => {
+    try {
+      const data = await api("/models");
+      models = data.models || [];
+      const box = $("models");
+      box.innerHTML = "";
+      if (models.length === 0) {
+        box.innerHTML = '<div class="hint">没有可用模型 — 检查 key 的可用渠道，或后台是否已为模型定价。</div>';
+        return;
+      }
+      for (const m of models) {
+        const div = document.createElement("div");
+        div.className = "model";
+        const dur = m.inputs.find((i) => i.id === "duration");
+        div.innerHTML = `
+          <div class="name">${escapeHtml(m.name)}</div>
+          <div class="meta">${escapeHtml(m.id)}</div>
+          <div class="meta">时长: ${escapeHtml(dur?.options?.join("/") ?? "—")} 秒</div>
+          <div class="price">${escapeHtml(m.priceCredits)} 元宝起${escapeHtml(m.priceTiers?.length > 1 ? " · 分档" : "")}</div>`;
+        div.onclick = () => selectModel(m, div);
+        box.appendChild(div);
+      }
+      renderPriceCatalog(models);
+      selectModel(models[0], box.firstElementChild);
+    } catch (e) { /* logged */ }
+  };
+
+  function renderPriceCatalog(models) {
+    const box = $("priceCatalog");
+    if (!models.length) {
+      box.innerHTML = '<div class="hint">这个 API key 暂无可用模型。</div>';
+      return;
+    }
+
+    const describeTier = (inputs) => Object.entries(inputs || {})
+      .map(([key, value]) => `${key}=${value}`)
+      .join(" · ") || "基础档";
+    const renderModelTable = (model) => {
+      const tiers = model.priceTiers || [];
+      const heading = `<div class="price-catalog-model-head"><div class="price-catalog-name">${escapeHtml(model.name)}</div><div class="price-catalog-id">${escapeHtml(model.id)}</div></div>`;
+      if (!tiers.length) {
+        return `<section class="price-catalog-model">${heading}<div class="hint" style="padding:12px 14px">这个模型暂未返回价格档位。</div></section>`;
+      }
+      return `<section class="price-catalog-model">${heading}<div class="price-catalog-tier-grid">${tiers.map((tier) => `<div class="price-catalog-tier"><div class="price-catalog-tier-label">${escapeHtml(describeTier(tier.inputs))}</div><div class="price-catalog-price">${escapeHtml(tier.priceCredits)}<small>元宝</small></div></div>`).join("")}</div></section>`;
+    };
+    const tierTables = models.map((model) => ({ model, table: renderModelTable(model) }));
+    const groups = [
+      { title: "图片模型", rows: tierTables.filter(({ model }) => model.outputTypes?.some((type) => type.startsWith("image"))) },
+      { title: "视频模型", rows: tierTables.filter(({ model }) => model.outputTypes?.some((type) => type.startsWith("video"))) },
+    ].filter((group) => group.rows.length);
+    const categorizedModels = new Set(groups.flatMap((group) => group.rows));
+    const otherRows = tierTables.filter((row) => !categorizedModels.has(row));
+    if (otherRows.length) groups.push({ title: "其他模型", rows: otherRows });
+    const groupedTables = groups.map((group) => `<section class="price-catalog-group">
+      <h3 class="price-catalog-group-title">${group.title} <span class="price-catalog-group-count">${group.rows.length} 个</span></h3>
+      ${group.rows.map(({ table }) => table).join("")}
+    </section>`).join("");
+
+    box.innerHTML = `<div class="price-catalog">${groupedTables}</div>`;
+  }
+  function selectModel(m, el) {
+    selected = m;
+    document.querySelectorAll(".model").forEach((d) => d.classList.remove("sel"));
+    if (el) el.classList.add("sel");
+    // Build a <select> for every enum input (duration / quality / aspect_ratio…)
+    const row = $("enumRow");
+    row.innerHTML = "";
+    for (const input of m.inputs) {
+      if (input.type !== "enum" || !input.options?.length) continue;
+      const div = document.createElement("div");
+      div.innerHTML = `<label>${escapeHtml(input.label)}（${escapeHtml(input.id)}）</label>`;
+      const sel = document.createElement("select");
+      sel.dataset.inputId = input.id;
+      for (const opt of input.options) {
+        const o = document.createElement("option");
+        o.value = o.textContent = opt;
+        if (opt === input.default) o.selected = true;
+        sel.appendChild(o);
+      }
+      sel.onchange = updateCost;
+      div.appendChild(sel);
+      row.appendChild(div);
+    }
+    // Reference slots → compact tile uploaders (image thumbnails + media tiles).
+    refs = {};
+    const refRow = $("refRow");
+    refRow.innerHTML = "";
+    const imgInputs = m.inputs.filter((i) => i.type === "imageUrl");
+    const mediaInputs = m.inputs.filter((i) => i.type === "videoUrl" || i.type === "audioUrl");
+    $("refSection").style.display = imgInputs.length || mediaInputs.length ? "block" : "none";
+    if (imgInputs.length) {
+      const lab = document.createElement("div");
+      lab.className = "refgroup-label";
+      lab.textContent = `参考图（可选，最多 ${imgInputs.length} 张）`;
+      refRow.appendChild(lab);
+      const grid = document.createElement("div");
+      grid.className = "refgrid";
+      imgInputs.forEach((input, i) => grid.appendChild(buildRefTile(input, "image", i + 1)));
+      refRow.appendChild(grid);
+    }
+    if (mediaInputs.length) {
+      const lab = document.createElement("div");
+      lab.className = "refgroup-label";
+      lab.textContent = "参考视频 / 音频（可选）";
+      refRow.appendChild(lab);
+      const grid = document.createElement("div");
+      grid.className = "refgrid";
+      mediaInputs.forEach((input) => grid.appendChild(buildRefTile(input, input.type === "videoUrl" ? "video" : "audio")));
+      refRow.appendChild(grid);
+    }
+    // Build the prompt @-mention tokens for this model's reference slots. Token
+    // form mirrors how the partner references uploads in prompts ([@图1] / [@视频1]).
+    refTokens = [];
+    imgInputs.forEach((input, i) => refTokens.push({ label: `参考图 ${i + 1}`, token: `[@图${i + 1}]`, kind: "image", id: input.id }));
+    mediaInputs.forEach((input) =>
+      refTokens.push(input.type === "videoUrl"
+        ? { label: "参考视频", token: "[@视频1]", kind: "video", id: input.id }
+        : { label: "参考音频", token: "[@音频1]", kind: "audio", id: input.id }));
+    $("submit").disabled = false;
+    updateCost();
+  }
+
+  // One reference uploader tile. kind: "image" | "video" | "audio". Empty → a
+  // dashed "＋" tile; on pick it previews + uploads to /uploads and records the
+  // returned 站内 url in refs[input.id]; × clears it.
+  function buildRefTile(input, kind, idx) {
+    const tile = document.createElement("div");
+    tile.className = "reftile" + (kind === "image" ? "" : " media");
+    tile.title = input.id;
+    const accept = kind === "video" ? "video/*" : kind === "audio" ? "audio/*" : "image/*";
+    const file = document.createElement("input");
+    file.type = "file"; file.accept = accept; file.style.display = "none";
+
+    const ph = document.createElement("div");
+    ph.className = "ph";
+    ph.innerHTML = `<b>＋</b>${kind === "image" ? "参考图 " + idx : kind === "video" ? "参考视频" : "参考音频"}`;
+    tile.appendChild(ph);
+    tile.appendChild(file);
+
+    const rm = document.createElement("div");
+    rm.className = "rm"; rm.textContent = "×"; rm.title = "移除";
+
+    let objUrl = null;
+    tile._preview = null; // {kind,url} once a file is chosen → click opens lightbox
+    const clearVisuals = () => {
+      tile.querySelectorAll(".thumb,.busy,.idx,.rm,.fname").forEach((e) => e.remove());
+      if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
+      tile._preview = null;
+    };
+    rm.onclick = (e) => {
+      e.stopPropagation();
+      delete refs[input.id];
+      clearVisuals();
+      tile.classList.remove("filled", "err");
+      ph.style.display = "";
+      file.value = "";
+    };
+    // Filled → click opens a preview lightbox; empty → opens the file picker.
+    tile.onclick = () => { if (tile._preview) openLightbox(tile._preview.kind, tile._preview.url); else file.click(); };
+
+    file.onchange = async () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      clearVisuals();
+      tile.classList.remove("err");
+      ph.style.display = "none";
+      objUrl = URL.createObjectURL(f);
+      tile._preview = { kind, url: objUrl };
+      if (kind === "image") {
+        const img = document.createElement("img"); img.className = "thumb"; img.src = objUrl; tile.appendChild(img);
+        const b = document.createElement("div"); b.className = "idx"; b.textContent = idx; tile.appendChild(b);
+      } else {
+        const fn = document.createElement("div"); fn.className = "fname";
+        fn.innerHTML = `<b>${kind === "video" ? "🎬" : "🎵"}</b>${escapeHtml(f.name)}`;
+        tile.appendChild(fn);
+      }
+      const busy = document.createElement("div"); busy.className = "busy"; busy.textContent = "上传中…"; tile.appendChild(busy);
+      try {
+        const url = await apiUpload(f);
+        refs[input.id] = url;
+        busy.remove();
+        tile.classList.add("filled");
+        tile.appendChild(rm);
+        tile.title = url;
+      } catch (err) {
+        delete refs[input.id];
+        busy.textContent = "失败";
+        busy.classList.add("fail");
+        tile.classList.add("err");
+        tile.title = `${err.message}（code: ${err.code ?? "-"}）`;
+      }
+    };
+    return tile;
+  }
+
+  function currentInputs() {
+    const inputs = { prompt: $("prompt").value };
+    document.querySelectorAll("#enumRow select").forEach((s) => { inputs[s.dataset.inputId] = s.value; });
+    Object.assign(inputs, refs); // uploaded 站内 ref URLs (image_url / video_url / audio_url)
+    return inputs;
+  }
+
+  function updateCost() {
+    if (!selected) return;
+    const inputs = currentInputs();
+    const tiers = Array.isArray(selected.priceTiers) ? selected.priceTiers : [];
+    const matching = tiers.filter((tier) =>
+      tier && tier.inputs && typeof tier.inputs === "object"
+      && Number.isFinite(tier.priceCredits) && tier.priceCredits > 0
+      && Object.entries(tier.inputs).every(([key, value]) =>
+        inputs[key] !== undefined
+        && String(inputs[key]).toLowerCase() === String(value).toLowerCase()));
+    const prices = new Set(matching.map((tier) => tier.priceCredits));
+    $("costHint").textContent = prices.size === 1
+      ? `档位基础价 ${matching[0].priceCredits} 元宝；参考素材可能另加费，最终以提交返回 cost 为准`
+      : "无法估价：当前参数没有唯一的基础报价，请核对模型档位；实际扣费以提交响应为准。";
+  }
+
+  // ── step 2: submit + poll ──
+  let polling = null;
+
+  // Synthetic progress: some reference models report NO incremental
+  // progress (it stays 0 until done), so a raw bar looks frozen. Mirror the
+  // product's useSmoothProgress — ease toward ~90% over an estimate, take the
+  // real value when the provider does report one, snap to 100% on done.
+  let progTimer = null, progStart = 0, progReal = 0;
+  const PROG_EST_MS = 150000; // ~2.5min asymptote; curve eases, exact value isn't critical
+  function renderProgress() {
+    const elapsed = Date.now() - progStart;
+    const synth = 90 * (1 - Math.exp(-elapsed / (PROG_EST_MS / 2.3)));
+    const pct = Math.max(progReal, synth);
+    $("barfill").style.width = pct.toFixed(1) + "%";
+    $("pct").textContent = Math.round(pct) + "%";
+  }
+  function startProgress() {
+    clearInterval(progTimer);
+    progStart = Date.now(); progReal = 0;
+    progTimer = setInterval(renderProgress, 400);
+    renderProgress();
+  }
+  function stopProgress() { clearInterval(progTimer); progTimer = null; }
+
+  $("submit").onclick = async () => {
+    if (!selected) return;
+    clearInterval(polling);
+    clearResult();
+    $("statusline").style.display = "flex";
+    setStatus("processing", 0);
+    startProgress();
+    $("submit").disabled = true;
+    try {
+      // Idempotency-Key：同一个 key 重发(网络超时重试)只会返回原结果、不会二次扣费。
+      // 每次"点击"是一个新意图 → 新 key;若你的客户端做自动重试,重试时必须复用同一个 key。
+      const data = await api("/generations", {
+        method: "POST",
+        headers: { "idempotency-key": crypto.randomUUID() },
+        body: JSON.stringify({ modelId: selected.id, inputs: currentInputs() }),
+      });
+      const gen = data.generation;
+      if (gen.status === "done") { setStatus("done"); return finish(await fetchOne(gen.id)); }
+      // 建议 5–10 秒轮询;演示页用 5s
+      polling = setInterval(async () => {
+        try {
+          const g = await fetchOne(gen.id);
+          setStatus(g.status, g.progress);
+          if (g.status !== "processing") { clearInterval(polling); finish(g); }
+        } catch { /* transient — keep polling */ }
+      }, 5000);
+    } catch (e) {
+      setStatus("failed", 0);
+      $("resultMeta").textContent = `提交失败：${e.message}（code: ${e.code ?? "-"}）`;
+      $("submit").disabled = false;
+    }
+  };
+
+  async function fetchOne(id) {
+    const data = await api(`/generations/${id}`);
+    return data.generation;
+  }
+
+  function setStatus(status, pct) {
+    const chip = $("chip");
+    chip.className = `chip ${status}`;
+    chip.textContent = status;
+    if (status === "done") {
+      stopProgress();
+      $("barfill").style.width = "100%";
+      $("pct").textContent = "100%";
+    } else if (status === "failed") {
+      stopProgress();
+    } else {
+      // processing: feed any real provider progress into the synthetic creep;
+      // the renderProgress timer owns the bar width.
+      if (typeof pct === "number" && pct > progReal) progReal = pct;
+    }
+  }
+
+  function clearResult() {
+    for (const id of ["video", "resultImage", "resultAudio"]) {
+      const el = $(id);
+      if (id !== "resultImage") el.pause();
+      el.removeAttribute("src");
+      if (id !== "resultImage") el.load();
+      el.style.display = "none";
+    }
+    $("resultDownload").removeAttribute("href");
+    $("resultDownload").style.display = "none";
+    $("resultMeta").textContent = "";
+  }
+
+  function finish(g) {
+    $("submit").disabled = false;
+    clearResult();
+    if (g.status === "done" && g.resultUrl) {
+      const previewId = g.outputType === "imageUrl" ? "resultImage"
+        : g.outputType === "videoUrl" ? "video"
+        : g.outputType === "audioUrl" ? "resultAudio" : null;
+      if (previewId) {
+        const el = $(previewId);
+        el.src = g.resultUrl;
+        el.style.display = "block";
+      }
+      $("resultDownload").href = g.resultUrl;
+      $("resultDownload").style.display = "inline-block";
+      const exp = g.mediaExpiresAt ? new Date(g.mediaExpiresAt).toLocaleString("zh-CN", { hour12: false }) : "—";
+      const duration = g.duration != null ? ` · 时长 ${g.duration}s` : "";
+      $("resultMeta").textContent = `消耗 ${g.cost} 元宝${duration} · 链接有效期至 ${exp}（请及时下载转存）${previewId ? "" : " · 此类型请通过成品链接查看"}`;
+    } else if (g.status === "failed") {
+      $("resultMeta").textContent = `生成失败（已扣金额自动退回，异常可能待补退；到账另核对余额）：${g.error ?? "未知原因"}`;
+    }
+  }
+
+  // ── step 3: usage ──
+  $("loadUsage").onclick = async () => {
+    try {
+      const { usage } = await api("/usage");
+      const t = usage.totals;
+      const durRows = Object.entries(t.byDuration)
+        .map(([d, n]) => `<tr><td>${escapeHtml(d === "unknown" ? "未记录" : d + " 秒")}</td><td class="num">${escapeHtml(n)}</td></tr>`)
+        .join("");
+      $("usageBox").innerHTML = `
+        <div class="hint">${escapeHtml(usage.month)} · 生成完成 ${escapeHtml(t.done)} 条（按数据库状态）· 进行中 ${escapeHtml(t.processing)} 条 · 失败 ${escapeHtml(t.failed)} 条 · 非失败任务金额 ${escapeHtml(t.creditsSpent)} 元宝</div>
+        <table><thead><tr><th>时长档</th><th>生成完成条数</th></tr></thead>
+        <tbody>${durRows || '<tr><td colspan="2" class="hint">本月暂无成功生成</td></tr>'}</tbody></table>`;
+    } catch (e) { /* logged */ }
+  };
+
+  $("loadAccount").onclick = async () => {
+    try {
+      const { account } = await api("/account");
+      const cap = account.dailyCap == null ? "不限" : account.dailyCap;
+      const remain = account.remainingToday == null ? "不限" : account.remainingToday;
+      $("accountBox").innerHTML =
+        `<div class="hint">余额 <b>${escapeHtml(account.credits)}</b> 元宝 · 今日已用 ${escapeHtml(account.usedToday)} / 上限 ${escapeHtml(cap)} · 今日剩余 ${escapeHtml(remain)}</div>`;
+    } catch (e) { /* logged */ }
+  };
+
+  // ── preview lightbox (click a reference thumbnail to view it large) ──
+  const lb = $("lightbox"), lbContent = $("lbContent");
+  function openLightbox(kind, url) {
+    lbContent.innerHTML = "";
+    let el;
+    if (kind === "image") { el = document.createElement("img"); el.src = url; }
+    else { el = document.createElement(kind === "video" ? "video" : "audio"); el.src = url; el.controls = true; el.autoplay = true; }
+    lbContent.appendChild(el);
+    lb.classList.add("open");
+  }
+  function closeLightbox() {
+    const m = lbContent.querySelector("video,audio"); if (m) m.pause();
+    lb.classList.remove("open");
+    lbContent.innerHTML = "";
+  }
+  $("lbClose").onclick = closeLightbox;
+  lb.onclick = (e) => { if (e.target === lb) closeLightbox(); };
+
+  // ── prompt @-mention: type "@" to insert a reference token ([@图1] / [@视频1]) ──
+  const promptEl = $("prompt");
+  let mentionMenu = null;
+  function closeMention() { if (mentionMenu) { mentionMenu.remove(); mentionMenu = null; } }
+  function openMention() {
+    closeMention();
+    if (!refTokens.length) return;
+    const menu = document.createElement("div");
+    menu.className = "mention-menu";
+    refTokens.forEach((rt) => {
+      const item = document.createElement("div");
+      item.className = "mi";
+      const icon = rt.kind === "image" ? "🖼" : rt.kind === "video" ? "🎬" : "🎵";
+      const up = refs[rt.id] ? "" : ' <span style="color:var(--faint);font-size:11px">(未上传)</span>';
+      item.innerHTML = `<span class="ic">${icon}</span><span>${escapeHtml(rt.label)}${up}</span><span class="tok">${escapeHtml(rt.token)}</span>`;
+      item.onmousedown = (e) => { e.preventDefault(); insertMention(rt.token); };
+      menu.appendChild(item);
+    });
+    const r = promptEl.getBoundingClientRect();
+    menu.style.left = Math.round(r.left) + "px";
+    menu.style.top = Math.round(r.bottom + 4) + "px";
+    document.body.appendChild(menu);
+    mentionMenu = menu;
+  }
+  function insertMention(token) {
+    const pos = promptEl.selectionStart;
+    const before = promptEl.value.slice(0, pos);
+    const after = promptEl.value.slice(promptEl.selectionEnd);
+    // Replace the just-typed trailing "@" with the token.
+    const newBefore = before.endsWith("@") ? before.slice(0, -1) + token : before + token;
+    promptEl.value = newBefore + after;
+    const caret = newBefore.length;
+    promptEl.setSelectionRange(caret, caret);
+    promptEl.focus();
+    closeMention();
+  }
+  promptEl.addEventListener("input", () => {
+    const pos = promptEl.selectionStart;
+    if (promptEl.value[pos - 1] === "@") openMention(); else closeMention();
+  });
+  promptEl.addEventListener("blur", () => setTimeout(closeMention, 150));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMention(); closeLightbox(); } });
+})();
+</script>
+</body>
+</html>

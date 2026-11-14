@@ -1,0 +1,318 @@
+import { Router } from 'express';
+import { optimizePrompt } from '../lib/prompt.js';
+import { effectiveModels } from '../lib/model-price.js';
+
+/**
+ * 生成域：模型目录 / 历史 / 提交 / 状态查询 / 回收站 / 提示词优化（9 条）。
+ *
+ * 计费三段式在这里体现：`priceCreditsOf` 先算价 → `charge` 在事务里扣款 → 失败时 pipeline 退款。
+ * 提交路径必须用事务包住「建任务 + 扣款 + 写幂等键」，否则扣了款没建任务、或幂等键写失败，
+ * 都会让用户花钱买到一个不存在的任务。
+ */
+export function createGenerateRouter(ctx) {
+  const {
+    requireAuth, q, send, err, MODELS, FAIL, genOf, priceCreditsOf,
+    tx, cuid, charge, emitToUser, enqueue, failAndRefund, log, rateLimit,
+  } = ctx;
+
+  const r = Router();
+
+  r.get('/generate/models', requireAuth, async (req, res) => {
+    // 管理台改价 / 停用 / 改名要立即反映到生成页
+    const models = await effectiveModels(MODELS).catch(() => MODELS);
+    send(res, 200, { models });
+  });
+  r.get('/generate/availability', requireAuth, (req, res) => send(res, 200, { w1: { usable: true } }));
+
+  /**
+   * GET /api/generate/history —— 作品历史
+   *
+   * 查询参数（与官方前端一致）：
+   *   limit  1..100，默认 50
+   *   offset 默认 0，配合 limit 翻页
+   *   type   image | video | audio | text，过滤输出类型
+   *   status 过滤任务状态
+   *
+   * 早期实现把 `LIMIT 50` 和过滤条件全写死在 SQL 里，前端传 limit/type 一律被忽略 ——
+   * 作品多于一页时既翻不了页也筛不了类型。这里改成按参数拼条件，值一律走占位符。
+   */
+  r.get('/generate/history', requireAuth, async (req, res) => {
+    const rawLimit = Number(req.query.limit);
+    const rawOffset = Number(req.query.offset);
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 50;
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
+
+    const conds = ['user_id = $1', 'deleted_at IS NULL'];
+    const params = [req.user.id];
+
+    const type = String(req.query.type || '').trim();
+    if (type) {
+      params.push(type);
+      conds.push(`type = $${params.length}`);
+    }
+    const status = String(req.query.status || '').trim();
+    if (status) {
+      params.push(status);
+      conds.push(`status = $${params.length}`);
+    }
+    const where = conds.join(' AND ');
+
+    params.push(limit, offset);
+    const { rows } = await q(
+      `SELECT * FROM generations WHERE ${where} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      params
+    );
+
+    // total 是「满足过滤条件的总数」，不是当前页长度 —— 前端翻页要它
+    const countParams = params.slice(0, params.length - 2);
+    const { rows: countRows } = await q(`SELECT count(*) AS c FROM generations WHERE ${where}`, countParams);
+    const total = Number(countRows[0]?.c ?? rows.length);
+
+    send(res, 200, {
+      generations: rows,
+      total,
+      limit,
+      offset,
+      hasMore: offset + rows.length < total,
+    });
+  });
+
+  async function submitGeneration({ user, site, body, idempotencyKey }) {
+    const { modelId, inputs, referenceNames, outputType, projectId } = body || {};
+    if (!modelId) return { status: 400, body: { error: '请选择模型' } };
+    if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) return { status: 400, body: { error: '请输入参数' } };
+    const model = MODELS.find((m) => m.id === modelId);
+    if (!model) return { status: 404, body: { error: FAIL.notFound } };
+    if (!(model.outputTypes || []).includes(outputType)) return { status: 400, body: { error: FAIL.badOutput } };
+    // 音频模型（ElevenLabs 音效）目前没有可用的上游通道：直接拒绝，避免扣费后回落成本地图片。
+    // 接入 ElevenLabs 后删除此拦截，并在 pipeline 中按 audioUrl 写入 mp3。
+    if (outputType === 'audioUrl' && !process.env.ELEVENLABS_API_KEY) {
+      return { status: 503, body: { error: '音频生成正在接入上游供应商，暂不可用；本次未扣费。' } };
+    }
+
+    const normalized = { ...inputs };
+    for (const field of model.inputs || []) {
+      if ((normalized[field.id] === undefined || normalized[field.id] === null || normalized[field.id] === '') && field.default !== undefined && field.default !== null) {
+        normalized[field.id] = field.default;
+      }
+      const value = normalized[field.id];
+      if (field.required && (value === undefined || value === null || String(value).trim() === '')) {
+        return { status: 400, body: { error: `请填写${field.label || field.id}` } };
+      }
+      if (value === undefined || value === null || value === '') continue;
+      if (field.type === 'enum' && field.options?.length && !field.options.includes(String(value))) {
+        return { status: 400, body: { error: `${field.label || field.id}选项不合法` } };
+      }
+      if (field.type === 'text' && field.max && String(value).length > field.max) {
+        return { status: 400, body: { error: `${field.label || field.id}不能超过 ${field.max} 字` } };
+      }
+      if ((field.type === 'number' || field.type === 'integer') && (!Number.isFinite(Number(value)) || (field.min !== undefined && Number(value) < field.min) || (field.max !== undefined && Number(value) > field.max))) {
+        return { status: 400, body: { error: `${field.label || field.id}数值不合法` } };
+      }
+    }
+
+    if (projectId) {
+      const project = (await q('SELECT id FROM projects WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL', [projectId, user.id])).rows[0];
+      if (!project) return { status: 404, body: { error: '项目不存在' } };
+    }
+
+    const idem = idempotencyKey || null;
+    if (idem) {
+      const hit = await q(
+        `SELECT generation_id FROM idempotency_keys WHERE user_id=$1 AND scope='generate' AND key=$2`,
+        [user.id, idem]);
+      if (hit.rows[0]?.generation_id) {
+        const g = (await q('SELECT * FROM generations WHERE id=$1', [hit.rows[0].generation_id])).rows[0];
+        if (g) return { status: 200, body: { generation: genOf(g) } };
+      }
+    }
+
+    const cost = priceCreditsOf(model, normalized);
+    if ((user.credits ?? 0) < cost) return { status: 402, body: { error: FAIL.insufficient, stage: 'precheck' } };
+    const references = Array.isArray(referenceNames)
+      ? referenceNames
+      : (model.inputs || []).filter((f) => /Url$/.test(f.type || '') && normalized[f.id]).map((f) => normalized[f.id]);
+    const type = outputType === 'videoUrl' ? 'video' : outputType === 'audioUrl' ? 'audio' : 'image';
+
+    let rows;
+    try {
+      rows = await tx(async (c) => {
+        await c.query('UPDATE users SET updated_at=now() WHERE id=$1', [user.id]);
+        const active = (await c.query(
+          `SELECT count(*) AS n FROM generations WHERE user_id=$1 AND status='processing'`,
+          [user.id],
+        )).rows[0].n;
+        const limit = Math.max(1, Number(process.env.USER_GENERATION_CONCURRENCY || 5));
+        if (Number(active) >= limit) {
+          const error = new Error(`同时进行中的生成任务不能超过 ${limit} 个，请等待当前任务完成`);
+          error.code = 'USER_GENERATION_LIMIT';
+          throw error;
+        }
+        const id = cuid();
+        const { rows: inserted } = await c.query(
+          `INSERT INTO generations(id,user_id,project_id,type,model,prompt,status,progress,
+                                   output_type,ratio,quality,duration,cost_credits,reference_urls,site_id)
+           VALUES ($1,$2,$3,$4,$5,$6,'processing',0,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+          [id, user.id, projectId || null, type, model.id, String(normalized.prompt || ''), outputType,
+           normalized.ratio || normalized.aspect_ratio || '16:9', normalized.quality || 'hd', normalized.duration || null, cost,
+           references.length ? JSON.stringify(references) : null, site?.id ?? user.site_id ?? null]
+        );
+        await charge(c, user.id, cost, 'generate', id, { modelId });
+        if (idem)
+          await c.query(
+            `INSERT INTO idempotency_keys(user_id,scope,key,generation_id) VALUES ($1,'generate',$2,$3)
+             ON CONFLICT DO NOTHING`, [user.id, idem, id]);
+        return inserted;
+      });
+    } catch (e) {
+      if (e?.code === 'INSUFFICIENT_CREDITS') return { status: 402, body: { error: FAIL.insufficient, stage: 'charge' } };
+      if (e?.code === 'USER_GENERATION_LIMIT') return { status: 429, body: { error: e.message } };
+      log.error('generate.submit.failed', { userId: user.id, modelId, err: e });
+      return { status: 500, body: { error: FAIL.server } };
+    }
+    emitToUser(user.id, 'history-changed');
+    setTimeout(() => finishGeneration(rows[0].id).catch(() => {}), 1500);
+    return {
+      status: 200,
+      body: {
+        generation: { id: rows[0].id, status: rows[0].status, progress: 0, cost: rows[0].cost_credits,
+                      outputType: rows[0].output_type, resultUrl: null, resultUrls: null, thumbUrl: null },
+      },
+    };
+  }
+
+  r.submitGeneration = submitGeneration;
+
+  /** POST /api/generate —— 计费 precheck + 幂等 + 建任务 */
+  r.post('/generate', requireAuth, async (req, res) => {
+    // 生成层限流：余额能挡住「刷穷」，但挡不住短时间把上游打满，单独按用户限速。
+    const max = Math.max(1, Number(process.env.GENERATE_RATE_MAX || 30));
+    const windowMs = Math.max(1000, Number(process.env.GENERATE_RATE_WINDOW_MS || 5 * 60_000));
+    if (rateLimit && !(await rateLimit('generate:user', req.user.id, max, windowMs))) {
+      return err(res, 429, `提交太快了，请稍后再试（每 ${Math.round(windowMs / 60000)} 分钟最多 ${max} 次）`, { retryAfter: 30 });
+    }
+    const result = await submitGeneration({ user: req.user, site: req.site, body: req.body, idempotencyKey: req.get('Idempotency-Key') });
+    send(res, result.status, result.body);
+  });
+
+  /** 模拟异步产出（真实实现应投递到上游队列/供应商） */
+  async function finishGeneration(id) {
+    const g = (await q('SELECT * FROM generations WHERE id=$1', [id])).rows[0];
+    if (!g || g.status !== 'processing') return;
+
+    // 失败注入开关：用于验证「失败自动全额退款」
+    if (process.env.FAIL_ALL === '1') {
+      await failAndRefund(g, '上游生成失败（FAIL_ALL 注入）');
+      emitToUser(g.user_id, 'history-changed');
+      return;
+    }
+
+    // 真实链路：入队 → pipeline worker 执行（有上游就调上游，没有就本地渲染出真文件）
+    await enqueue(id);
+    emitToUser(g.user_id, 'history-changed');
+  }
+
+  r.post('/generate/status', requireAuth, async (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const { rows } = await q(
+      'SELECT * FROM generations WHERE id = ANY($1) AND user_id = $2', [ids, req.user.id]);
+    const map = {};
+    for (const g of rows) map[g.id] = genOf(g);
+    send(res, 200, { generations: map });
+  });
+
+  r.get('/generate/trash', requireAuth, async (req, res) => {
+    const { rows } = await q(
+      `SELECT * FROM generations WHERE user_id=$1 AND deleted_at IS NOT NULL
+       ORDER BY deleted_at DESC LIMIT 100`, [req.user.id]);
+    send(res, 200, { generations: rows.map(genOf) });
+  });
+
+  r.put('/generate/trash', requireAuth, async (req, res) => {
+    const ids = Array.isArray(req.body?.generationIds) ? req.body.generationIds : [];
+    if (!ids.length) return err(res, 400, '请选择要移入回收站的作品');
+    await q(
+      `UPDATE generations SET deleted_at = now() WHERE id = ANY($1) AND user_id = $2`, [ids, req.user.id]);
+    emitToUser(req.user.id, 'history-changed');
+    send(res, 200, { ok: true });
+  });
+
+  // 注意：这条必须在 /generate/optimize-prompt 之后 —— 否则 `:id` 会吞掉后者。
+  // 当前顺序下 optimize-prompt 是 POST、这条是 GET，方法不冲突，但改动时别调序。
+  r.get('/generate/:id', requireAuth, async (req, res) => {
+    const { rows } = await q('SELECT * FROM generations WHERE id=$1', [req.params.id]);
+    const g = rows[0];
+    if (!g || g.user_id !== req.user.id) return err(res, 404, FAIL.notFound);   // 属主校验 → 404
+    send(res, 200, { generation: genOf(g) });
+  });
+
+  r.post('/generate/optimize-prompt', requireAuth, async (req, res) => {
+    const { target, modelId, prompt, durationSec } = req.body || {};
+    const OPTIMIZE_COST = 2;
+    if (!modelId) return err(res, 400, '请选择模型');
+    if (!prompt || !String(prompt).trim()) return err(res, 400, '请输入提示词');
+    if (target !== 'image' && !Number.isInteger(durationSec))
+      return err(res, 400, '目标时长须为 4-15 秒整数');
+    if (req.user.credits < OPTIMIZE_COST)
+      return err(res, 402, FAIL.insufficient, { stage: 'precheck' });
+    const t0 = Date.now();
+    // 真按内容增强（检测已有要素、只补缺的），而不是此前那种「不管输入是什么都追加
+    // 同一串固定后缀」—— 那个实现收 2 积分却与用户的提示词无关，接口名与行为不符。
+    const { prompt: improved, added, skipped } = optimizePrompt(prompt, { target });
+    // 同样必须走 tx()（见上方提交路径的注释）
+    let balance;
+    try {
+      balance = await tx(async (c) =>
+        charge(c, req.user.id, OPTIMIZE_COST, 'optimize-prompt', null, { modelId }));
+    } catch (e) {
+      log.error('generate.optimize.failed', { userId: req.user.id, err: e });
+      return err(res, 500, FAIL.server);
+    }
+    send(res, 200, {
+      result: { prompt: improved }, spent: OPTIMIZE_COST, balance,
+      // added/skipped 让前端能说明「补了什么、你已写了什么没重复加」
+      added, skipped,
+      meta: { model: process.env.OPTIMIZE_MODEL || 'local-rules', ms: Date.now() - t0 },
+    });
+  });
+
+  /**
+   * 重启对账：提交生成后是靠 setTimeout(1500ms) 才把任务交给管线的，
+   * 这个定时器活在内存里 —— 进程在窗口内重启，那条记录就永久停在 processing，
+   * 而积分已经在提交事务里扣掉了。用户看到"生成中"，永远不会完成，也没有退款。
+   *
+   * 启动时扫一遍 processing：
+   *   · 超过 STUCK_MS 的一律判失败并全额退款（无法确认上游是否已接单）
+   *   · 未超时的重新入队，让管线接着跑（幂等：pipeline 会先看状态）
+   */
+  const STUCK_MS = 10 * 60_000;
+  async function reconcileStuckGenerations() {
+    const { rows } = await q(
+      `SELECT id FROM generations WHERE status = 'processing' AND deleted_at IS NULL`
+    );
+    if (!rows.length) return { requeued: 0, failed: 0 };
+    let requeued = 0;
+    let failed = 0;
+    for (const { id } of rows) {
+      const g = (await q('SELECT * FROM generations WHERE id = $1', [id])).rows[0];
+      if (!g || g.status !== 'processing') continue;
+      const age = Date.now() - new Date(g.created_at).getTime();
+      try {
+        if (!Number.isFinite(age) || age > STUCK_MS) {
+          await failAndRefund(g, '服务重启导致生成中断（超过 10 分钟未完成）');
+          failed += 1;
+        } else {
+          await enqueue(g.id);
+          requeued += 1;
+        }
+      } catch (e) {
+        log.error('generate.reconcile.failed', { id, err: e });
+      }
+    }
+    if (requeued || failed) log.warn('generate.reconcile', { requeued, failed });
+    return { requeued, failed };
+  }
+  r.reconcileStuckGenerations = reconcileStuckGenerations;
+
+  return r;
+}

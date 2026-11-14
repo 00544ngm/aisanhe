@@ -1,0 +1,12 @@
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /settings
+Disallow: /history
+Disallow: /assets
+Disallow: /generate
+Disallow: /workspace
+Disallow: /console
+Disallow: /admin
+
+Sitemap: https://wangpaiai.com/sitemap.xml

@@ -1,0 +1,33 @@
+{
+  "name": "@wangpai/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "wangpaiai.com 后端行为复刻骨架（依据实测契约，非源码还原）",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js",
+    "test": "node test/run.mjs && node --test test/db.test.mjs test/prompt.test.mjs test/reconcile.test.mjs test/ssrf.test.mjs test/v1-media.test.mjs test/upload-quota.test.mjs",
+    "test:raw": "node --test test/api.test.mjs",
+    "test:db": "node --test test/db.test.mjs",
+    "test:prompt": "node --test test/prompt.test.mjs",
+    "migrate": "node scripts/migrate.mjs",
+    "db:init:sqlite": "node scripts/init-schema.mjs",
+    "db:init:pg": "node scripts/init-schema.mjs",
+    "db:init": "node scripts/init-schema.mjs",
+    "test:ssrf": "node --test test/ssrf.test.mjs",
+    "test:media": "node --test test/v1-media.test.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "ioredis": "^5.10.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.22.0",
+    "undici": "^8.12.4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

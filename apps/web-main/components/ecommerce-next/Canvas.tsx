@@ -1,0 +1,346 @@
+'use client';
+
+import React from 'react';
+import type { GenImage } from './api';
+
+type Props = {
+  tiles: GenImage[];
+  busy: boolean;
+  prompt: string;
+  modelLabel: string;
+  onUseTemplate: (tpl: { prompt: string; model: string }) => void;
+  onRemove: (key: string) => void;
+  onReuse: (tile: GenImage) => void;
+  onDownload: (tile: GenImage) => void;
+  onAnnotate?: (tile: GenImage) => void;
+};
+
+const TPL_KEY = 'ecommerce-templates-v1';
+type Template = { id: string; label: string; prompt: string; model: string; at: number };
+
+const keyOf = (t: GenImage) => t.id || t.url;
+
+export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate }: Props) {
+  const viewportRef = React.useRef<HTMLDivElement | null>(null);
+  const stageRef = React.useRef<HTMLDivElement | null>(null);
+  const [zoom, setZoom] = React.useState(1);
+  const [pan, setPan] = React.useState({ x: 0, y: 0 });
+  const [panning, setPanning] = React.useState(false);
+  const [panMode, setPanMode] = React.useState(false);
+  const [filter, setFilter] = React.useState<'all' | 'done' | 'failed'>('all');
+  const [onlyFav, setOnlyFav] = React.useState(false);
+  const [listMode, setListMode] = React.useState(false);
+  const [libTab, setLibTab] = React.useState<'works' | 'templates' | 'expired'>('works');
+  const [templates, setTemplates] = React.useState<Template[]>([]);
+  const [favs, setFavs] = React.useState<Record<string, boolean>>({});
+  const [mm, setMm] = React.useState({ w: 44, h: 30, x: 12, y: 12 });
+  const drag = React.useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem(TPL_KEY);
+      if (raw) setTemplates(JSON.parse(raw));
+    } catch { /* ignore */ }
+  }, []);
+
+  const saveTemplates = (next: Template[]) => {
+    setTemplates(next);
+    try { localStorage.setItem(TPL_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  };
+
+  const expired = tiles.filter((t) => t.status === 'failed');
+
+  const clampZoom = (z: number) => Math.min(3, Math.max(0.2, Number(z.toFixed(2))));
+
+  React.useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const my = event.clientY - rect.top;
+      setZoom((prev) => {
+        const next = clampZoom(prev * (event.deltaY > 0 ? 0.92 : 1.08));
+        setPan((p) => ({
+          x: mx - ((mx - p.x) / prev) * next,
+          y: my - ((my - p.y) / prev) * next,
+        }));
+        return next;
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  const fit = React.useCallback(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const cols = Math.max(1, Math.floor((el.clientWidth - 56) / 298));
+    const rows = Math.max(1, Math.ceil(tiles.length / cols));
+    const w = 56 + cols * 298;
+    const h = 56 + rows * 340;
+    const next = clampZoom(Math.min(el.clientWidth / w, el.clientHeight / h));
+    setZoom(next);
+    setPan({ x: 0, y: 0 });
+  }, [tiles.length]);
+
+  React.useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const MW = 118;
+    const MH = 74;
+    const VW = 2400;
+    const VH = 1600;
+    const vr = el.getBoundingClientRect();
+    const cw = Math.max(1, VW * zoom);
+    const ch = Math.max(1, VH * zoom);
+    const w = Math.max(12, Math.min(MW, (vr.width / cw) * MW));
+    const h = Math.max(10, Math.min(MH, (vr.height / ch) * MH));
+    const x = Math.min(MW - w, Math.max(0, (-pan.x / cw) * MW));
+    const y = Math.min(MH - h, Math.max(0, (-pan.y / ch) * MH));
+    setMm({ w, h, x: 7 + x, y: 7 + y });
+  }, [pan.x, pan.y, zoom, tiles.length]);
+
+  const visible = tiles.filter((t) => {
+    if (onlyFav && !favs[keyOf(t)]) return false;
+    if (filter === 'all') return true;
+    if (filter === 'done') return t.status === 'done';
+    return t.status === 'failed';
+  });
+
+  const onPointerDown = (event: React.PointerEvent) => {
+    if (!panMode && event.button !== 1) return;
+    const el = viewportRef.current;
+    if (!el) return;
+    el.setPointerCapture(event.pointerId);
+    setPanning(true);
+    drag.current = { x: event.clientX, y: event.clientY, px: pan.x, py: pan.y };
+  };
+  const onPointerMove = (event: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    setPan({ x: d.px + (event.clientX - d.x), y: d.py + (event.clientY - d.y) });
+  };
+  const endDrag = () => {
+    drag.current = null;
+    setPanning(false);
+  };
+
+  return (
+    <section className="ec-canvas" aria-label="画布">
+      <div className="generate-main-toolbar ec-works-bar">
+        <div className="generate-toolbar-tabs" role="tablist" aria-label="作品">
+          {([
+            ['works', '我的作品', tiles.length],
+            ['templates', '我的模板', templates.length],
+            ['expired', '到期图片', expired.length],
+          ] as const).map(([key, label, count]) => (
+            <button
+              key={key}
+              type="button"
+              className={`generate-toolbar-seg${libTab === key ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={libTab === key}
+              onClick={() => setLibTab(key)}
+            >
+              {label}<span className="generate-toolbar-tab-count">{count}</span>
+            </button>
+          ))}
+        </div>
+        <div className="generate-toolbar-actions">
+          <button
+            type="button"
+            className={`generate-toolbar-seg${filter !== 'all' ? ' is-active' : ''}`}
+            onClick={() => setFilter((f) => (f === 'all' ? 'done' : f === 'done' ? 'failed' : 'all'))}
+            title="切换筛选：全部 / 已完成 / 失败"
+          >
+            {filter === 'all' ? '全部' : filter === 'done' ? '已完成' : '失败'}
+          </button>
+          <button
+            type="button"
+            className="generate-toolbar-fav"
+            data-on={onlyFav}
+            aria-pressed={onlyFav}
+            onClick={() => setOnlyFav((v) => !v)}
+            aria-label="只看收藏"
+            title="只看收藏"
+            style={onlyFav ? { color: '#ff2f92' } : undefined}
+          >
+            {onlyFav ? '♥' : '♡'}
+          </button>
+          <button
+            type="button"
+            className={`generate-toolbar-seg${listMode ? ' is-active' : ''}`}
+            aria-pressed={listMode}
+            onClick={() => setListMode((v) => !v)}
+            title={listMode ? '切换宫格视图' : '切换列表视图'}
+          >
+            {listMode ? '☰' : '▦'}
+          </button>
+        </div>
+      </div>
+      <div className="ec-toolbar">
+        <span className="ec-toolbar-title">画布{tiles.length ? `（${tiles.length}）` : ''}</span>
+        <div className="ec-toolbar-right">
+          <div className="ec-zoom-group">
+            <button type="button" onClick={() => setZoom((z) => clampZoom(z * 0.9))} title="缩小">−</button>
+            <span className="ec-zoom">{Math.round(zoom * 100)}%</span>
+            <button type="button" onClick={() => setZoom((z) => clampZoom(z * 1.1))} title="放大">＋</button>
+          </div>
+          <button type="button" className="ec-seg-btn" onClick={fit}>适应</button>
+          <button
+            type="button"
+            className="ec-seg-btn"
+            data-on={panMode}
+            onClick={() => setPanMode((v) => !v)}
+            aria-pressed={panMode}
+            title="拖拽平移"
+          >
+            抓手
+          </button>
+        </div>
+      </div>
+      {libTab === 'works' ? (
+      <div
+        ref={viewportRef}
+        className="ec-viewport"
+        data-pan={panMode}
+        data-panning={panning}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerLeave={endDrag}
+      >
+        {!visible.length ? (
+          <div className="ec-lib" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+            <div className="ec-lib-empty">
+              {!tiles.length
+                ? '还没有作品 — 左侧生成后，图片会出现在这里。'
+                : onlyFav
+                  ? '还没有收藏的作品 — 点作品卡右上角 ♡ 收藏后再看这里。'
+                  : `当前筛选是「${filter === 'done' ? '已完成' : '失败'}」，没有符合条件的作品，点顶部按钮切回「全部」。`}
+            </div>
+          </div>
+        ) : null}
+        <div ref={stageRef} className="ec-stage" data-list={listMode} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
+          {visible.map((tile) => (
+            <article className="ec-tile" key={keyOf(tile)}>
+              <header className="ec-tile-head">
+                <span>
+                  {tile.status === 'pending'
+                    ? tile.kind === 'video' ? '视频生成中' : '生成中'
+                    : tile.status === 'failed'
+                    ? '生成失败'
+                    : tile.kind === 'video' ? '生成视频' : '生成图片'}
+                </span>
+                <span style={{ display: 'flex', gap: 2 }}>
+                  <button
+                    type="button"
+                    className="ec-ghost"
+                    onClick={() => setFavs((m) => ({ ...m, [keyOf(tile)]: !m[keyOf(tile)] }))}
+                    title={favs[keyOf(tile)] ? '取消收藏' : '收藏'}
+                    style={{ color: favs[keyOf(tile)] ? '#ff2f92' : undefined }}
+                  >
+                    {favs[keyOf(tile)] ? '♥' : '♡'}
+                  </button>
+                  <button type="button" className="ec-ghost" onClick={() => onRemove(keyOf(tile))} title="移除">×</button>
+                </span>
+              </header>
+              <div className="ec-tile-media">
+                {tile.status === 'pending' ? (
+                  <div className="ec-curtain" aria-live="polite">
+                    <div className="ec-curtain-glow" />
+                    <div className="ec-curtain-brand">SanHe</div>
+                    <div className="ec-curtain-bar"><span /></div>
+                    <div className="ec-curtain-text">{busy ? '正在生成…' : '排队中…'}</div>
+                  </div>
+                ) : tile.status === 'failed' ? (
+                  <div className="ec-tile-pending" style={{ color: '#c62828' }}>{tile.error || '生成失败'}</div>
+                ) : tile.kind === 'video' ? (
+                  <video src={tile.url} controls playsInline preload="metadata" />
+                ) : (
+                  <img src={tile.url} alt={tile.prompt || '生成结果'} loading="lazy" />
+                )}
+              </div>
+              <footer className="ec-tile-foot">
+                <span className="ec-badge" title={tile.model}>{tile.model || '模型'}</span>
+                <span style={{ display: 'flex', gap: 6, flex: '0 0 auto' }}>
+                  {tile.kind !== 'video' && tile.status !== 'pending' && tile.status !== 'failed' && onAnnotate ? (
+                    <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onAnnotate(tile)}>标注</button>
+                  ) : null}
+                  <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onReuse(tile)}>复用</button>
+                  <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onDownload(tile)}>下载</button>
+                </span>
+              </footer>
+            </article>
+          ))}
+        </div>
+      </div>
+      ) : libTab === 'templates' ? (
+        <div className="ec-lib">
+          <div className="ec-lib-head">
+            <strong>我的模板</strong>
+            <button
+              type="button"
+              className="ec-seg-btn"
+              disabled={!prompt.trim()}
+              onClick={() => {
+                const label = prompt.trim().slice(0, 18) || '未命名模板';
+                saveTemplates([{ id: `tpl-${Date.now()}`, label, prompt, model: modelLabel, at: Date.now() }, ...templates]);
+                setLibTab('templates');
+              }}
+            >
+              存当前提示词
+            </button>
+          </div>
+          {templates.length ? (
+            <div className="ec-lib-grid">
+              {templates.map((tpl) => (
+                <article className="ec-lib-card" key={tpl.id}>
+                  <div className="ec-lib-card-title">{tpl.label}</div>
+                  <div className="ec-lib-card-sub">{tpl.model || '未记录模型'} · {new Date(tpl.at).toLocaleDateString()}</div>
+                  <p className="ec-lib-card-prompt">{tpl.prompt}</p>
+                  <div className="ec-lib-card-foot">
+                    <button type="button" className="ec-ghost" onClick={() => onUseTemplate({ prompt: tpl.prompt, model: tpl.model })}>套用</button>
+                    <button type="button" className="ec-ghost" onClick={() => saveTemplates(templates.filter((x) => x.id !== tpl.id))}>删除</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="ec-lib-empty">还没有模板。在左侧写好提示词后点「存当前提示词」，就能在任意模块一键套用。</div>
+          )}
+        </div>
+      ) : (
+        <div className="ec-lib">
+          <div className="ec-lib-head"><strong>到期 / 失败图片</strong></div>
+          {expired.length ? (
+            <div className="ec-lib-grid">
+              {expired.map((t) => (
+                <article className="ec-lib-card" key={keyOf(t)}>
+                  <div className="ec-lib-card-title">{t.error || '生成失败'}</div>
+                  <div className="ec-lib-card-sub">{t.model || '模型'} · {t.prompt ? t.prompt.slice(0, 40) : '无提示词'}</div>
+                  <div className="ec-lib-card-foot">
+                    <button type="button" className="ec-ghost" onClick={() => onReuse(t)}>复用提示词</button>
+                    <button type="button" className="ec-ghost" onClick={() => onRemove(keyOf(t))}>清理</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="ec-lib-empty">暂时没有到期或失败的图片。图片默认保留 7 天，到期后会自动清理。</div>
+          )}
+        </div>
+      )}
+      <button type="button" className="ec-minimap" onClick={fit} title="小地图 · 点击适配">
+        <span className="ec-minimap-grid">
+          {tiles.slice(0, 12).map((t) => (
+            <i key={keyOf(t)} data-kind={t.kind || 'image'} data-status={t.status} />
+          ))}
+        </span>
+        <span className="ec-minimap-view" style={{ left: mm.x, top: mm.y, width: mm.w, height: mm.h }} />
+      </button>
+    </section>
+  );
+}

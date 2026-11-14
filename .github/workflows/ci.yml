@@ -1,0 +1,99 @@
+name: CI
+
+# 只跑「不需要外部服务」的检查。
+# up.ps1 / health.ps1 / test-smoke.ps1 需要真起三个服务并访问本机端口，
+# 在 CI 里起 Next dev + Vite 会拖到十几分钟且偶发超时，所以 smoke 留在本地门禁，
+# CI 只守住「代码本身是好的」：类型、lint、三套测试、耦合、schema 一致。
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 启用 corepack（packageManager 已锁定 pnpm 9.15.0）
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: 安装依赖
+        run: corepack pnpm install --frozen-lockfile
+
+      # tsc 管类型，eslint 管"写错了"，两者覆盖不同面，都要过
+      - name: 类型检查
+        run: corepack pnpm -r --if-present run typecheck
+
+      - name: Lint
+        run: corepack pnpm exec eslint .
+
+      - name: 后端契约测试（自带临时 SQLite，不依赖外部服务）
+        run: corepack pnpm --filter @wangpai/api test
+
+      - name: web-main 单测
+        run: corepack pnpm --filter @wangpai/web-main test
+
+      - name: web-canvas 单测
+        run: corepack pnpm --filter @wangpai/web-canvas test
+
+      # 这两条是仓库自己定义的架构约束，比人盯 review 可靠
+      - name: 模块耦合检查（apps 之间禁止反向依赖）
+        shell: pwsh
+        run: ./scripts/check-coupling.ps1
+
+      - name: 两份 schema 外键一致性
+        run: node scripts/check-fk.mjs
+
+      # 空库重建 + 迁移 + 实库检查：只比对 DDL 文本是不够的 ——
+      # 曾经出现「两份 schema 都写了 27 处外键，但生产库一张都没有」而三道门一致报绿。
+      # check-fk 的 --db 分支才是检真库的那条，这里给它一个真的新库。
+      - name: 空库建表并应用迁移
+        env:
+          DB_DRIVER: sqlite
+          SQLITE_PATH: ${{ runner.temp }}/ci.db
+        run: |
+          node apps/api/scripts/init-schema.mjs
+          node apps/api/scripts/migrate.mjs --status
+          node apps/api/scripts/migrate.mjs
+
+      - name: 新库必须真的带外键
+        run: node scripts/check-fk.mjs --db "${{ runner.temp }}/ci.db"
+
+      # crossref 与 env 只在本地 verify 里跑，这里补上，否则 CI 与 verify 的覆盖面不一致
+      - name: 前后端接口交叉核对
+        run: node scripts/api-crossref.mjs
+
+      - name: 环境变量文档完整性
+        run: node scripts/check-env.mjs
+
+      # 全量路由实测：从源码抠出 145 条路由声明，逐条打真实请求（未认证 + 已认证两遍）。
+      # --self 会自己起一个临时实例（临时库 + 随机端口），所以不需要预先跑服务。
+      # 判坏只认两类：5xx，以及「404 + HTML」——后者精确对应「声明了但没挂载」。
+      - name: 全量路由存活巡检
+        run: node scripts/api-check.mjs --self
+
+
+      # 生产构建：dev 能跑不代表 build 能过（next.config 的 distDir 分离、SSR 预渲染、
+      # 类型擦除后的真实打包都在这一步才被验证）。放在最后，失败时前面的信号已拿到。
+      - name: web-main 生产构建
+        env:
+          NEXT_BUILD: '1'
+        run: corepack pnpm --filter @wangpai/web-main build
+
+      - name: web-canvas 生产构建
+        run: corepack pnpm --filter @wangpai/web-canvas build
+

@@ -1,0 +1,442 @@
+'use client';
+
+import * as React from 'react';
+import { buildInputs, pickModel, type CatalogModel } from './GenerateFlow';
+
+type ControlState = { modelId: string; inputs: Record<string, unknown>; count: number };
+
+declare global {
+  interface Window {
+    __generateControls?: ControlState;
+  }
+}
+
+export function GenerateControls({ models, tool = null, intent = null }: { models: CatalogModel[]; tool?: string | null; intent?: string | null }) {
+  React.useEffect(() => {
+    const main = document.querySelector('main.app-shell-main');
+    if (!main || !models.length) return;
+    const want = tool === 'upscale' ? 'video-upscaler' : tool === 'depth' ? 'video-depth' : intent;
+    const activeTab = () => [...main.querySelectorAll<HTMLElement>('.generate-media-tab')].find((tab) => tab.classList.contains('is-active'))?.textContent?.trim() || '视频';
+    const initial = pickModel(models, activeTab(), want);
+    if (!initial) return;
+
+    const state: ControlState = { modelId: initial.id, inputs: {}, count: 1 };
+    const resetInputs = (model: CatalogModel) => {
+      const { prompt: _prompt, ...inputs } = buildInputs(model, '');
+      state.inputs = inputs;
+    };
+    resetInputs(initial);
+    window.__generateControls = state;
+
+    const emit = () => document.dispatchEvent(new Event('generate:controls-change'));
+    const currentModel = () => models.find((model) => model.id === state.modelId) || initial;
+    const modelsForTab = () => {
+      const tab = activeTab();
+      const kind = /音频|audio/i.test(tab) ? 'audio' : /图片|图像|image/i.test(tab) ? 'image' : 'video';
+      return models.filter((model) => {
+        // 运营手动指定的展示位置优先：hidden 表示四个下拉都不出现
+        const manual = (model as { category?: string | null }).category;
+        if (manual === 'hidden') return false;
+        if (manual) return manual === kind;
+        // 没指定位置时按能力推断（与旧行为一致）
+        const caps = (model.capabilities || []).join(' ').toLowerCase();
+        const modelKind = /audio|music|voice|speech|tts/.test(caps) ? 'audio' : /video/.test(caps) ? 'video' : 'image';
+        return modelKind === kind;
+      });
+    };
+    const makeSelect = (host: HTMLElement, label: string, onChange: (value: string) => void) => {
+      const select = document.createElement('select');
+      select.className = 'mp-trigger';
+      select.setAttribute('aria-label', label);
+      select.style.cssText = 'min-height:36px;padding:0 10px;border:1px solid var(--border,#444);border-radius:8px;background:var(--bg-card,#181818);color:inherit;max-width:100%';
+      host.replaceChildren(select);
+      select.addEventListener('change', () => onChange(select.value));
+      return select;
+    };
+    const setOptions = (select: HTMLSelectElement, options: Array<{ label: string; value: string; price?: string }>, value: string) => {
+      const rendered = options.map((option) => ({ label: option.price ? `${option.price} · ${option.label}` : option.label, value: option.value }));
+      const signature = JSON.stringify(rendered);
+      if (select.dataset.signature !== signature) {
+        select.replaceChildren(...rendered.map((option) => new Option(option.label, option.value, false, option.value === value)));
+        select.dataset.signature = signature;
+      }
+      select.value = value;
+    };
+    const makePicker = (host: HTMLElement, label: string, onChange: (value: string) => void) => {
+      if (!document.getElementById('mp-picker-style')) {
+        const style = document.createElement('style');
+        style.id = 'mp-picker-style';
+        style.textContent = [
+          '.mp-picker{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-secondary);color:var(--text-primary);font-size:13px;cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s,background .15s}',
+          '.mp-picker:hover{border-color:var(--accent-pink-line);background:var(--bg-card-hover)}',
+          '.mp-picker[aria-expanded="true"]{border-color:var(--accent-pink);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-pink) 15%,transparent)}',
+          '.mp-picker-value{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.mp-picker-caret{flex:0 0 auto;color:var(--text-muted);font-size:10px}',
+          '.mp-picker-panel{position:fixed;z-index:9999;background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:12px;box-shadow:var(--shadow-md);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px}',
+          '.mp-picker-panel::-webkit-scrollbar{width:6px}',
+          '.mp-picker-panel::-webkit-scrollbar-thumb{background:var(--overlay-20);border-radius:3px}',
+          '.mp-picker-panel::-webkit-scrollbar-track{background:transparent}',
+          '.mp-picker-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--text-primary)}',
+          '.mp-picker-row:hover{background:var(--bg-card-hover)}',
+          '.mp-picker-row[aria-selected="true"]{background:color-mix(in srgb,var(--accent-pink) 12%,var(--bg-elevated))}',
+          '.mp-picker-price{flex:0 0 auto;min-width:86px;font-weight:700;color:var(--accent-pink);font-variant-numeric:tabular-nums}',
+          '.mp-picker-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.mp-picker-check{flex:0 0 auto;color:var(--accent-pink);font-weight:700}',
+          '.mp-picker-tip{position:fixed;z-index:10000;max-width:360px;padding:6px 9px;border-radius:8px;background:var(--text-primary);color:var(--bg-primary);font-size:12px;line-height:1.5;box-shadow:var(--shadow-md);pointer-events:none}',
+        ].join('\n');
+        document.head.appendChild(style);
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'mp-picker';
+      button.setAttribute('aria-label', label);
+      button.setAttribute('aria-haspopup', 'listbox');
+      button.setAttribute('aria-expanded', 'false');
+      const valueEl = document.createElement('span');
+      valueEl.className = 'mp-picker-value';
+      const caret = document.createElement('span');
+      caret.className = 'mp-picker-caret';
+      caret.textContent = '▼';
+      button.append(valueEl, caret);
+      host.replaceChildren(button);
+
+      let options: Array<{ label: string; value: string; price?: string }> = [];
+      let current = '';
+      let panel: HTMLDivElement | null = null;
+
+      const onViewportChange = (event: Event) => {
+        if (panel && event.type === 'scroll' && panel.contains(event.target as Node)) return;
+        close();
+      };
+      let tip: HTMLDivElement | null = null;
+      const hideTip = () => {
+        if (tip) tip.remove();
+        tip = null;
+      };
+      const showTip = (row: HTMLElement, text: string) => {
+        hideTip();
+        tip = document.createElement('div');
+        tip.className = 'mp-picker-tip';
+        tip.textContent = text;
+        document.body.appendChild(tip);
+        const rowRect = row.getBoundingClientRect();
+        const tipRect = tip.getBoundingClientRect();
+        const belowTop = rowRect.bottom + 6;
+        const top = belowTop + tipRect.height > window.innerHeight - 8 ? rowRect.top - tipRect.height - 6 : belowTop;
+        tip.style.top = `${Math.max(8, top)}px`;
+        tip.style.left = `${Math.max(8, Math.min(rowRect.left, window.innerWidth - tipRect.width - 8))}px`;
+      };
+      const close = () => {
+        hideTip();
+        if (panel) panel.remove();
+        panel = null;
+        button.setAttribute('aria-expanded', 'false');
+        window.removeEventListener('scroll', onViewportChange, true);
+        window.removeEventListener('resize', onViewportChange);
+      };
+      const renderRows = () => {
+        if (!panel) return;
+        panel.replaceChildren(...options.map((option) => {
+          const row = document.createElement('div');
+          row.className = 'mp-picker-row';
+          row.setAttribute('role', 'option');
+          row.setAttribute('aria-selected', String(option.value === current));
+          const price = document.createElement('span');
+          price.className = 'mp-picker-price';
+          price.textContent = option.price || '';
+          const name = document.createElement('span');
+          name.className = 'mp-picker-name';
+          name.textContent = option.label;
+          name.title = option.label;
+          const check = document.createElement('span');
+          check.className = 'mp-picker-check';
+          check.textContent = option.value === current ? '✓' : '';
+          row.append(price, name, check);
+          row.addEventListener('mouseenter', () => {
+            if (name.scrollWidth > name.clientWidth) showTip(row, option.label);
+          });
+          row.addEventListener('mouseleave', hideTip);
+          row.addEventListener('click', () => {
+            current = option.value;
+            valueEl.textContent = option.price ? `${option.price} · ${option.label}` : option.label;
+            valueEl.title = valueEl.textContent || '';
+            close();
+            onChange(option.value);
+          });
+          return row;
+        }));
+      };
+      const open = () => {
+        if (panel) { close(); return; }
+        const rect = button.getBoundingClientRect();
+        panel = document.createElement('div');
+        panel.className = 'mp-picker-panel';
+        panel.setAttribute('role', 'listbox');
+        panel.setAttribute('aria-label', label);
+        const below = window.innerHeight - rect.bottom - 12;
+        const above = rect.top - 12;
+        const openUp = below < 240 && above > below;
+        const maxHeight = Math.max(160, Math.min(360, openUp ? above : below));
+        const panelWidth = Math.min(Math.max(rect.width, 260), 360, window.innerWidth - 24);
+        panel.style.width = `${panelWidth}px`;
+        panel.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - panelWidth - 12))}px`;
+        panel.style.maxHeight = `${maxHeight}px`;
+        panel.style.top = openUp ? 'auto' : `${rect.bottom + 6}px`;
+        panel.style.bottom = openUp ? `${window.innerHeight - rect.top + 6}px` : 'auto';
+        renderRows();
+        document.body.appendChild(panel);
+        button.setAttribute('aria-expanded', 'true');
+        window.addEventListener('scroll', onViewportChange, true);
+        window.addEventListener('resize', onViewportChange);
+        const active = panel.querySelector('.mp-picker-row[aria-selected="true"]');
+        if (active) active.scrollIntoView({ block: 'nearest' });
+      };
+      button.addEventListener('click', (event) => { event.preventDefault(); open(); });
+      const onDocDown = (event: MouseEvent) => {
+        if (!panel) return;
+        const target = event.target as Node;
+        if (panel.contains(target) || button.contains(target)) return;
+        close();
+      };
+      const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
+      document.addEventListener('mousedown', onDocDown, true);
+      document.addEventListener('keydown', onKey);
+      return {
+        element: button,
+        setOptions: (next: Array<{ label: string; value: string; price?: string }>, value: string) => {
+          const signature = JSON.stringify(next);
+          if (button.dataset.signature !== signature) {
+            options = next;
+            button.dataset.signature = signature;
+            renderRows();
+          }
+          current = value;
+          const match = options.find((option) => option.value === value);
+          valueEl.textContent = match ? (match.price ? `${match.price} · ${match.label}` : match.label) : '';
+          valueEl.title = valueEl.textContent || '';
+        },
+        close,
+      };
+    };
+
+    const setButtonText = (button: HTMLElement, text: string) => {
+      const textNode = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && (node.textContent || '').trim());
+      if (textNode) textNode.textContent = ` ${text}`;
+      else button.appendChild(document.createTextNode(` ${text}`));
+    };
+
+    const modelPicker = makePicker(main.querySelector<HTMLElement>('.mp-root')!, '选择模型', (value) => {
+      state.modelId = value;
+      resetInputs(currentModel());
+      syncLabels();
+    });
+    const aspectWrap = main.querySelector<HTMLElement>('.generate-aspect-menu-wrap');
+    const aspectSelect = aspectWrap ? makeSelect(aspectWrap, '画幅', (value) => {
+      const field = (currentModel().inputs || []).find((item) => item.id === 'aspect_ratio' || item.id === 'ratio');
+      if (field) {
+        state.inputs[field.id] = value;
+        syncLabels();
+      }
+    }) : null;
+    const qualitySelects = [...main.querySelectorAll<HTMLElement>('.generate-resquality-wrap')].map((host, index) => ({
+      host,
+      select: makeSelect(host, `生成参数 ${index + 1}`, (value) => {
+        const fields = parameterFields();
+        const field = fields[index];
+        if (field) {
+          state.inputs[field.id] = value;
+          syncLabels();
+        }
+      }),
+    }));
+    const parameterFields = () => ['duration', 'quality', 'resolution', 'fps']
+      .map((id) => (currentModel().inputs || []).find((field) => field.id === id))
+      .filter((field): field is NonNullable<typeof field> => Boolean(field));
+
+    const syncLabels = () => {
+      const model = currentModel();
+      modelPicker.setOptions(modelsForTab()
+        .map((item) => ({
+          // 去掉目录里的内部 id（wp_xxx / image-3 之类），界面上只留可读名称
+          label: String(item.name || item.id).replace(/\s*[（(]\s*[a-z0-9][a-z0-9._-]{1,40}\s*[)）]\s*$/i, ''),
+          price: `${item.priceCredits ?? 0} 元宝`,
+          value: item.id,
+          credits: Number(item.priceCredits ?? 0),
+        }))
+        .sort((a, b) => a.credits - b.credits)
+        .map(({ credits: _credits, ...option }) => option), model.id);
+      window.__currentModelId = model.id;
+
+      const aspectField = (model.inputs || []).find((field) => field.id === 'aspect_ratio' || field.id === 'ratio');
+      if (aspectWrap && aspectSelect) {
+        aspectWrap.style.display = aspectField ? '' : 'none';
+        if (aspectField?.options?.length) setOptions(aspectSelect, aspectField.options.map((value) => ({ label: value, value })), String(state.inputs[aspectField.id] || aspectField.default || 'auto'));
+      }
+
+      const fields = parameterFields();
+      qualitySelects.forEach(({ host, select }, index) => {
+        const field = fields[index];
+        host.style.display = field ? '' : 'none';
+        if (field?.options?.length) setOptions(select, field.options.map((value) => ({ label: `${value}${field.id === 'duration' ? 's' : ''}`, value })), String(state.inputs[field.id] || field.default || ''));
+      });
+
+      const strong = main.querySelector('.generate-count-stepper strong');
+      if (strong) strong.textContent = String(state.count);
+      const decrease = main.querySelector<HTMLButtonElement>('button[aria-label="减少数量"]');
+      const increase = main.querySelector<HTMLButtonElement>('button[aria-label="增加数量"]');
+      if (decrease) decrease.disabled = state.count <= 1;
+      if (increase) increase.disabled = state.count >= 4;
+      const pill = main.querySelector<HTMLElement>('.generate-count-pill');
+      if (pill) {
+        setButtonText(pill, String(state.count));
+        pill.setAttribute('aria-label', `生成数量：${state.count}`);
+      }
+      emit();
+    };
+
+    // 吸底布局：把提示词框与生成条**搬到 body 下的 dock**（脱离带 transform 的祖先），
+    // 只用 inline 定位，避免 CSS 缓存/层叠导致输入区被侧栏或右侧卡片压住。
+    const dockState: {
+      el: HTMLElement | null;
+      prompt: HTMLElement | null;
+      submit: HTMLElement | null;
+      promptParent: HTMLElement | null;
+      submitParent: HTMLElement | null;
+      promptNext: ChildNode | null;
+      submitNext: ChildNode | null;
+    } = { el: null, prompt: null, submit: null, promptParent: null, submitParent: null, promptNext: null, submitNext: null };
+
+    const ensureDock = () => {
+      if (dockState.el?.isConnected) return dockState.el;
+      const dock = document.createElement('div');
+      dock.id = 'wp-bottom-dock';
+      dock.style.cssText = [
+        'position:fixed', 'left:0', 'right:0', 'bottom:0', 'z-index:9000',
+        'display:flex', 'flex-direction:column', 'align-items:center', 'gap:8px',
+        'padding:0 20px 16px', 'pointer-events:none',
+      ].join(';');
+      document.body.appendChild(dock);
+      dockState.el = dock;
+      return dock;
+    };
+
+    const enterBottom = () => {
+      const prompt = main.querySelector<HTMLElement>('.generate-prompt-box');
+      const submit = main.querySelector<HTMLElement>('.generate-submit-row');
+      if (!prompt || !submit) return;
+      if (!dockState.prompt) {
+        dockState.prompt = prompt;
+        dockState.submit = submit;
+        dockState.promptParent = prompt.parentElement;
+        dockState.submitParent = submit.parentElement;
+        dockState.promptNext = prompt.nextSibling;
+        dockState.submitNext = submit.nextSibling;
+      }
+      const dock = ensureDock();
+      const width = 'min(760px, calc(100vw - 40px))';
+      for (const node of [prompt, submit]) {
+        node.style.setProperty('position', 'static', 'important');
+        node.style.setProperty('margin', '0', 'important');
+        node.style.setProperty('left', 'auto', 'important');
+        node.style.setProperty('bottom', 'auto', 'important');
+        node.style.setProperty('transform', 'none', 'important');
+        node.style.setProperty('width', width, 'important');
+        node.style.setProperty('max-width', '100%', 'important');
+        node.style.pointerEvents = 'auto';
+      }
+      dock.appendChild(prompt);
+      dock.appendChild(submit);
+      document.body.classList.add('generate-dock-mode');
+      document.body.classList.remove('generate-bottom-mode');
+    };
+
+    const exitBottom = () => {
+      const { prompt, submit, promptParent, submitParent, promptNext, submitNext } = dockState;
+      if (prompt && promptParent) promptParent.insertBefore(prompt, promptNext && promptNext.parentNode === promptParent ? promptNext : null);
+      if (submit && submitParent) submitParent.insertBefore(submit, submitNext && submitNext.parentNode === submitParent ? submitNext : null);
+      for (const node of [prompt, submit]) {
+        if (!node) continue;
+        for (const p of ['position', 'margin', 'left', 'bottom', 'transform', 'width', 'max-width']) node.style.removeProperty(p);
+        node.style.pointerEvents = '';
+      }
+      dockState.el?.remove();
+      dockState.el = null;
+      dockState.prompt = null;
+      dockState.submit = null;
+      document.body.classList.remove('generate-dock-mode');
+    };
+
+    const setBottomLayout = (on: boolean) => {
+      if (on) enterBottom();
+      else exitBottom();
+      try {
+        localStorage.setItem('wangpai.generateLayout', on ? 'bottom' : 'side');
+      } catch {
+        /* 隐私模式下 localStorage 不可用，布局仍即时生效 */
+      }
+    };
+
+    const onClick = (event: Event) => {
+      const el = event.target as HTMLElement;
+
+      // 「底部」：把提示词框与生成条改成吸底布局（生成页三种类型共用）
+      const layoutButton = el.closest('.glt-btn');
+      if (layoutButton) {
+        event.preventDefault();
+        const next = layoutButton.getAttribute('aria-pressed') !== 'true';
+        layoutButton.setAttribute('aria-pressed', String(next));
+        setBottomLayout(next);
+        return;
+      }
+
+      const decrease = el.closest('button[aria-label="减少数量"]');
+      const increase = el.closest('button[aria-label="增加数量"]');
+      if (decrease || increase) {
+        event.preventDefault();
+        state.count = Math.max(1, Math.min(4, state.count + (increase ? 1 : -1)));
+        syncLabels();
+        return;
+      }
+
+      const once = el.closest('.rapid-seg-once');
+      const infinite = el.closest('.rapid-seg-inf');
+      if (once || infinite) {
+        event.preventDefault();
+        main.querySelector('.rapid-seg-once')?.setAttribute('aria-pressed', String(Boolean(once)));
+        main.querySelector('.rapid-seg-inf')?.setAttribute('aria-pressed', String(Boolean(infinite)));
+        return;
+      }
+
+      const nav = el.closest('.generate-reference-nav') as HTMLElement | null;
+      if (nav) {
+        event.preventDefault();
+        const group = nav.closest('.generate-reference-media-group');
+        const section = nav.closest('.generate-control-section');
+        const scroller = group?.querySelector<HTMLElement>('.generate-reference-media-scroll')
+          ?? section?.querySelector<HTMLElement>('.generate-reference-media-scroll, .generate-reference-list, .generate-reference-grid, [class*="reference-track"]');
+        scroller?.scrollBy({ left: /上一组/.test(nav.getAttribute('aria-label') || '') ? -320 : 320, behavior: 'smooth' });
+      }
+    };
+
+    syncLabels();
+    const layoutButton = main.querySelector<HTMLElement>('.glt-btn');
+    let savedLayout: string | null = null;
+    try {
+      savedLayout = localStorage.getItem('wangpai.generateLayout');
+    } catch {
+      savedLayout = null;
+    }
+    if (layoutButton && savedLayout === 'bottom') {
+      layoutButton.setAttribute('aria-pressed', 'true');
+      enterBottom();
+    }
+    main.addEventListener('click', onClick, true);
+    return () => {
+      main.removeEventListener('click', onClick, true);
+      exitBottom();
+      if (window.__generateControls === state) delete window.__generateControls;
+    };
+  }, [models, tool, intent]);
+
+  return null;
+}

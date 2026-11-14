@@ -1,0 +1,54 @@
+{
+ "en": [
+  {
+   "q": "How do I get more Flight Coins?",
+   "a": "You can upgrade your subscription or buy a Flight Coin pack separately. Check the pricing page for details."
+  },
+  {
+   "q": "Can I use generated videos commercially?",
+   "a": "Pro and Max plans include a commercial license. The Free plan is for personal, non-commercial use only."
+  },
+  {
+   "q": "What is the longest video I can generate at once?",
+   "a": "We currently support 5s, 10s, and 15s. Longer videos can be assembled by stitching multiple clips."
+  },
+  {
+   "q": "Are Flight Coins refunded on failed generations?",
+   "a": "Yes — if a job fails because of a system error, the Flight Coin is returned to your account automatically."
+  },
+  {
+   "q": "Which image formats are supported for upload?",
+   "a": "PNG, JPG, and WEBP, up to 50MB per file."
+  },
+  {
+   "q": "Are there rate limits on the API?",
+   "a": "Limits are per API key — there are no plan tiers. By default: 100 submits/minute and 120 status queries/minute. Need more? Tell us and we'll raise it on your key."
+  }
+ ],
+ "zh": [
+  {
+   "q": "如何获取更多元宝？",
+   "a": "您可以通过升级订阅套餐或单独购买元宝包来获取更多元宝。前往价格页面查看详情。"
+  },
+  {
+   "q": "生成的视频可以商用吗？",
+   "a": "Pro 及以上套餐包含商业使用许可。Free 套餐仅限个人非商用使用。"
+  },
+  {
+   "q": "一次最长可以生成多长的视频？",
+   "a": "目前支持 5s、10s、15s 三种时长。更长的视频可以通过多段拼接实现。"
+  },
+  {
+   "q": "生成失败了元宝会退还吗？",
+   "a": "是的，如果生成任务因系统原因失败，元宝会自动退还到您的账户。"
+  },
+  {
+   "q": "支持哪些图片格式上传？",
+   "a": "支持 PNG、JPG、WEBP 格式的参考图片，文件大小限制 50MB。"
+  },
+  {
+   "q": "API 调用有速率限制吗？",
+   "a": "限额按 API Key 计，不分套餐等级：默认每分钟 100 次提交、120 次查询。需要更高可以联系我们，按 Key 单独调高。"
+  }
+ ]
+}

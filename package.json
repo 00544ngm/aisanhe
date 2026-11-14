@@ -1,0 +1,49 @@
+{
+  "name": "wangpai-image-project",
+  "version": "0.0.0",
+  "private": true,
+  "description": "王牌 AI 融合项目 · monorepo（web-main / api / web-canvas）",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:main": "corepack pnpm --filter @wangpai/web-main dev",
+    "dev:canvas": "corepack pnpm --filter @wangpai/web-canvas dev",
+    "dev:api": "corepack pnpm --filter @wangpai/api start",
+    "build": "corepack pnpm -r build",
+    "typecheck": "corepack pnpm -r --if-present run typecheck",
+    "test:api": "corepack pnpm --filter @wangpai/api test",
+    "db:migrate": "corepack pnpm --filter @wangpai/api exec node scripts/migrate.mjs",
+    "db:seed": "corepack pnpm --filter @wangpai/api exec node scripts/seed-dev.mjs",
+    "db:backup": "node scripts/backup-db.mjs",
+    "db:backups": "node scripts/backup-db.mjs --list",
+    "backup:production": "node scripts/backup-production.mjs",
+    "monitor": "node scripts/monitor.mjs",
+    "test:load": "node scripts/load-check.mjs",
+    "check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-coupling.ps1",
+    "smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-smoke.ps1 && node scripts/api-check.mjs",
+    "check:routes": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/route-check.ps1",
+    "typecheck:main": "corepack pnpm --filter @wangpai/web-main typecheck",
+    "typecheck:canvas": "corepack pnpm --filter @wangpai/web-canvas typecheck",
+    "test:canvas": "corepack pnpm --filter @wangpai/web-canvas test",
+    "verify": "npm run typecheck && npm run lint && npm run test:api && npm run test:main && npm run test:canvas && npm run check && npm run check:fk && npm run check:crossref && npm run check:env && npm run check:api",
+    "test:main": "corepack pnpm --filter @wangpai/web-main test",
+    "check:fk": "node scripts/check-fk.mjs",
+    "lint": "eslint .",
+    "check:api": "node scripts/api-check.mjs --self",
+    "check:crossref": "node scripts/api-crossref.mjs",
+    "check:env": "node scripts/check-env.mjs"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "^8.5.23",
+      "sharp": "^0.35.5",
+      "prismjs": "^1.30.0"
+    }
+  },
+  "devDependencies": {
+    "eslint": "9",
+    "typescript-eslint": "8"
+  }
+}

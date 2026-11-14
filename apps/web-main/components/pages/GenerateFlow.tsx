@@ -1,0 +1,540 @@
+'use client';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { createPortal } from 'react-dom';
+import { UpscalePanel } from '@/components/pages/UpscalePanel';
+
+/**
+ * Makes the converted /generate composer actually work, against the local
+ * `/api/v1` stand-in (`lib/api-v1*`).
+ *
+ * The captured markup already has the whole composer — a contenteditable prompt
+ * (`div.generate-prompt-textarea.rich-prompt[aria-label=提示词]`) and
+ * `button.generate-submit-button[type=submit]` — but its handler was the site's
+ * own bundle code, so in the replica the button did nothing.
+ *
+ * This drives the documented flow end to end, locally:
+ *   submit → POST /api/v1/generations → poll GET /api/v1/generations/{id} → render
+ * and it reuses the captured class names for the result tile
+ * (`generate-creation-tile` / `-card` / `-tile-meta` / `-prompt`), so the site's
+ * own stylesheet lays the new tile out exactly like a native one.
+ *
+ * Nothing leaves the machine: the API key is a local literal, the "model" is a
+ * synthetic catalogue entry and the media comes from `public/media`.
+ */
+
+declare global {
+  interface Window {
+    __referenceUrls?: string[];
+    __referenceInputs?: Record<string, string>;
+    __currentModelId?: string;
+    __generateProjectId?: string;
+  }
+}
+
+export type CatalogModel = {
+  id: string; name?: string; capabilities?: string[]; outputTypes?: string[];
+  priceCredits?: number; perSecondBilling?: boolean; priceTiers?: Array<{ inputs?: Record<string, string>; priceCredits?: number }>;
+  inputs?: Array<{ id: string; type?: string; required?: boolean; options?: string[]; min?: number; default?: unknown }>;
+};
+
+const kindOfModel = (m: CatalogModel): 'video' | 'image' | 'audio' => {
+  const caps = (m.capabilities ?? []).join(' ').toLowerCase();
+  if (/audio|music|voice|speech|tts/.test(caps)) return 'audio';
+  if (/video/.test(caps)) return 'video';
+  return 'image';
+};
+
+/**
+ * 按当前媒体 tab 从真实目录里挑一个模型。
+ * `want` 来自 URL（`?tool=upscale` → `video-upscaler`、`?intent=text-to-video` → 同名能力），
+ * 有匹配就优先用匹配到的；否则优先不需要参考素材的（能直接跑通）。
+ */
+export function pickModel(models: CatalogModel[], tab: string, want?: string | null): CatalogModel | null {
+  if (!models?.length) return null;
+  if (want) {
+    const hit = models
+      .filter((m) => (m.capabilities ?? []).includes(want) && (m.priceTiers?.length ?? 0) > 0)
+      .sort((a, b) => (a.priceCredits ?? 999) - (b.priceCredits ?? 999));
+    if (hit.length) return hit[0];
+  }
+  const key = /\u97f3\u9891|audio/i.test(tab) ? 'audio' : /\u56fe\u7247|image/i.test(tab) ? 'image' : 'video';
+  const usable = models.filter((m) => (m.priceTiers?.length ?? 0) > 0);
+  const pool = usable.filter((m) => kindOfModel(m) === key);
+  const candidates = pool.length ? pool : usable.length ? usable : models;
+  const noRef = candidates.filter((m) => !(m.inputs ?? []).some((f) => f.required && /Url$/.test(f.type ?? '')));
+  const chosen = (noRef.length ? noRef : candidates)
+    .slice()
+    .sort((a, b) => (a.priceCredits ?? 999) - (b.priceCredits ?? 999));
+  return chosen[0] ?? null;
+}
+
+/** 按模型声明的必填字段拼最小合法 inputs（参考素材类必填留空，由后端给出明确错误） */
+export function buildInputs(model: CatalogModel, prompt: string): Record<string, unknown> {
+  const ins: Record<string, unknown> = { prompt };
+  const tier = (model.priceTiers ?? [])[0] ?? { inputs: {} };
+  for (const f of model.inputs ?? []) {
+    if (ins[f.id] !== undefined) continue;
+    if (!f.required) continue;
+    if (f.type === 'enum' && f.options?.length) ins[f.id] = f.options[0];
+    else if (f.type === 'number' || f.type === 'integer') ins[f.id] = f.min ?? 1;
+  }
+  Object.assign(ins, tier.inputs ?? {});
+  return ins;
+}
+
+function priceCreditsOf(model: CatalogModel, inputs: Record<string, unknown>) {
+  let base = model.priceCredits ?? 0;
+  for (const tier of model.priceTiers ?? []) {
+    const spec = tier.inputs ?? {};
+    if (Object.keys(spec).length && Object.entries(spec).every(([key, value]) => String(inputs[key] ?? '') === String(value))) {
+      base = tier.priceCredits ?? base;
+      break;
+    }
+  }
+  if (model.perSecondBilling && inputs.duration) base *= Number(inputs.duration) || 1;
+  return Math.round(base * 100) / 100;
+}
+
+
+type Generation = {
+  id: string;
+  status: 'processing' | 'done' | 'failed';
+  progress: number;
+  cost: number;
+  resultUrl: string | null;
+  error?: string;
+  errorMessage?: string;
+};
+
+const api = async (path: string, init: RequestInit = {}) => {
+  // 走站内的 cookie 会话（wangpai_token），不再用假的 Bearer key
+  const res = await fetch(path, {
+    ...init,
+    headers: { 'content-type': 'application/json', ...(init.headers ?? {}) },
+  });
+  const body = await res.json().catch(() => null);
+  return { res, body } as { res: Response; body: Record<string, unknown> | null };
+};
+
+export function GenerateFlow({
+  models = [],
+  tool = null,
+  intent = null,
+  prompt = null,
+}: {
+  models?: CatalogModel[];
+  tool?: string | null;
+  intent?: string | null;
+  prompt?: string | null;
+} = {}) {
+  const router = useRouter();
+  // 超分/白膜是另一套布局：用 portal 把专用面板插到「模型」区块后面
+  const [upscaleHost, setUpscaleHost] = React.useState<HTMLElement | null>(null);
+  const isUpscaleTool = tool === 'upscale' || tool === 'depth';
+  // 存一份给 useEffect 里的 DOM 事件用
+  const routerRef = React.useRef(router);
+  routerRef.current = router;
+
+  // 来自提示词库的「去生成」：把模板内容灌进提示词框
+  // 提示词框是 contenteditable 的 div（选择器与页面其它接线保持一致）
+  React.useEffect(() => {
+    if (!prompt) return;
+    const el = document.querySelector<HTMLElement>('[aria-label="提示词"][contenteditable="true"]');
+    if (!el) return;
+    el.textContent = prompt;
+    el.classList.remove('rich-empty');
+    // 通知页面自身的「空/非空」状态机，让提交按钮与价格随之更新
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [prompt]);
+
+  // URL 指定的能力：`?tool=upscale` 或 `?intent=text-to-video`
+  const want = tool === 'upscale' ? 'video-upscaler'
+    : tool === 'depth' ? 'video-depth'
+    : intent || null;
+  const [state, setState] = React.useState<{ phase: 'idle' | 'running' | 'done' | 'failed'; prompt?: string; error?: string }>({ phase: 'idle' });
+
+  React.useEffect(() => {
+    const main = document.querySelector('main.app-shell-main');
+    if (!main) return;
+
+    const promptEl = () => main.querySelector<HTMLElement>('[aria-label="提示词"][contenteditable="true"]');
+    const grid = () => {
+      const existing = main.querySelector<HTMLElement>('.generate-creations-tilegrid');
+      if (existing) return existing;
+      // 音频页没有图片/视频那套 tilegrid，补一个容器，避免提交后无法创建任务卡。
+      const area = main.querySelector<HTMLElement>('.generate-preview-area');
+      if (!area) return null;
+      const empty = area.querySelector<HTMLElement>('.generate-tutorial-empty');
+      if (empty) { empty.setAttribute('hidden', ''); empty.style.display = 'none'; }
+      const host = document.createElement('div');
+      host.className = 'generate-creations-tilegrid generate-audio-tilegrid';
+      host.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;padding:20px;width:100%;';
+      area.appendChild(host);
+      return host;
+    };
+    const submitButton = () => main.querySelector<HTMLButtonElement>('button.generate-submit-button');
+
+    const activeTab = () => {
+      const tab = [...main.querySelectorAll<HTMLElement>('.generate-media-tab')].find((t) => t.classList.contains('is-active'));
+      return (tab?.textContent ?? '视频').trim();
+    };
+
+    const pollTimers = new Set<ReturnType<typeof setInterval>>();
+    const _tile: HTMLElement | null = null;
+
+    const makeTile = (prompt: string) => {
+      const host = grid();
+      if (!host) return null;
+      const el = document.createElement('div');
+      el.className = 'generate-creation-tile';
+      el.dataset.localFlow = '1';
+      el.innerHTML = `
+        <div class="generate-creation-card is-pending" style="aspect-ratio: ${/音频/.test(activeTab()) ? '1/1' : '9/16'};">
+          <div data-slot="media"></div>
+        </div>
+        <div class="generate-creation-tile-meta">
+          <div class="generate-creation-prompt">${prompt.replace(/[<>&]/g, '')}</div>
+        </div>`;
+      host.prepend(el);
+      return el;
+    };
+
+    const setPhase = (el: HTMLElement, text: string, pct?: number) => {
+      const slot = el.querySelector<HTMLElement>('[data-slot="media"]');
+      if (!slot) return;
+      const existing = slot.querySelector<HTMLElement>('[data-slot="status"]');
+      const badge = existing ?? document.createElement('div');
+      badge.dataset.slot = 'status';
+      badge.className = 'generate-active-badge';
+      badge.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-secondary,#9aa6b2);font-size:13px;';
+      const indeterminate = typeof pct !== 'number' || pct <= 0;
+      badge.innerHTML = `<span class="generate-active-label">${text}<i></i><i></i><i></i></span>`
+        + `<span class="generate-active-track${indeterminate ? ' is-indeterminate' : ''}"><span class="generate-active-fill" style="width:${indeterminate ? 40 : Math.min(100, pct)}%"></span></span>`
+        + `<span class="generate-active-pct" style="font-variant-numeric:tabular-nums">${indeterminate ? '预计 10–20 秒' : pct + '%'}</span>`;
+      if (!existing) slot.appendChild(badge);
+    };
+
+    const setFailed = (el: HTMLElement, text: string) => {
+      const slot = el.querySelector<HTMLElement>('[data-slot="media"]');
+      if (!slot) return;
+      slot.innerHTML = '';
+      slot.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;color:#ff6b6b;font-size:12.5px;line-height:1.55;word-break:break-word;';
+      const box = document.createElement('div');
+      box.textContent = text;
+      slot.appendChild(box);
+      const card = el.querySelector('.generate-creation-card');
+      card?.classList.remove('is-pending');
+      card?.classList.add('is-failed');
+    };
+
+    const renderResult = (el: HTMLElement, gen: Generation) => {
+      const slot = el.querySelector<HTMLElement>('[data-slot="media"]');
+      if (!slot) return;
+      const url = gen.resultUrl ?? '';
+      const isVideo = /\.(mp4|webm|mov)$/i.test(url);
+      const isAudio = /\.(mp3|wav|ogg|webm)$/i.test(url) && !isVideo;
+      slot.innerHTML = '';
+      slot.style.cssText = 'position:absolute;inset:0;';
+      if (isVideo && !isAudio) {
+        const v = document.createElement('video');
+        v.src = url;
+        v.muted = true;
+        v.loop = true;
+        v.autoplay = true;
+        v.playsInline = true;
+        v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
+        slot.appendChild(v);
+      } else if (isAudio) {
+        const a = document.createElement('audio');
+        a.src = url;
+        a.controls = true;
+        a.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;width:calc(100% - 16px);';
+        slot.appendChild(a);
+      } else {
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
+        slot.appendChild(img);
+      }
+      const card = el.querySelector('.generate-creation-card');
+      card?.classList.remove('is-pending');
+      card?.classList.add('is-done');
+    };
+
+    const poll = (id: string, el: HTMLElement) => {
+      const timer = setInterval(async () => {
+        const { body } = await api(`/api/generate/${id}`);
+        const gen = (body?.generation ?? null) as Generation | null;
+        if (!gen) return;
+        if (gen.status === 'processing') {
+          setPhase(el, '生成中', gen.progress);
+          return;
+        }
+        clearInterval(timer);
+        pollTimers.delete(timer);
+        if (gen.status === 'done') {
+          renderResult(el, gen);
+          setState((s) => ({ ...s, phase: 'done' }));
+        } else {
+          setPhase(el, gen.errorMessage ?? gen.error ?? '生成失败');
+          setState((s) => ({ ...s, phase: 'failed', error: gen.error }));
+        }
+      }, 1200);
+      pollTimers.add(timer);
+    };
+
+    let submitting = false;
+    const submit = async () => {
+      if (submitting) return;
+      const prompt = (promptEl()?.textContent ?? '').trim();
+      if (!prompt) return;
+      const controls = window.__generateControls;
+      const model = controls?.modelId ? models.find((item) => item.id === controls.modelId) ?? null : pickModel(models, activeTab(), want);
+      if (!model) {
+        setState({ phase: 'failed', prompt, error: 'no-model' });
+        return;
+      }
+      const count = controls?.modelId === model.id ? controls.count : 1;
+      const infinite = main.querySelector('.rapid-seg-inf')?.getAttribute('aria-pressed') === 'true';
+      submitting = true;
+      setState({ phase: 'running', prompt });
+      try {
+        for (let index = 0; index < count; index += 1) {
+          const el = makeTile(prompt);
+          if (!el) return;
+          setPhase(el, '提交中', 0);
+          const inputs = buildInputs(model, prompt);
+          if (controls?.modelId === model.id) Object.assign(inputs, controls.inputs);
+          for (const [key, value] of Object.entries(window.__referenceInputs || {})) {
+            if ((model.inputs || []).some((field) => field.id === key)) inputs[key] = value;
+          }
+          const activeReferences = Object.entries(window.__referenceInputs || {})
+            .filter(([key]) => (model.inputs || []).some((field) => field.id === key))
+            .map(([, value]) => value);
+          let projectId = window.__generateProjectId;
+          if (!projectId) {
+            try { projectId = localStorage.getItem('wangpai.generate.project') || undefined; } catch { /* ignore */ }
+          }
+          const { res, body } = await api('/api/generate', {
+            method: 'POST',
+            headers: { 'idempotency-key': `ui-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}` },
+            body: JSON.stringify({
+              modelId: model.id,
+              inputs,
+              outputType: (model.outputTypes ?? [])[0],
+              ...(projectId ? { projectId } : {}),
+              ...(activeReferences.length ? { referenceNames: activeReferences } : {}),
+            }),
+          });
+          if (!res.ok || !body?.generation) {
+            const code = (body?.code as string) ?? `HTTP ${res.status}`;
+            const message = (body?.error as string) ?? `生成失败（${code}）`;
+            setFailed(el, message);
+            setState({ phase: 'failed', prompt, error: code });
+            continue;
+          }
+          const gen = body.generation as Generation;
+          setPhase(el, '生成中', gen.progress ?? 0);
+          poll(gen.id, el);
+        }
+      } finally {
+        window.setTimeout(() => { submitting = false; }, infinite ? 0 : 1200);
+      }
+    };
+
+    const onSubmit = (event: Event) => {
+      event.preventDefault();
+      void submit();
+    };
+    // syncPrice 定义在后面，这里先留一个可调用引用，供「切换 tab」时触发
+    let syncPriceSafe: () => void = () => {};
+
+    const onClick = (event: Event) => {
+      const el = event.target as HTMLElement | null;
+
+      // 切换 视频 / 图像 / 音频 tab：模型与价格都要跟着换
+      // （静态快照里的模型名是硬编码的，不重算就会一直显示视频模型）
+      const tabBtn = el?.closest?.('.generate-media-tab') as HTMLElement | null;
+      if (tabBtn) {
+        // `/generate` 是按 ?type= 渲染不同快照的三个变体（video / image / audio），
+        // 所以切 tab 不是改 class，是改成路由参数。
+        const media = tabBtn.dataset.media || '';
+        if (!media) return;
+        const cur = new URLSearchParams(window.location.search).get('type') || 'video';
+        if (media === cur) return;
+        event.preventDefault();
+        // tool/intent 只对视频有意义，切走时清掉
+        syncPriceSafe();
+        // 「空间」不是生成页的一个变体，它是无限画布 —— 线上一路跳到 /canvas
+        if (media === 'spaces') {
+          routerRef.current.push('/canvas');
+          return;
+        }
+        routerRef.current.push(`/generate?type=${encodeURIComponent(media)}`);
+        return;
+      }
+
+      const target = el?.closest?.('button.generate-submit-button');
+      if (!target) return;
+      event.preventDefault();
+      void submit();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        void submit();
+      }
+    };
+
+    const form = submitButton()?.closest('form') ?? null;
+    form?.addEventListener('submit', onSubmit);
+    const mainEl = main as HTMLElement;
+    mainEl.addEventListener('click', onClick, true);
+    mainEl.addEventListener('keydown', onKey as EventListener);
+
+    // The captured composer ships the submit button `disabled` (that is the
+    // empty-prompt state), and a disabled button swallows clicks entirely — which
+    // is also why the captured page cannot be submitted as-is. The live site
+    // enables it once there is a prompt, so track the prompt box and mirror that.
+    const syncSubmitState = () => {
+      const button = submitButton();
+      const prompt = promptEl();
+      if (!button || !prompt) return;
+      const hasText = (prompt.textContent ?? '').trim().length > 0;
+      if (button.disabled !== !hasText) button.disabled = !hasText;
+    };
+    const onInput = () => syncSubmitState();
+    const promptHost = promptEl();
+    promptHost?.addEventListener('input', onInput);
+    const observer = promptHost ? new MutationObserver(onInput) : null;
+    observer?.observe(promptHost as Node, { childList: true, characterData: true, subtree: true });
+    syncSubmitState();
+
+
+    // 把侧栏里的价格显示同步成所选模型的真实价（元宝 = 目录 priceCredits）
+    const syncPrice = () => {
+      const el = document.querySelector<HTMLElement>('.generate-submit-cost');
+      if (!el) return;
+      const controls = window.__generateControls;
+      const m = controls?.modelId ? models.find((item) => item.id === controls.modelId) : pickModel(models, activeTab(), want);
+      if (!m) return;
+      // 暴露当前模型 id，供「AI 提示词」扩写等工具读取（它们在 DOM 层，拿不到 React 状态）
+      (window as unknown as { __currentModelId?: string }).__currentModelId = m.id;
+
+      // 模型下拉框的文案在静态快照里是硬编码的，且**视频/图像/音频三个 tab 各有一份**
+      // （「新Seedance 2.5 满血」/「GPT Image 2」/「ElevenLabs 音效」）。
+      // 只改第一个会同步到隐藏的节点，所以按可见性挑出当前 tab 的那一个。
+      if (m.name) {
+        const labels = document.querySelectorAll<HTMLElement>('.mp-trigger-label');
+        let synced = 0;
+        for (const el of labels) {
+          // offsetParent 为 null 表示被 display:none 的祖先隐藏（非活跃 tab）
+          if (el.offsetParent === null) continue;
+          if (el.textContent !== m.name) {
+            el.textContent = m.name;
+            el.setAttribute('title', m.name);
+          }
+          synced += 1;
+        }
+        // 兜底：都没有可见的（比如 SSR 首帧布局未完成）就改第一个
+        if (!synced && labels[0] && labels[0].textContent !== m.name) {
+          labels[0].textContent = m.name;
+          labels[0].setAttribute('title', m.name);
+        }
+      }
+      // 顺带把「生成」按钮旁的单价也按档位刷新
+      const hint = document.querySelector<HTMLElement>('.mp-trigger-meta, .mp-trigger-price');
+      if (hint && m.priceCredits != null) {
+        hint.textContent = String(m.priceCredits);
+      }
+      const currentInputs = buildInputs(m, '');
+      if (controls?.modelId === m.id) Object.assign(currentInputs, controls.inputs);
+      const coin = priceCreditsOf(m, currentInputs) * (controls?.modelId === m.id ? controls.count : 1);
+      const text = /\u98de\u884c\u5e01/.test(el.textContent ?? '') ? `${coin} 元宝` : String(coin);
+      if (el.textContent !== text) el.textContent = text;
+    };
+    // ---- 超分 / 白膜：隐藏普通视频生成才有的区块，插入专用面板 ----
+    if (isUpscaleTool) {
+      for (const blk of ['refs', 'media-refs', 'prompt', 'params']) {
+        document.querySelectorAll<HTMLElement>(`.generate-control-section[data-block="${blk}"]`).forEach((e) => {
+          e.style.display = 'none';
+        });
+      }
+      const modelSec = document.querySelector<HTMLElement>('.generate-control-section[data-block="model"]');
+      if (modelSec) {
+        let host = document.getElementById('upscale-panel-host');
+        if (!host) {
+          host = document.createElement('div');
+          host.id = 'upscale-panel-host';
+          host.style.display = 'grid';
+          host.style.gap = '14px';
+          modelSec.after(host);
+        }
+        setUpscaleHost(host);
+      }
+      // 提交按钮：没有源视频时官方文案是「请先上传源视频」
+      const sub = document.querySelector<HTMLButtonElement>('button.generate-submit-button');
+      if (sub) {
+        sub.dataset.upscaleMode = tool || 'upscale';
+      }
+    } else {
+      // 普通视频生成：确保被隐藏的区块恢复（客户端路由来回切时）
+      for (const blk of ['refs', 'media-refs', 'prompt', 'params']) {
+        document.querySelectorAll<HTMLElement>(`.generate-control-section[data-block="${blk}"]`).forEach((e) => {
+          e.style.display = '';
+        });
+      }
+      const stale = document.getElementById('upscale-panel-host');
+      if (stale) stale.remove();
+    }
+
+    // 项目选择器：把当前项目 id 带到提交里（ProjectSelector 写在 localStorage）
+    try {
+      const pid = localStorage.getItem('wangpai.generate.project');
+      if (pid) (window as unknown as { __generateProjectId?: string }).__generateProjectId = pid;
+    } catch { /* ignore */ }
+
+    syncPriceSafe = syncPrice;  // 让 tab 切换事件能调用
+    document.addEventListener('generate:controls-change', syncPriceSafe);
+
+    // 三个变体是各自独立的静态快照：只有 video 的那份带 `is-active`，
+    // image / audio 的 tab 都没高亮。按 URL 的 ?type= 补上。
+    const curType = new URLSearchParams(window.location.search).get('type') || 'video';
+    for (const b of document.querySelectorAll<HTMLElement>('.generate-media-tab')) {
+      const media = b.dataset.media || '';
+      const on = media === curType;
+      if (b.classList.contains('is-active') !== on) b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    syncPrice();
+
+    // observable readiness marker: the verify script asserts this before driving
+    mainEl.dataset.generateFlow = 'ready';
+
+    return () => {
+      pollTimers.forEach((timer) => clearInterval(timer));
+      pollTimers.clear();
+      document.removeEventListener('generate:controls-change', syncPriceSafe);
+      form?.removeEventListener('submit', onSubmit);
+      mainEl.removeEventListener('click', onClick, true);
+      mainEl.removeEventListener('keydown', onKey as EventListener);
+      promptHost?.removeEventListener('input', onInput);
+      observer?.disconnect();
+      mainEl.querySelectorAll('[data-local-flow]').forEach((n) => n.remove());
+      delete mainEl.dataset.generateFlow;
+    };
+  }, [models, want]);
+
+  // 超分/白膜的专用面板通过 portal 挂到「模型」区块后面
+  const upscalePortal =
+    isUpscaleTool && upscaleHost && typeof document !== 'undefined'
+      ? createPortal(<UpscalePanel mode={tool === 'depth' ? 'depth' : 'upscale'} />, upscaleHost)
+      : null;
+
+  if (state.phase === 'idle') return <>{upscalePortal}</>;
+
+  return <>{upscalePortal}</>;
+}

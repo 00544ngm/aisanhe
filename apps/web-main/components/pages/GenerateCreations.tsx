@@ -1,0 +1,663 @@
+'use client';
+
+/**
+ * 生成页「我的作品 / 我的模板 / 到期图片」列表。
+ *
+ * 背景：这三个 tab 之前是从现网 HTML 抄下来的静态壳 —— 格子是 12 条写死的假数据，
+ * 数量是写死的 1081/28/3899，点「我的模板」直接跳 /explore/prompts。现在改成
+ * 真数据：作品与到期来自 /api/user/history?type=…，模板来自 /api/prompts?mine=1，
+ * 三个数字由同一批数据算出来，删掉作品后数字同步减少。
+ *
+ * 选择态复用现有 DELETE /api/user/history（软删除 → /history 废纸篓可恢复）。
+ */
+
+import * as React from 'react';
+import { createPortal } from 'react-dom';
+import { askConfirm } from '@/lib/dialog';
+import { showToast } from '@/components/app/Toast';
+
+export type CreationsType = 'image' | 'video' | 'audio';
+
+type Gen = {
+  id: string;
+  type?: string;
+  model?: string;
+  prompt?: string;
+  status?: string;
+  error?: string | null;
+  resultUrl?: string | null;
+  thumbUrl?: string | null;
+  ratio?: string | null;
+  quality?: string | null;
+  duration?: string | null;
+  createdAt?: string;
+  mediaExpiresAt?: string | null;
+  mediaDeletedAt?: string | null;
+  isFavorite?: boolean;
+};
+
+type Template = {
+  id: string;
+  title: string;
+  body: string;
+  mediaType?: string;
+  tags?: string[];
+  official?: boolean;
+};
+
+type Tab = 'creations' | 'templates' | 'expired';
+
+const TAB_KEY: Record<Tab, string> = {
+  creations: 'creations',
+  templates: 'templates',
+  expired: 'expiredVideos',
+};
+
+function isExpired(g: Gen) {
+  if (!g.mediaExpiresAt) return false;
+  const at = Date.parse(g.mediaExpiresAt);
+  return Number.isFinite(at) && at <= Date.now();
+}
+
+function expiryLabel(g: Gen) {
+  if (g.mediaDeletedAt) return '文件已清理';
+  if (!g.mediaExpiresAt) return '';
+  const at = Date.parse(g.mediaExpiresAt);
+  if (!Number.isFinite(at)) return '';
+  if (at <= Date.now()) return '已过期';
+  const days = Math.ceil((at - Date.now()) / 86400000);
+  return `${days} 天后自动删除`;
+}
+
+function formatTime(value?: string) {
+  if (!value) return '';
+  const at = Date.parse(value);
+  if (!Number.isFinite(at)) return '';
+  const d = new Date(at);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `Generated ${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function GenerateCreations({ type }: { type: CreationsType }) {
+  const [tab, setTab] = React.useState<Tab>('creations');
+  const [items, setItems] = React.useState<Gen[]>([]);
+  const [total, setTotal] = React.useState(0);
+  const [templates, setTemplates] = React.useState<Template[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState('');
+  const [selecting, setSelecting] = React.useState(false);
+  const [selected, setSelected] = React.useState<string[]>([]);
+  const [listView, setListView] = React.useState(false);
+  const [onlyFav, setOnlyFav] = React.useState(false);
+  const [query, setQuery] = React.useState('');
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  const [preview, setPreview] = React.useState<Gen | null>(null);
+  const searchRef = React.useRef<HTMLInputElement | null>(null);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [historyRes, promptsRes] = await Promise.all([
+        fetch(`/api/user/history?type=${encodeURIComponent(type)}&limit=100`, { cache: 'no-store' }),
+        fetch('/api/prompts?mine=1', { cache: 'no-store' }),
+      ]);
+      const history = await historyRes.json().catch(() => ({}));
+      if (!historyRes.ok) throw new Error(history?.error || `HTTP ${historyRes.status}`);
+      setItems(Array.isArray(history.generations) ? history.generations : []);
+      setTotal(Number(history.total ?? (history.generations?.length ?? 0)));
+      const prompts = await promptsRes.json().catch(() => ({}));
+      setTemplates(promptsRes.ok && Array.isArray(prompts.prompts) ? prompts.prompts : []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [type]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const expiredItems = React.useMemo(() => items.filter(isExpired), [items]);
+  const counts = React.useMemo(
+    () => ({ works: total, templates: templates.length, expired: expiredItems.length }),
+    [total, templates, expiredItems]
+  );
+
+  // 三个数字跟列表同源：把工具栏里的计数改成真实值
+  React.useEffect(() => {
+    const map: Record<string, number> = {
+      creations: counts.works,
+      templates: counts.templates,
+      expiredVideos: counts.expired,
+    };
+    for (const [view, value] of Object.entries(map)) {
+      const buttons = document.querySelectorAll<HTMLElement>(
+        `main.app-shell-main [data-toolbar-view="${view}"] .generate-toolbar-tab-count`
+      );
+      buttons.forEach((node) => {
+        node.textContent = String(value);
+      });
+    }
+  }, [counts]);
+
+  React.useEffect(() => {
+    const buttons = document.querySelectorAll<HTMLElement>('main.app-shell-main [data-toolbar-view]');
+    buttons.forEach((button) => {
+      button.classList.toggle('is-active', button.getAttribute('data-toolbar-view') === TAB_KEY[tab]);
+    });
+  }, [tab]);
+
+  const visible = React.useMemo(() => {
+    const base0 = tab === 'expired' ? expiredItems : tab === 'templates' ? [] : items;
+    const base = onlyFav ? base0.filter((g) => g.isFavorite) : base0;
+    const needle = query.trim().toLowerCase();
+    if (!needle) return base;
+    return base.filter((g) =>
+      [g.prompt, g.model, g.id].filter(Boolean).some((text) => String(text).toLowerCase().includes(needle))
+    );
+  }, [tab, items, expiredItems, query, onlyFav]);
+
+  const visibleTemplates = React.useMemo(() => {
+    if (tab !== 'templates') return [];
+    const needle = query.trim().toLowerCase();
+    return templates.filter((t) =>
+      !needle || `${t.title} ${t.body}`.toLowerCase().includes(needle)
+    );
+  }, [tab, templates, query]);
+
+  const toggleSelect = (id: string) => {
+    setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+  };
+
+  const leaveSelection = () => {
+    setSelecting(false);
+    setSelected([]);
+  };
+
+  const removeSelected = async () => {
+    if (!selected.length) return;
+    if (!(await askConfirm(`把选中的 ${selected.length} 个作品移入废纸篓？可在「我的资产 → 废纸篓」恢复。`))) return;
+    setDeleting(true);
+    try {
+      const res = await fetch('/api/user/history', {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ generationIds: selected }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      const removed = new Set(selected);
+      setItems((current) => current.filter((g) => !removed.has(g.id)));
+      setTotal((current) => Math.max(0, current - selected.length));
+      showToast(`已移入废纸篓（${selected.length} 项），可在「我的资产 → 废纸篓」恢复`);
+      leaveSelection();
+    } catch (e) {
+      showToast(`删除失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // 工具栏按钮原先由 GenerateHistoryActions 用 DOM 事件接管，这里统一接过来
+  React.useEffect(() => {
+    const onDocumentClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+
+      const viewButton = target.closest<HTMLElement>('[data-toolbar-view]');
+      if (viewButton && viewButton.closest('main.app-shell-main')) {
+        const view = viewButton.getAttribute('data-toolbar-view');
+        event.preventDefault();
+        event.stopPropagation();
+        if (view === 'templates') setTab('templates');
+        else if (view === 'expiredVideos') setTab('expired');
+        else setTab('creations');
+        leaveSelection();
+        return;
+      }
+
+      const selectButton =
+        target.closest<HTMLElement>('.generate-toolbar-select') ||
+        target.closest<HTMLElement>('button[aria-label="选择"]');
+      if (selectButton && selectButton.closest('main.app-shell-main')) {
+        event.preventDefault();
+        event.stopPropagation();
+        setSelecting((current) => {
+          if (current) setSelected([]);
+          return !current;
+        });
+        return;
+      }
+
+      const button = target.closest('button');
+      if (!button) return;
+
+      if (button.textContent?.trim() === '全部' && button.hasAttribute('aria-pressed')) {
+        event.preventDefault();
+        event.stopPropagation();
+        setTab('creations');
+        setQuery('');
+        setOnlyFav(false);
+        const favBtn = document.querySelector('.generate-toolbar-fav');
+        favBtn?.classList.remove('is-active');
+        favBtn?.setAttribute('aria-pressed', 'false');
+        setSearchOpen(false);
+        leaveSelection();
+        return;
+      }
+
+      const aria = button.getAttribute('aria-label');
+
+      // 工具栏的爱心：只看收藏（卡片上的收藏按钮也带 aria-label="收藏"，用 class 区分）
+      if (button.classList.contains('generate-toolbar-fav')) {
+        event.preventDefault();
+        event.stopPropagation();
+        const next = !onlyFav;
+        setOnlyFav(next);
+        button.classList.toggle('is-active', next);
+        button.setAttribute('aria-pressed', String(next));
+        if (next) {
+          const count = items.filter((g) => g.isFavorite).length;
+          showToast(count ? `只看收藏 · ${count} 个` : '还没有收藏的作品');
+        }
+        return;
+      }
+
+      if (aria === '搜索') {
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchOpen((open) => {
+          const next = !open;
+          if (next) window.setTimeout(() => searchRef.current?.focus(), 0);
+          return next;
+        });
+        return;
+      }
+
+      if (aria === '列表视图' || aria === '网格视图') {
+        event.preventDefault();
+        event.stopPropagation();
+        const asList = aria === '列表视图';
+        setListView(asList);
+        // 高亮滑块由容器的 --seg-index 控制（0=工作台，1=列表，2=网格）；不跟着点的一侧走，
+        // 用户看到的就是「按钮没反应」，所以这里连 class / aria 一起同步。
+        const seg = (event.target as HTMLElement).closest('.generate-toolbar-seg') as HTMLElement | null;
+        seg?.style.setProperty('--seg-index', asList ? '1' : '2');
+        for (const button of seg ? [...seg.querySelectorAll<HTMLButtonElement>('button')] : []) {
+          const active = button.getAttribute('aria-label') === aria;
+          button.classList.toggle('is-active', active);
+          button.setAttribute('aria-pressed', String(active));
+        }
+        return;
+      }
+    };
+    document.addEventListener('click', onDocumentClick, true);
+    return () => document.removeEventListener('click', onDocumentClick, true);
+  }, [onlyFav, items]);
+
+  const useTemplate = (template: Template) => {
+    const input = document.querySelector<HTMLElement>(
+      'main.app-shell-main [aria-label="提示词"][contenteditable="true"]'
+    );
+    if (!input) return;
+    input.textContent = template.body;
+    input.classList.remove('rich-empty');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+    document
+      .querySelector('main.app-shell-main .generate-control-section[data-block="prompt"]')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast(`已填入模板：${template.title}`);
+  };
+
+  const emptyText =
+    tab === 'templates'
+      ? '还没有保存的模板。生成页里点「保存为模板」后这里会出现。'
+      : tab === 'expired'
+        ? '没有已到期的作品。'
+        : query
+          ? '没有匹配的作品。'
+          : onlyFav
+            ? '还没有收藏的作品。'
+            : '还没有作品，先在左侧生成一张吧。';
+
+  return (
+    <div className="generate-creations-tilegrid" data-generate-creations={type} style={listView ? { gridTemplateColumns: '1fr' } : undefined}>
+      {searchOpen ? (
+        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="搜索提示词、模型或任务 ID"
+            aria-label="搜索作品"
+            style={{
+              width: 260,
+              height: 34,
+              padding: '0 10px',
+              borderRadius: 8,
+              border: '1px solid var(--border, #444)',
+              background: 'var(--bg-card, #181818)',
+              color: 'inherit',
+              fontSize: 13,
+            }}
+          />
+        </div>
+      ) : null}
+
+      {loading ? (
+        <div style={{ gridColumn: '1 / -1', padding: 28, textAlign: 'center', color: 'var(--text-muted, #999)', fontSize: 13 }}>正在加载作品…</div>
+      ) : null}
+
+      {error && !loading ? (
+        <div style={{ gridColumn: '1 / -1', padding: 28, textAlign: 'center', color: '#ff8787', fontSize: 13 }}>
+          加载失败：{error}
+          <button type="button" onClick={() => void load()} style={{ marginLeft: 10, textDecoration: 'underline', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+            重试
+          </button>
+        </div>
+      ) : null}
+
+      {tab === 'templates'
+        ? visibleTemplates.map((template) => (
+            <div className="generate-creation-tile" key={template.id}>
+              <div className="generate-creation-cell">
+                <div className="generate-creation-card" style={{ aspectRatio: '3 / 4', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden', background: 'var(--bg-card, #181818)' }}>
+                  <strong style={{ fontSize: 14, lineHeight: 1.4 }}>{template.title}</strong>
+                  <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: 'var(--text-secondary, #bbb)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 8, WebkitBoxOrient: 'vertical' }}>
+                    {template.body}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => useTemplate(template)}
+                    style={{ marginTop: 'auto', height: 32, borderRadius: 8, border: '1px solid var(--border, #444)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 12 }}
+                  >
+                    使用这个模板
+                  </button>
+                </div>
+              </div>
+              <div className="generate-creation-tile-meta">
+                <div className="generate-creation-tile-foot">
+                  <span className="generate-creation-badge">{template.mediaType === 'image' ? '图像' : '视频'}</span>
+                  <span className="generate-creation-badge">我的模板</span>
+                </div>
+              </div>
+            </div>
+          ))
+        : null}
+
+      {tab !== 'templates'
+        ? visible.map((item) => {
+            const isSelected = selected.includes(item.id);
+            const media = item.thumbUrl || item.resultUrl || '';
+            const isVideo = /\.(mp4|webm|mov)$/i.test(media) || String(item.type) === 'video';
+            const isAudio = String(item.type) === 'audio';
+            const expiry = expiryLabel(item);
+            return (
+              <div
+                className="generate-creation-tile"
+                key={item.id}
+                onClick={(event) => {
+                  const target = event.target as HTMLElement;
+                  // 下载锚点 / 任务 ID 按钮 / 收藏等内部按钮走各自的逻辑，不当成“看图”。
+                  if (target.closest('button') || target.closest('a')) return;
+                  event.preventDefault();
+                  if (selecting) {
+                    toggleSelect(item.id);
+                    return;
+                  }
+                  // 编辑工作台开态：点作品 = 选中它作为二次编辑对象，而不是弹预览。
+                  if (document.querySelector('.generate-shell')?.getAttribute('data-workbench') === 'on') {
+                    window.dispatchEvent(
+                      new CustomEvent('wangpai:workbench-pick', {
+                        detail: { id: item.id, label: item.prompt || item.model || item.id },
+                      }),
+                    );
+                    return;
+                  }
+                  setPreview(item);
+                }}
+                style={isSelected ? { outline: '2px solid var(--accent-pink, #ff58ae)', outlineOffset: 2, borderRadius: 8 } : undefined}
+              >
+                <div className="generate-creation-cell">
+                  <div className="generate-creation-media-row">
+                    <div className="generate-creation-card" style={{ cursor: 'pointer', aspectRatio: isVideo ? '9 / 16' : '3 / 4', position: 'relative', overflow: 'hidden' }}>
+                      {isAudio && media ? (
+                        <audio controls src={media} style={{ position: 'absolute', inset: 'auto 8px 8px', width: 'calc(100% - 16px)' }} />
+                      ) : isVideo && media ? (
+                        <video
+                          src={item.thumbUrl ? media : `${media}#t=0.5`}
+                          poster={item.thumbUrl || undefined}
+                          muted
+                          loop
+                          playsInline
+                          preload="metadata"
+                          onLoadedMetadata={(event) => {
+                            const v = event.currentTarget;
+                            // 跳过片头黑场，直接把首帧定到 0.5s
+                            if (!item.thumbUrl && v.duration > 0.8) v.currentTime = Math.min(0.5, v.duration * 0.1);
+                          }}
+                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: '#111' }}
+                        />
+                      ) : media ? (
+                        <img alt="" loading="lazy" src={media} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', backgroundColor: 'var(--overlay-6)' }} />
+                      ) : (
+                        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, textAlign: 'center', fontSize: 12, color: 'var(--text-muted, #999)', background: 'var(--overlay-6)' }}>
+                          {item.status === 'failed' ? item.error || '生成失败' : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
+                        </div>
+                      )}
+                      {isVideo ? (
+                        <span style={{ position: 'absolute', left: 8, bottom: 8, height: 20, padding: '0 8px', borderRadius: 6, background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: 11, lineHeight: '20px', pointerEvents: 'none' }}>
+                          ▶ 视频
+                        </span>
+                      ) : null}
+                      <div className="generate-creation-taskid">
+                        <button type="button" title="点击复制任务ID(反馈问题时提供给客服)" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%', cursor: 'pointer', padding: '3px 6px', borderRadius: 6, fontSize: 10, lineHeight: 1.3, border: 'none', background: 'rgba(0, 0, 0, 0.45)', color: '#fff', backdropFilter: 'blur(6px)' }}>
+                          <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', whiteSpace: 'nowrap' }}>{item.id}</span>
+                        </button>
+                      </div>
+                      {media ? (
+                        <a className="generate-creation-download" href={media} download onClick={(event) => event.stopPropagation()} aria-label="下载" title="下载">
+                          <svg xmlns="http://www.w3.org/2000/svg" width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M12 15V3" />
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <path d="m7 10 5 5 5-5" />
+                          </svg>
+                        </a>
+                      ) : null}
+                      {selecting ? (
+                        <span style={{ position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: '50%', border: '1px solid #fff', background: isSelected ? 'var(--accent-pink, #ff58ae)' : 'rgba(0,0,0,.35)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                          {isSelected ? '✓' : ''}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+                <div className="generate-creation-tile-meta">
+                  <p className="generate-creation-prompt" title={item.prompt || ''}>{item.prompt || '（无提示词）'}</p>
+                  <div className="generate-creation-tile-foot">
+                    {item.model ? <span className="generate-creation-badge">{item.model}</span> : null}
+                    {item.ratio ? <span className="generate-creation-badge">{item.ratio}</span> : null}
+                    {item.quality ? <span className="generate-creation-badge">{item.quality}</span> : null}
+                    <span className="generate-creation-time">{formatTime(item.createdAt)}</span>
+                    {expiry ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 500, color: 'var(--text-secondary, #6b7280)', whiteSpace: 'nowrap' }}>{expiry}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        : null}
+
+      {!loading && !error && (tab === 'templates' ? visibleTemplates.length === 0 : visible.length === 0) ? (
+        <div style={{ gridColumn: '1 / -1', padding: 36, textAlign: 'center', color: 'var(--text-muted, #999)', fontSize: 13 }}>{emptyText}</div>
+      ) : null}
+
+      {selecting && typeof document !== 'undefined'
+        ? createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: 24,
+            transform: 'translateX(-50%)',
+            zIndex: 1000,
+            display: 'flex',
+            gap: 12,
+            alignItems: 'center',
+            padding: '10px 16px',
+            border: '1px solid var(--border, #444)',
+            borderRadius: 12,
+            background: 'var(--bg-card, #181818)',
+            boxShadow: '0 8px 24px rgba(0,0,0,.35)',
+            fontSize: 13,
+          }}
+        >
+          <span>已选 {selected.length} 项</span>
+          <button
+            type="button"
+            disabled={!selected.length || deleting}
+            onClick={() => void removeSelected()}
+            style={{ padding: '5px 12px', border: '1px solid #8a3a3a', borderRadius: 7, background: 'transparent', color: '#ff8787', cursor: selected.length ? 'pointer' : 'not-allowed', opacity: selected.length ? 1 : 0.5 }}
+          >
+            {deleting ? '删除中…' : '删除所选'}
+          </button>
+          <button type="button" onClick={leaveSelection} style={{ padding: '5px 12px', border: '1px solid var(--border, #444)', borderRadius: 7, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
+            取消
+          </button>
+        </div>,
+        document.body,
+      )
+        : null}
+
+      {preview && typeof document !== 'undefined'
+        ? createPortal(<PreviewLayer item={preview} onClose={() => setPreview(null)} />, document.body)
+        : null}
+    </div>
+  );
+}
+
+/** 点击作品后的站内预览：图片/视频/音频都在当前页放大查看，不再新开一个裸文件标签页。 */
+function PreviewLayer({ item, onClose }: { item: Gen; onClose: () => void }) {
+  const media = item.resultUrl || item.thumbUrl || '';
+  const isVideo = String(item.type) === 'video' || /\.(mp4|webm|mov)$/i.test(media);
+  const isAudio = String(item.type) === 'audio';
+
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="作品预览"
+      data-generate-preview="1"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1200,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 28,
+        background: 'rgba(8, 8, 10, 0.78)',
+        backdropFilter: 'blur(3px)',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          maxWidth: 'min(1100px, 94vw)',
+          maxHeight: '92vh',
+          border: '1px solid var(--border, #333)',
+          borderRadius: 14,
+          background: 'var(--bg-card, #181818)',
+          boxShadow: '0 24px 72px rgba(0,0,0,.55)',
+          overflow: 'hidden',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderBottom: '1px solid var(--overlay-8, rgba(255,255,255,.08))' }}>
+          <span style={{ fontSize: 12.5, color: 'var(--text-secondary, #9ca3af)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+            {item.model || '作品'} · {formatTime(item.createdAt)}
+          </span>
+          {media && !isVideo && !isAudio ? (
+            <button
+              type="button"
+              onClick={() => {
+                const absolute = new URL(media, window.location.origin).href;
+                try {
+                  window.sessionStorage.setItem('wangpai.ec.edit', JSON.stringify({ url: absolute, prompt: item.prompt || '' }));
+                } catch {
+                  /* 隐私模式下忽略，仍会进入电商页 */
+                }
+                onClose();
+                window.location.assign('/ecommerce');
+              }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: '#fff', background: '#e2408a', border: '1px solid #e2408a', cursor: 'pointer' }}
+            >
+              二次编辑
+            </button>
+          ) : null}
+          {media ? (
+            <a
+              href={media}
+              download
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: 'inherit', textDecoration: 'none', border: '1px solid var(--overlay-15, rgba(255,255,255,.15))' }}
+            >
+              下载
+            </a>
+          ) : null}
+          <button
+            type="button"
+            aria-label="关闭预览"
+            title="关闭"
+            onClick={onClose}
+            style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid var(--overlay-15, rgba(255,255,255,.15))', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 15, lineHeight: 1 }}
+          >
+            ×
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0b0b0c', minHeight: 220, maxHeight: '72vh', overflow: 'hidden' }}>
+          {media ? (
+            isVideo ? (
+              <video src={media} controls autoPlay loop playsInline style={{ maxWidth: '100%', maxHeight: '72vh', display: 'block' }} />
+            ) : isAudio ? (
+              <audio src={media} controls autoPlay style={{ width: 'min(560px, 80vw)', margin: 24 }} />
+            ) : (
+              <img alt={item.prompt || ''} src={media} style={{ maxWidth: '100%', maxHeight: '72vh', display: 'block', objectFit: 'contain' }} />
+            )
+          ) : (
+            <div style={{ padding: 40, fontSize: 13, color: 'var(--text-muted, #999)' }}>
+              {item.status === 'failed' ? item.error || '生成失败' : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
+            </div>
+          )}
+        </div>
+
+        {item.prompt ? (
+          <p style={{ margin: 0, padding: '12px 14px', fontSize: 12.5, lineHeight: 1.65, color: 'var(--text-secondary, #c7cbd1)', maxHeight: 120, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
+            {item.prompt}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}

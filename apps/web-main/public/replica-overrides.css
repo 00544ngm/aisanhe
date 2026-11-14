@@ -1,0 +1,527 @@
+/*
+ * 濠㈣泛绉撮崺銏ゆ偋閸綆娲柣鈺傜墬閻楀崬顕ｈ箛銉х**闁告瑯浜ｉ々顐︽儎閺嶇數绀夊☉鎾崇У閺佸ジ宕㈤悢濂夋綏闊浂鍋嗛崣?CSS**闁? *
+ * 闁告鍠庨～?/css/*.css 闁哄嫷鍨划鐘电棯婢跺摜鐟愰柟鑸垫尭閸╁矂鎯冮崟顒€鈪甸柛鏍ф噸妤犲洭鎮ч埡瀣闁衡偓閻熸壆鏆婂ù鍏艰壘閵囨垿宕?闊浂鍋嗛崣搴ｂ偓闈涙贡閸?闁汇劌瀚崜鐗堢▕婢舵稓绀? * 闁圭鍋撳ù鐘劜婢у秹寮垫径澶嬪弿婵繐缍侀崗姗€寮ㄩ幑鎰闂佹彃鐭夌槐婵嬬嵁鐠虹儤韬?app/layout.tsx 闂佹彃鏈〒鍫曞触鎼粹€愁潱閺夌偛顫曢埀? *
+ * 闁宠法濯寸粭?闁轰焦鐟ㄩ鍕晬濮樺磭绠归梺?*濞戞挸绉烽々?*闁告绮弫?`.generate-prompt-box` / `.generate-prompt-textarea`
+ * 闁?padding / margin闁靛棗鍊块崑鍛村礄閻橀亶鍤嬮柣鈺傚笒閻℃瑦寰勯崟顐ｈ含 flex 闂佺偓宕橀惌鐐▔婵犲繒绀刞.generate-prompt-box` 闁? * 缂佹劕瀚伴悵顔锯偓鍦嚀濞呮帡鏌岀仦鑲╃獥 `flex: auto; min-height: 0` 濠靛鐭傚▍锟犳晬婢舵稓绀夊ù鐘侯唺缂嶅秵锛愬┑鍡╂▎闁? * padding-bottom / margin-bottom 闂侇喗鍨濈槐浼村箮婵犲啯娈诲☉鎿冧簼瑜颁胶绮堟ウ璺ㄦГ婵℃妫欑亸瀣礄閸濆嫬璁查悷娆忔鐏? * 闁炽儲鏌￠埀?閻庡湱鍋炵粊?`prompt` section 濡ゅ倹锚鐎硅櫕绂?200+ 闁瑰搫顦崺?20px闁挎稑鏈ぐ浣虹矆妤﹁法妲ゆ俊妤€妫楅悾顒勫礂閵婏妇啸濠㈡湹绌堕埀? * 濞戞柨顑呮晶鐘崇▔?濞ｅ浂鍣ｆ导鍕箰?闁告梻濮峰▓鎴︽焽閿濆懎娈ら柡澹溿値娼愰柛鎺撶懃閸戯繝宕楅妸鈺佸姤缂佸顭峰▍搴ㄥΥ? */
+
+/* ---------------------------------------------------------------- 婵☆垪鈧磭鈧攱绋夌€ｎ偄顎欐俊?*/
+/* 婵☆垪鈧磭鈧兘宕ュ鍛闁煎啿鈧喓绐涢梻鈧崠锛勭濠碘€冲€堕埀顒€鐦塁ube 閻熸瑥妫濋。鑸垫櫠閻愭彃绻?闁哄秴娲ら崳? (wp_371f05874c47)闁靛棗绋勭槐姘舵晬瀹€鍕級闁稿繐绉靛畷鑼偘鐏炵偓瀚奸柣?*/
+.mp-trigger-label {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* ---------------------------------------------------------------- 閻℃帒鎳庨崹?/ 闁谎冣偓鐔锋櫩闂傚牄鍨哄?*/
+/* UpscalePanel 濠㈣泛绉堕弫銈団偓瑙勆戦弻?class闁挎稑娼沞nerate-control-section闁挎稑顧€缁辨繈宕ｉ鍥佸绋夐埀顒勬倷閸︻厽妫婚柛姘灱婵☆厽绺?*/
+#upscale-panel-host {
+  display: grid;
+  gap: 14px;
+}
+
+/* ---------------------------------------------------------------- 濠㈣埖娼欓崕姘▔鐎ｎ偄顎欓柤鎸庣矊瀹?*/
+[data-user-menu] button {
+  transition: background-color 0.12s ease;
+}
+
+/* ---------------------------------------------------------------- 闁汇垻鍠愰崹姘亜闂堟稐绠柡宥呯箲婵宕㈢€ｎ剛绱?*/
+/*
+ * `.generate-side-panel` 闁哄嫷鍨抽弮閬嶅触?flex闁挎稑鑻悺?section 濮掓稒顭堥?`flex: 1 1 auto` + `flex-shrink: 1`闁? * 闁革负鍔忛～瀣矗閿濆牏绐涢柣顓у櫙缁辨瑦淇?570px 闁告瑯鍨抽弫銈嗩殗濮楀牏绀嗛柡鍐啇缁辨繂霉韫囨凹娼旈柛锝冨妺缁变即骞庢繝鍛濞?section 闁稿繈鍔戦崕鎾储鐎ｎ偄顣抽柨? * 閻庡湱鍋炵粊?`.generate-media-tabs` 闁告瑯浜滄晶?5px闁靛棔姊梉data-block=prompt]` 闁告瑯浜滄晶?19px闁? * 闁圭粯鍔楅妵姘辨嫚瀹ュ棭鏀遍柨娑樼墣閸ゆ粓鐓?120px 濡ゅ倹锕槐姘辨偖椤愶絽鐨ㄩ柛鎴濇惈瑜拌尙鎲撮崱妤€闅橀柨娑樼灱濠€鍛導闁垮闄?闁轰胶绻濋柌婊堝箵閹邦喓浠涢悹鍥хУ椤㈠鈽夐崼婵勪杭濞?闁? *
+ * 濞ｅ浂鍠楃涵鍫曟晬? *   - 闂?prompt 濠㈣埖鐗滃▓鎴﹀礌閸濆嫭鍋ュ☉鎾亾鐎?`flex-shrink: 0`闁挎稑鐗呯换姘跺箰娴ｈ棄娈伴棅顒夊亰閻濐喗鎯旈敂鑲╃閻℃帒鎳庨崵顓㈡儍閸曨垱娴嗗鑸电墪閻澘顭ㄥ顒€袟闁? *   - prompt 濞ｅ洦绻勯弳鈧€殿喛顫夐埀顑倻绋荤紓浣圭懁缁斿瓨绋夐鍛粯閻忓繐绻橀悵顔芥償閿旇偐绀夊ǎ鍥ㄧ箚閻﹀骞撻幇顔轰粵閻犲洤绉甸、瀣潩濮濆瞼绠奸柛娆樺灥椤? */
+.generate-side-panel > .generate-control-section,
+.generate-side-panel .generate-control-section {
+  flex-shrink: 0;
+}
+
+.generate-side-panel .generate-control-section[data-block='prompt'] {
+  flex: 1 1 auto;
+  min-height: 170px;
+}
+
+/* tab 閻炴稑鏈﹢浼寸叕椤愶紕鐦嶅☉鎾崇Х椤曟氨鎮銏犵 */
+.generate-media-tabs {
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------------- 闁汇垼顕х粩鐑芥晬閸︻湯act Flow闁?*/
+/*
+ * React Flow 闁?MiniMap 濞村吋姘ㄧ划浼村礂閸愵亞顦遍柛鎰懃閸炴挳鎳?width/height闁挎稑濂旂槐?style 閻熸洖妫涘ú濠冪▔瀹ュ嫮鍟婇柨? * 闁告瑯浜ｉ崗姗€鎮?!important 闁?CSS闁靛棗鍊跨划顖滄媼?200閼?50 濠㈤浜滈惃顒勬偨鐠囪尙顏村☉鎾筹梗缁变即骞愰垾鑼Ф闁煎搫鍊婚崑锝夊Υ? */
+/* 閻忓繐鎼?闁革箑妫滈～妤呮偩濞嗘垹鑸?CanvasEditor 闁告劕鎳愬▓鎴犫偓瑙勆戦弻鐔煎磹绾骞㈤弶鈺傜懇閸ｇ兘宕ｉ鍕箲閹?*/
+.react-flow__minimap {
+  border-radius: 8px;
+}
+
+/* 闁硅矇鍐ㄧ厬闁哄妲勭槐? / 闁?/ 闂侇偄鍊哥花鏌ユ晬婢跺﹤绔鹃柛鎺撴緲娑斿繑绋夌€ｅ墎绀夐梺顒€鐏濋崢銈夊椽?Minimap 闁?*/
+.react-flow__controls {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .4) !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+}
+
+/* 閺夆晝鍋熼崵搴ㄥ即缂堢姴鐦ㄥ☉鎾亾闁?*/
+.react-flow__edge-path {
+  stroke-width: 2px;
+}
+
+/* 闂侇偄顦懙鎴︽嚍閸屾粌浠柣銊ュ椤﹁顩?*/
+.react-flow__node.selected > div {
+  outline: none;
+}
+
+/* ---------------------------------------------------------------- 闁革负鍔庨崵搴ｂ偓骞垮灪濠€鍥箖椤掍浇鐧侀柣?*/
+.AdminContactDock_dock__UetVN {
+  touch-action: none;
+}
+
+.AdminContactDock_toggle__VBsBz {
+  background: linear-gradient(135deg, #ff6fb5 0%, #a855f7 100%) !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: 0 10px 26px rgba(168, 85, 247, .38), 0 2px 6px rgba(0, 0, 0, .12) !important;
+  cursor: grab;
+}
+
+.AdminContactDock_toggle__VBsBz:active {
+  cursor: grabbing;
+  transform: scale(.97);
+}
+
+.AdminContactDock_chatDot__qbXUR {
+  box-shadow: 0 0 0 3px #fff;
+}
+
+/* ---------------------------------------------------------------- 闁汇垻鍠愰崹姘亜闂堟稐绠〒姘€鍥ㄦ〃闁?*/
+/*
+ * tabs 闁革负鍔戝浼村级閸喖鏁堕柛姘倐閵嗗﹪鏁嶇仦鑲╃ɑ闂傚牄鍨哄?padding-top 闁?16px 濞戞挸绉村﹢顏嗏偓鐟板暟濞堟垿鏌嗛鐐０闁肩厧鍟ú鍧楀礃閸滃啰绀? * 婵犲﹥鑹炬慨鈺呭籍閺堢數鐟撻梻鍫涘灮濞堟垵螣閳ュ磭鈧兘鏌呮径瀣仴濞村吋鐭划鐘虫交濞嗘劖钂嬬紓鍌涚箞閸ｇ兘鏌呰箛鎾虫瘔闁哄鍎埀顒€鍊界换鏍煂鐏炴儳惟 tabs 闁告碍鍨崇粭鍌炲箻閹寸偛濮柛鎰嚀缁旂喓鎹勫┑鍕ㄥ亾? */
+.generate-side-panel .generate-media-tabs {
+  position: sticky !important;
+  top: -16px !important;
+  z-index: 6;
+  margin: -16px -16px 0 !important;
+  padding: 16px 16px 10px !important;
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+}
+
+.AdminContactDock_toggle__VBsBz {
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 999px !important;
+}
+
+.AdminContactDock_chatIcon__UPJym,
+.AdminContactDock_chatIconInner__rJQJS {
+  color: #fff !important;
+}
+
+.AdminContactDock_chatIcon__UPJym svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .18));
+}
+
+.AdminContactDock_chatIconInner__rJQJS svg,
+.AdminContactDock_chatIconInner__rJQJS svg * {
+  fill: #fff !important;
+}
+
+/* 缂佲偓閹冮殬濞达絾绮岄幖褎銇勯棃娑樼€荤紒?pill闁挎稒宀搁埀顒€顦懙鎴﹀箑娴ｇ儤鏆忛柛婵呰兌婢ф繄鍒掓径娑氱闂侇剙鐏濋崢銈嗙▔鎼淬垺寮撻梺顐㈩槷閼垫垿鎮橀弶璺ㄤ亢闁告垹濮崇粻顔界▔閳ь剟寮?*/
+.explore_pill__CCv__[aria-pressed="true"] {
+  background: #ffe9f4 !important;
+  border-color: #ffc2de !important;
+  color: #d1006e !important;
+}
+
+/* 闁汇垻鍠愰崹姘亜閻愬厜鍋撶仦鐣屼亢闂侇喓鍔婇埀顒€绋勭槐浼村箵閹邦喓浠涢悹鍥хУ椤㈠绋夋惔锝嗘櫢闁瑰瓨鍔栧顖炲触缁嬪灝鐓傞幖瀛樻礋閸庢挳鏁嶉崼婊勬珷闁哄秴绻嬬换姘舵偩濞嗘兏渚€宕?闁告瑥鍊归弳鐔兼晬婢跺牃鍋?   濞达絽绉堕悿鍡涙偨?--wp-bottom-left 闁汇垼绮鹃崜濂稿嫉椤掍礁鐦诲☉鎾诡嚙閸炲鈧湱鎳撶亸顖氼啅閿曚胶鐝堕柣锝呯灱閻ｅ鏁嶅畝鍕級闁稿繐绉跺▍銊╁礆閸℃妲烽柛锔哄妼閻?transform 闁?   缂佷焦鐗曢崢娑㈡煂瀹€鍐冩帡寮搁幇顓炵亣濞撴皜鍕焿閻庣妫勭€规娊濡存担鐟拔╅弶鍫熸尭閸欏棝宕犻悜妯虹毃闁瑰瓨鍔曠欢銏㈢玻閸曨亞顏遍柡澹滄壋鍋?*/
+body.generate-bottom-mode .generate-prompt-box,
+body.generate-bottom-mode .generate-submit-row {
+  position: fixed !important;
+  left: var(--wp-bottom-left, 320px) !important;
+  right: 0 !important;
+  margin: 0 auto !important;
+  transform: none !important;
+  width: min(700px, calc(100vw - var(--wp-bottom-left, 320px) - 40px)) !important;
+  max-width: calc(100vw - var(--wp-bottom-left, 320px) - 40px) !important;
+  z-index: 4000;
+  isolation: isolate;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(15, 15, 16, 0.12);
+}
+body.generate-bottom-mode .generate-prompt-box {
+  bottom: 142px !important;
+}
+body.generate-bottom-mode .generate-submit-row {
+  bottom: 22px !important;
+  padding: 10px 12px !important;
+}
+body.generate-bottom-mode .generate-submit-row .generate-submit-button {
+  flex: 1 1 auto;
+}
+
+
+/* 閻庣數顢婇惁鑺ユ綇閹惧啿寮抽柛娆忓簻缁变即鎳曟繝鍌樹函閻犱焦婢樼紞宥夊极缂堢姷绉奸柛?.chat_welcomeBody 闂佹彃鏈划鎾礉椤帞绀夐弶鍫熸尭閸欏棝宕ｉ弶鍨枾闁哄牜鍓濈粣锟犳儓閳ь剟宕橀崨顓у晣濞戞挴鍋撻悹褔鏀辩划瀵告導閼割兘鍋?   閻犱讲鏅炵欢顓㈠礂閵夈儱閰?sticky 閻犳劗绻濈紞鍥ь煥濮橆剙袟閻庡湱鎳撳▍鎺撴償閺囥垹鍔ラ柨娑樿嫰缁舵碍绋夋繝鍕€抽悹浣规緲缂嶅秹寮捄铏规殜濠殿喖顑囩划鎾绘偩濞嗗繑韬悷娆忔閸ｅ綊鏌岀仦钘夎缂備綀鍛暰閺夊牊鎸搁崣鍡涘Υ?   闁煎啿鏈▍娆掔疀閸涙番鈧繘寮伴娆戠憹闂侇偄绻戝Σ鎴︽儌閺傘倗绐楁繛鎴濈墛娴煎懏瀵煎顐ょ煠閻庣懓鍟幃妤呮閵忥紕娉婇弶鈺佹祫缁辨繈宕℃繝鍥ｅ亾韫囨梹顫?婵炴挻鍔曡ぐ澶嬪濮樻剚鍞ㄩ柡鍌氭搐閻⊙囨焻韫囨挸姣夐柡澶堝劘閳?*/
+.chat_conversationBody__vqCxY .chat-composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background: #fff;
+  padding-top: 14px;
+  padding-bottom: 10px;
+  box-shadow: 0 -14px 22px -14px rgba(15, 15, 16, 0.18);
+}
+.chat_conversationBody__vqCxY .chat-composer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -22px;
+  height: 22px;
+  pointer-events: none;
+  background: #fff;
+}
+.chat_conversationBody__vqCxY.chat_welcomeBody__LuYO9 {
+  padding-bottom: 10px;
+}
+
+/* 閺夊牊鎸搁崣鍡涘础閿涘嫬顣婚柡鍫墲闂娾晠鎯冮崟顔煎壒闁哄拋鍨抽弫銈嗙?--bg-card闁挎稑濂旂徊鐐交濞嗗酣鍤嬮柡瀣缂傛捇鏌岀仦鍓ф⒕闁哄牆顦悾鐐▕?CSS 闁告瑦锕㈤崳娲晬?   闁煎啿鏈▍娆戔偓鍦仱濡绢垶寮伴鐐╁亾韫囨梹顫栭柣銊ュ缁辨繂鈽夐崼鐔剁礀濞村吋鐭划鐘诲础閿涘嫬顣婚梺鎻掔焸閳ь剙绻愰崵顓㈠级閵夛絺鍋撻崒婵堢闂佹彃鐭佽棢濞戞挸绉归埀顒€绻戝Σ鎴炴償閺団€愁棌濞戞挸瀛╁鎸庢綇楠炲簱鍋?*/
+.chat-composer-card {
+  background: #fff !important;
+  outline: 8px solid #f7f7f9 !important;
+  border-color: #e9eaee !important;
+}
+
+/* ---------------- 妤犵偛鍟胯ぐ瀵哥不閿涘嫭鍊為柛娆忓簻缁辨壆绱掗悢鍓侇伇閻熸瑥妫滈～?---------------- */
+.admin-shell{gap:18px!important}
+.admin-shell h1{letter-spacing:-.4px}
+.admin-shell .admin-tabs{
+  position:sticky;top:0;z-index:6;background:var(--bg-card);
+  padding:8px 0 10px;border-bottom:1px solid var(--border-subtle);
+  flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+}
+.admin-shell .admin-tabs::-webkit-scrollbar{display:none}
+.admin-shell .admin-tabs a{
+  white-space:nowrap;padding:6px 13px!important;border-radius:999px!important;
+  border:1px solid transparent!important;color:var(--text-secondary)!important;font-size:13px!important;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.admin-shell .admin-tabs a:hover{background:var(--bg-card-hover)!important;color:var(--text-primary)!important}
+.admin-shell .admin-tabs a[aria-current="page"]{
+  background:color-mix(in srgb,var(--accent-pink) 12%,var(--bg-card))!important;
+  border-color:var(--accent-pink-line)!important;color:var(--accent-pink)!important;font-weight:600!important;
+}
+.admin-shell section{box-shadow:var(--shadow-sm)}
+.admin-shell thead th{background:var(--bg-secondary);color:var(--text-secondary)!important;font-weight:600}
+.admin-shell tbody tr:hover{background:var(--bg-card-hover)}
+.admin-shell table td{color:var(--text-primary)}
+.admin-shell input,.admin-shell select,.admin-shell textarea{
+  background:var(--bg-secondary)!important;border:1px solid var(--border)!important;border-radius:8px!important;
+  color:var(--text-primary)!important;font-size:13px!important;
+}
+.admin-shell input:focus,.admin-shell select:focus,.admin-shell textarea:focus{
+  outline:2px solid color-mix(in srgb,var(--accent-pink) 26%,transparent);outline-offset:1px;
+  border-color:var(--accent-pink)!important;
+}
+.admin-shell textarea{line-height:1.6!important}
+.admin-shell button{border-radius:8px!important;transition:background .15s,border-color .15s,color .15s}
+.admin-shell button:hover:not(:disabled){border-color:var(--accent-pink-line)!important;color:var(--accent-pink)!important;background:var(--bg-card-hover)!important}
+
+/* 全局「创作」贴纸：夜间跟随站点表面色，不再是一块纯白 */
+html[data-theme='dark'] .sidebar-create-sticker{
+  --scs-100:#3a1626;
+  --scs-200:#5a1e38;
+  --scs-300:#ff58ae;
+  --scs-400:#c2186b;
+  --scs-500:#4a0e2a;
+  --scs-white:#fff;
+  --scs-ink:var(--text-primary);
+}
+html[data-theme='dark'] .scs-content{
+  background:linear-gradient(var(--bg-elevated),var(--bg-card));
+  box-shadow:inset -2px 8px 8px -5px rgba(255,255,255,.08),inset 1px -3px 8px rgba(255,88,174,.12);
+}
+.admin-shell button:disabled{opacity:.5;cursor:not-allowed}
+.admin-shell [role="status"]{min-height:20px!important}
+
+/* 閻庣數顢婇惁鑺ユ償閺囥垹鍔ラ柨娑欑婵?10px 闁汇劌瀚埞鏍儌閽樺鏁ㄩ柡鈧幆鎵閺夊牊鎸搁崣鍡涘矗鐢喚绀夐梺顒€鐏濋崢銈夊嫉閳ь剟宕ユ惔婵堫伇閻炴稑鏈粔鐑藉箒椤栨瑧鐭ょ紓鍌涚箞濞堫參鏌岀仦鍓х闁告垹鍎ゅ?*/
+.chat_conversationBody__vqCxY{padding-bottom:0!important}
+.chat-composer{padding-bottom:10px!important;background:#fff!important}
+.chat-disclaimer{background:#fff!important;position:relative;z-index:1}
+
+/* 15 濞戞搩浜滈崹搴ㄥ礌閸濆嫭韬紒鎰椤宕ｉ敐鍕獥閻炴凹鍋呴搯闁告帒娴勭槐婵嬪绩鐟欏嫬鐏囬柤濂変簻婵晠骞戦姀锝庢斀闁挎稑鑻崣蹇涙焾閵娿儱璁查悷娆庣筏缁辨瑦绋夊鍛櫃闁告垼娅ｉ獮鍥╂偖椤愩儺姊块柟鍝勵槺濞堟垿濡寸仦绛嬪悁閻犱讲鍓濆Λ鈺勭疀濡炲皷鍋撳蹇曠 */
+.admin-shell .admin-tabs{
+  flex-wrap:wrap!important;
+  overflow:visible!important;
+  row-gap:6px!important;
+}
+
+/* 鐎广垺婀囬悶鍐跨窗dock 閸欘亜宕扮亸蹇曟倖閼奉亣闊?56鑴?6閿涘苯鐫嶅鈧惃鍕闁?闂堛垺婢樺ù顔兼躬鐎瑰啩绗傞弬鐧哥幢閹锋牗瀚块崣顏呭瘻鐏忓繒鎮嗘径鐟板絿閿涘奔绗夋导姘厬闁棁鐑﹂崝?*/
+.AdminContactDock_dock__UetVN{z-index:60}
+.AdminContactDock_dock__UetVN[data-dock-flip="1"] > .AdminContactDock_container__3_yiU{flex-direction:column-reverse!important}
+
+
+/* 閸氱绨?dock閿涙俺绶崗銉ュ隘鐞氼偅鎯夐崚?body 娑撳绱濋幐澶庮潒閸欙絽鐪虫稉顓ㄧ礉娑撳秴寮稉搴濇崲娴?transform 缁佹牕鍘涢惃鍕暰娴?*/
+#wp-bottom-dock .generate-prompt-box,
+#wp-bottom-dock .generate-submit-row{
+  position:static!important; left:auto!important; right:auto!important; bottom:auto!important;
+  margin:0!important; transform:none!important;
+}
+#wp-bottom-dock .generate-prompt-box{
+  width:min(760px, calc(100vw - 40px))!important;
+  background:#fff!important; border-radius:14px!important;
+  box-shadow:0 12px 32px rgba(15,15,16,.12)!important;
+}
+#wp-bottom-dock .generate-submit-row{
+  width:min(760px, calc(100vw - 40px))!important;
+  padding:6px 0!important; background:transparent!important;
+}
+#wp-bottom-dock .generate-submit-row .generate-submit-button{flex:1 1 auto}
+body.generate-dock-mode .generate-side-panel{padding-bottom:230px!important}
+
+/* 鐎广垺婀囬悶鍐跨窗dock 閸欘亜宕扮亸蹇曟倖閼奉亣闊?56鑴?6閿涘苯鐫嶅鈧惃鍕闁?闂堛垺婢樺ù顔兼躬鐎瑰啩绗傞弬骞库偓?   鏉╂瑦鐗遍幏鏍ㄥ閸欘亝瀵滅亸蹇曟倖婢剁懓褰囬敍灞肩瑝娴兼艾娲滄稉鍝勭潔瀵偓閺傜懓鎮滅紙鏄忔祮閼板苯婀稉顓⑩偓鏃囩儲閸斻劊鈧?*/
+.AdminContactDock_dock__UetVN{width:56px!important;height:56px!important}
+.AdminContactDock_dock__UetVN>.AdminContactDock_container__3_yiU{position:relative!important;width:56px!important;height:56px!important;display:block!important}
+.AdminContactDock_dock__UetVN .AdminContactDock_channels__L5X4m{position:absolute!important;right:0!important;bottom:calc(100% + 10px)!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:10px!important;width:max-content!important;max-width:none!important}
+.AdminContactDock_dock__UetVN .AdminContactDock_chatPanel__Z4tFs{position:absolute!important;right:0!important;bottom:calc(100% + 10px)!important}
+/* 閹剚璇炵€广垺婀囬敍姘壈鐟欎礁寮芥＃鍫濇祼鐎规艾婀崣鍏呯瑓鐟欐帪绱濆鐟版躬鐏忓繒鎮嗘稉濠冩煙閵?*/
+#admin-contact-feedback-window {
+  position: fixed !important;
+  right: max(24px, env(safe-area-inset-right)) !important;
+  bottom: 88px !important;
+  left: auto !important;
+  top: auto !important;
+  z-index: 80;
+  width: min(320px, calc(100vw - 32px));
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  padding: 14px !important;
+  background: #fff !important;
+  border: 1px solid rgba(0, 0, 0, .08) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .06) !important;
+}
+
+/* 閸︺劎鍤庣€广垺婀囩粣妤€褰涢敍姘箽閹镐礁甯悽鐔兼晪閻愮櫢绱濋崣顏嗙舶鐡掑啿顔旀惔锔跨瑢娑撳秹鈧繑妲戞惔?*/
+#admin-contact-chat-window {
+  width: 340px !important;
+  height: 480px !important;
+  max-height: calc(100dvh - 120px);
+  background: #fff !important;
+  border: 1px solid rgba(0, 0, 0, .08) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .06) !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  z-index: 80;
+}
+#admin-contact-chat-window .AdminContactDock_chatMessages__w_VWk {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 14px;
+}
+
+/* 閸︺劎鍤庣€广垺婀囩粣妤€褰涢敍姘閸樻俺绔熼悾宀嬬礉濞戝牊浼呴崠鍝勪粵閹存劗瀚粩瀣敶瀹撳矂娼伴弶鍖＄礉闁灝鍘ら崓蹇庣瀵姷鐒婄拹鏉戞躬妞ょ敻娼版稉?*/
+#admin-contact-chat-window {
+  border: 1px solid rgba(17, 17, 17, .14) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 28px 64px rgba(17, 17, 17, .26), 0 8px 18px rgba(17, 17, 17, .10) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+#admin-contact-chat-window > div:first-child {
+  background: #fff !important;
+  border-bottom: 1px solid rgba(0, 0, 0, .08) !important;
+  padding: 14px 16px !important;
+}
+
+#admin-contact-chat-window .AdminContactDock_chatMessages__w_VWk {
+  background: #f4f5f7 !important;
+  border: 1px solid rgba(0, 0, 0, .07) !important;
+  border-radius: 12px !important;
+  margin: 12px !important;
+  padding: 12px !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .06) !important;
+}
+
+#admin-contact-chat-window .AdminContactDock_chatMessages__w_VWk > div:not([data-support-msg]) {
+  background: #fff !important;
+  border: 1px solid rgba(0, 0, 0, .06) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .05) !important;
+}
+
+#admin-contact-chat-window [data-support-msg] {
+  border: 1px solid rgba(0, 0, 0, .06);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+}
+
+#admin-contact-chat-window .AdminContactDock_chatComposer__PDTCX {
+  background: #fff !important;
+  border-top: 1px solid rgba(0, 0, 0, .08) !important;
+  padding: 10px 12px 12px !important;
+  gap: 8px !important;
+}
+
+#admin-contact-chat-window .AdminContactDock_chatComposer__PDTCX input {
+  height: 38px !important;
+  background: #fff !important;
+  border: 1px solid rgba(0, 0, 0, .14) !important;
+  border-radius: 10px !important;
+  padding: 0 12px !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .05) !important;
+}
+
+#admin-contact-chat-window .AdminContactDock_chatComposer__PDTCX button {
+  height: 38px !important;
+  border-radius: 10px !important;
+  box-shadow: 0 2px 6px rgba(209, 0, 110, .28) !important;
+}
+
+/* 鐎广垺婀囩粣妤€绻€妞よ褰叉禍銈勭鞍閿涙氨鍩楃痪?reveal 鐎圭懓娅掗幎?pointer-events 鐠佺偓鍨氭禍?none */
+#admin-contact-chat-window, #admin-contact-chat-window * { pointer-events: auto !important; }
+
+#admin-contact-feedback-window, #admin-contact-feedback-window * { pointer-events: auto !important; }
+
+/* prompt placeholder must disappear as soon as the editable box has content */
+.rich-prompt.rich-empty:not(:empty)::before{content:none!important;display:none!important}
+/* generation progress: indeterminate bar + shimmer while a tile is pending */
+.generate-active-label{display:inline-flex;align-items:baseline;gap:3px}
+.generate-active-label i{width:4px;height:4px;border-radius:50%;background:currentColor;display:inline-block;animation:genDot 1.2s infinite}
+.generate-active-label i:nth-child(2){animation-delay:.15s}
+.generate-active-label i:nth-child(3){animation-delay:.3s}
+.generate-creation-card.is-pending{position:relative}
+.generate-creation-card.is-pending [data-slot=media]{position:absolute;inset:0;overflow:hidden}
+.generate-active-track{display:block;position:relative;width:150px;height:6px;border-radius:999px;background:rgba(17,17,17,.08);overflow:hidden}
+.generate-active-fill{position:absolute;left:0;top:0;height:100%;border-radius:999px;background:linear-gradient(90deg,#ff2f92,#ff8ec5);transition:width .45s ease}
+.generate-active-track.is-indeterminate .generate-active-fill{width:38%!important;animation:genSlide 1.25s ease-in-out infinite}
+.generate-active-pct{position:static!important;bottom:auto!important;left:auto!important;right:auto!important;width:auto!important;font-size:12px!important;font-weight:500!important;color:#8d8d8d!important;text-shadow:none!important;text-align:center!important;z-index:auto!important}
+.generate-creation-card.is-pending [data-slot=media]::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 25%,rgba(255,255,255,.55) 50%,transparent 75%);transform:translateX(-100%);animation:genShimmer 1.5s infinite}
+@keyframes genDot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
+@keyframes genSlide{0%{left:-40%}100%{left:100%}}
+@keyframes genShimmer{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.generate-active-label i,.generate-active-fill,.generate-creation-card.is-pending [data-slot=media]::after{animation:none!important}}
+
+/* Media tabs: tint the active pill with that media type's own accent instead of a white chip. */
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab[data-media='video'] { --media-tab-accent: #34d399; }
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab[data-media='image'] { --media-tab-accent: #fbbf24; }
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab[data-media='spaces'] { --media-tab-accent: #a78bfa; }
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab[data-media='audio'] { --media-tab-accent: #f472b6; }
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab[data-media='audio'] .generate-media-tab-icon { color: #f472b6; }
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active[data-media='video'] { --mt-fill-ink: #34d399; }
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active[data-media='image'] { --mt-fill-ink: #fbbf24; }
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active[data-media='spaces'] { --mt-fill-ink: #a78bfa; }
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active[data-media='audio'] { --mt-fill-ink: #f472b6; }
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active:before {
+  background: color-mix(in srgb, var(--media-tab-accent, #34d399) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--media-tab-accent, #34d399) 58%, transparent);
+}
+html[data-theme='dark'] .generate-media-tabs .generate-media-tab.is-active .generate-media-tab-title {
+  color: var(--text-primary) !important;
+}
+
+/* ---------- 顶部导航下拉：淡入 + 轻微上移（原来是无过渡硬切） ---------- */
+@keyframes nav-menu-in{
+  from{opacity:0;transform:translateY(-4px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media (prefers-reduced-motion: reduce){
+  [class*="nav-menu-in"]{animation:none!important}
+}
+
+/* ---------- 生成页左侧：媒体类型 tab 常驻展开（原来悬停才滑出文字、还会挤动旁边的 tab） ---------- */
+.generate-side-panel .generate-media-menu{
+  flex:1 1 auto!important;
+  width:100%!important;
+  min-width:0!important;
+}
+.generate-side-panel .generate-media-tab{
+  flex:1 1 0!important;
+  width:auto!important;
+  min-width:0!important;
+  padding:0 8px!important;
+  gap:6px;
+  justify-content:center;
+}
+.generate-side-panel .generate-media-tab .generate-media-tab-titleclip{
+  display:inline-flex!important;
+  width:auto!important;
+  overflow:visible!important;
+}
+.generate-side-panel .generate-media-tab .generate-media-tab-title{
+  position:static!important;
+  transform:none!important;
+  opacity:1!important;
+  width:auto!important;
+}
+
+/* ---------- 生成页左侧：移除「底部」布局切换按钮 ---------- */
+.generate-side-panel .generate-layout-toggle{display:none!important}
+
+/* ---------- 编辑工作台：左栏让位，作品区铺满 ---------- */
+.generate-shell[data-workbench='on']{grid-template-columns:minmax(0,1fr)!important}
+.generate-shell[data-workbench='on']>.generate-left-col{display:none!important}
+
+.generate-workbench{
+  position:absolute;
+  left:50%;
+  bottom:22px;
+  transform:translateX(-50%);
+  width:min(940px,calc(100% - 48px));
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  padding:14px 16px 10px;
+  border:1px solid rgba(0,0,0,.07);
+  border-radius:26px;
+  background:#fff;
+  box-shadow:0 14px 44px rgba(20,20,24,.14),0 2px 6px rgba(20,20,24,.06);
+  z-index:20;
+}
+.generate-shell[data-workbench='on'] .generate-main-scroll-area{padding-bottom:150px}
+
+/* 第一行：输入区（无边框，像对话输入框） */
+.generate-workbench-input{
+  width:100%;height:42px;padding:0 6px;
+  border:0;outline:none;background:transparent;
+  font-size:15px;color:#16161a;
+}
+.generate-workbench-input::placeholder{color:#9a9aa2}
+.generate-workbench-input:disabled{cursor:not-allowed;color:#b6b6be}
+
+/* 第二行：作品 / 修改方式 / 发送 */
+.generate-workbench-tools{display:flex;align-items:center;gap:8px;padding:2px 2px 2px}
+.generate-workbench-picked{
+  display:inline-flex;align-items:center;gap:6px;
+  height:32px;padding:0 12px;border-radius:999px;flex:none;
+  border:1px solid rgba(0,0,0,.1);
+  font-size:12px;color:#494950;
+  max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.generate-workbench-picked-dot{width:7px;height:7px;border-radius:50%;background:var(--site-accent,#ee4bad);flex:none}
+.generate-workbench-modes{display:flex;gap:6px;flex:none}
+.generate-workbench-modes button{
+  height:32px;padding:0 12px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(0,0,0,.1);
+  background:#fff;color:#494950;
+  font-size:12px;line-height:1;
+  transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.generate-workbench-modes button:hover{background:#f6f6f8}
+.generate-workbench-modes button.is-active{
+  border-color:var(--site-accent,#ee4bad);
+  color:#b3165f;
+  background:color-mix(in srgb,var(--site-accent,#ee4bad) 14%,#fff);
+}
+.generate-workbench-spacer{flex:1 1 auto}
+.generate-workbench-submit{
+  flex:none;width:38px;height:38px;border-radius:50%;cursor:pointer;
+  border:0;display:inline-flex;align-items:center;justify-content:center;
+  color:#fff;background:#16161a;
+  transition:opacity .15s ease,background .15s ease;
+}
+.generate-workbench-submit:disabled{background:#ededf0;color:#b6b6be;cursor:not-allowed}
+
+/* 滑块里的工作台按钮：不要独立底色，靠滑块表示选中 */
+.generate-toolbar-seg button[aria-label='编辑工作台']{background:transparent!important;border:0!important;box-shadow:none!important}
+

@@ -1,0 +1,7 @@
+packages:
+  - 'apps/*'
+
+# pnpm 10+ 默认阻止包安装脚本，这里显式放行构建依赖
+onlyBuiltDependencies:
+  - esbuild
+  - sharp

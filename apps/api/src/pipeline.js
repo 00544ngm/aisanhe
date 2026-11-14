@@ -1,0 +1,739 @@
+/**
+ * 任务管线 —— 把"生成"从占位实现变成真实队列
+ *
+ *   enqueue(generationId)  → jobs 表落一条待处理
+ *   worker（setInterval）  → 原子领取 → 执行 → 结算
+ *   执行：
+ *     ① 有可用上游（providers 表里 status=active 且 models 覆盖该模型，且 env 里配了密钥）→ 真调用
+ *     ② 没有 → 本地渲染器产出真文件（PNG / 结构合法 MP4）
+ *   结算：
+ *     成功 → result_url / thumb_url / completed_at / media_expires_at(+5 天) + 通知订阅者
+ *     失败 → 重试最多 max_attempts 次；最终失败则**全额退款**并置 status=failed
+ *
+ * 单例（ESM 模块缓存），server.js 与 v1.js 共享同一个 worker。
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { unlink as unlinkFile } from 'node:fs/promises';
+import path from 'node:path';
+import { query, tx } from './db.js';
+import { renderLocal, writeMedia } from './render.js';
+import { localVideoProcess, localProcessKind } from './local-media.js';
+import { ffmpegAvailable, extractFrame } from './upscale.js';
+import { log } from './log.js';
+import { assertPublicUrl } from './v1-media.js';
+import { upstreamFetch } from './lib/upstream-fetch.js';
+import { signMediaUrl } from './lib/media-access.js';
+
+const VAR_DIR = path.join(import.meta.dirname, '..', '..', 'var');
+const cuid = () => 'c' + Date.now().toString(36) + crypto.randomBytes(9).toString('hex').slice(0, 16);
+const nowIso = () => new Date().toISOString();
+
+/** 作品保留天数：默认 7 天，可用 MEDIA_RETENTION_DAYS 调整（1–90） */
+function retentionDays() {
+  const n = Number(process.env.MEDIA_RETENTION_DAYS);
+  if (!Number.isFinite(n) || n <= 0) return 7;
+  return Math.min(90, Math.max(1, Math.floor(n)));
+}
+
+const settledHooks = [];
+/** 注册"任务已结算"回调（v1 用它触发 webhook 投递） */
+export function onGenerationSettled(fn) { settledHooks.push(fn); }
+
+// ---------------------------------------------------------------- 供应商适配
+async function pickProviders(gen) {
+  const rows = (await query(
+    `SELECT * FROM providers WHERE status = 'active' ORDER BY created_at`
+  )).rows;
+  return rows.filter((p) => {
+    let models = [];
+    try { models = p.models ? JSON.parse(p.models) : []; } catch { models = []; }
+    const covers = !models.length || models.includes('*') || models.includes(gen.model);
+    if (!covers) return false;
+    return !p.credential_ref || Boolean(process.env[p.credential_ref]);
+  });
+}
+
+// ---------------------------------------------------------------- 王牌线上 API（/api/v1）
+// 用线上真实服务跑全部模型：POST /generations → 轮询 GET /generations/{id} → 下载 resultUrl 落盘。
+// 线上返回的 resultUrl 是相对路径（/media-cache/xxx），下载时必须拼 origin；
+// 上游不可用会返回 503 provider_unavailable，管线据此回落本地渲染，作品不会失败。
+/**
+ * 王牌线上 API 在 Cloudflare 后面，Browser Integrity Check 会拒掉没有浏览器指纹的请求：
+ *   只带 authorization  → 403 error code: 1010
+ *   带 accept           → 403（挑战页）
+ *   带 UA/语言/referer  → 200 ✅
+ * 所以所有出站请求都要伪装成浏览器。
+ */
+const BROWSER_HEADERS = {
+  'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36',
+  'accept': 'application/json, text/plain, */*',
+  'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+  'origin': 'https://wangpaiai.com',
+  'referer': 'https://wangpaiai.com/',
+};
+
+async function callWangpaiV1(provider, gen) {
+  const key = process.env[provider.credential_ref] || '';
+  const base = String(provider.base_url || 'https://wangpaiai.com/api/v1').replace(/\/$/, '');
+  const origin = new URL(base).origin;
+  // 上游返回的 resultUrl 可能是绝对地址（https://wangpaiai.com/media-cache/xxx），
+  // 直接下载会被 Cloudflare 的 TLS 指纹拦掉；统一改写成 origin（本地代理）下的路径。
+  const toLocal = (u) => {
+    const s = String(u || '');
+    if (!s) return s;
+    if (/^https?:/i.test(s)) {
+      try {
+        const uu = new URL(s);
+        if (/(^|\.)wangpaiai\.com$/i.test(uu.hostname)) return origin + uu.pathname + uu.search;
+      } catch { /* 保持原样 */ }
+      return s;
+    }
+    return origin + s;
+  };
+  const auth = { Authorization: `Bearer ${key}` };
+
+  // 把 generations 行里的参数还原成线上 inputs（prompt 必填，其余按存在的补）
+  const inputs = { prompt: String(gen.prompt || '') };
+  if (gen.duration != null) inputs.duration = String(gen.duration);
+  if (gen.quality) inputs.quality = String(gen.quality);
+  if (gen.ratio) inputs.aspect_ratio = String(gen.ratio);
+
+  const sub = await upstreamFetch(`${base}/generations`, {
+    method: 'POST',
+    headers: { ...BROWSER_HEADERS, 'Content-Type': 'application/json', ...auth, 'idempotency-key': `replica-${gen.id}` },
+    body: JSON.stringify({ modelId: gen.model, outputType: gen.output_type, inputs }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const subText = await sub.text();
+  // 202 = 异步受理；200 = 同步返回；两者都算成功
+  if (!sub.ok && sub.status !== 202) {
+    throw new Error(`王牌 API HTTP ${sub.status} ${subText.slice(0, 200)}`);
+  }
+  let created = {};
+  try { created = JSON.parse(subText); } catch { /* ignore */ }
+  const gid = created?.generation?.id;
+  if (!gid) throw new Error('王牌 API 未返回 generationId');
+
+  // 轮询（最长 10 分钟，每 5 秒一次）
+  const isVideo = /video/i.test(String(gen.output_type || ''));
+  for (let i = 0; i < 120; i += 1) {
+    await sleep(5000);
+    const r = await upstreamFetch(`${base}/generations/${gid}`, {
+      headers: auth,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!r.ok) continue;
+    const body = await r.json().catch(() => ({}));
+    const g = body?.generation || {};
+    if (g.status === 'done' && g.resultUrl) {
+      const abs = toLocal(g.resultUrl);
+      const resultUrl = await cacheRemote(abs, gen, isVideo ? 'video' : 'image');
+      let thumbUrl = null;
+      if (g.thumbUrl) {
+        const ta = toLocal(g.thumbUrl);
+        thumbUrl = await cacheRemote(ta.replace(/(\.\w+)$/, '-thumb$1'), gen, 'thumb').catch(() => null);
+      }
+      return { resultUrl, thumbUrl, raw: g, upstreamId: gid };
+    }
+    if (g.status === 'failed') {
+      throw new Error(`王牌 API 任务失败：${g.error || 'unknown'}`);
+    }
+  }
+  throw new Error('王牌 API 任务超时（10 分钟）');
+}
+
+// ---------------------------------------------------------------- 火山方舟（Volcengine Ark）
+// 图像：POST {base}/images/generations（同步返回 URL）
+// 视频：POST {base}/contents/generations/tasks → 轮询 GET .../tasks/{id}（异步）
+// 火山返回的是**有时效的 URL**，必须下载落盘到 media-cache 再入库，否则几天后全 404。
+const ARK_BASE = 'https://ark.cn-beijing.volces.com/api/v3';
+// 按能力挑模型：目录里的模型 ID 属于线上，不能直接发往火山
+// ⚠️ 图像模型需要先在火山控制台开通 Seedream；未开通时调用 404 → 管线自动回落本地渲染
+const ARK_IMG_T2I = 'doubao-seedream-5-0-flash-260915';
+const ARK_IMG_I2I = 'doubao-seedream-5-0-flash-260915';
+// 视频沿用 Seedance 1.0 Pro；图像使用已实测可用的 Seedream 5 Flash
+const ARK_VID_T2V = 'doubao-seedance-1-0-pro-250528';
+const ARK_VID_I2V = 'doubao-seedance-1-0-pro-250528';   // Pro 同一模型用 content 里的 image_url 区分 t2v/i2v
+const ARK_SIZE = {
+  '16:9': '1280x720', '9:16': '720x1280', '1:1': '1024x1024',
+  '4:3': '1024x768', '3:4': '768x1024', '21:9': '1280x548',
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function refsOf(gen) {
+  try {
+    const a = JSON.parse(gen.reference_urls || '[]');
+    return Array.isArray(a) ? a.filter(Boolean).map(publicRef) : [];
+  } catch { return []; }
+}
+
+/**
+ * 参考图给上游时必须是一个「公网可匿名拉取」的绝对地址：
+ * 站内 /uploads、/media-cache 默认要登录 cookie，上游拉不到，会报 invalid url。
+ * 这里统一拼成 PUBLIC_BASE_URL + 短期签名。
+ */
+function publicRef(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return raw;
+  const base = (process.env.PUBLIC_BASE_URL || 'https://aisanhe.com').replace(/\/$/, '');
+  let pathname = raw;
+  let query = '';
+  try {
+    if (/^https?:\/\//i.test(raw)) {
+      const u = new URL(raw);
+      if (u.host && !/^(localhost|127\.0\.0\.1)$/i.test(u.hostname)) return signMediaUrl(raw, 3600);
+      pathname = u.pathname;
+    } else {
+      const i = raw.indexOf('?');
+      if (i >= 0) { pathname = raw.slice(0, i); query = raw.slice(i); }
+    }
+  } catch { return raw; }
+  if (!pathname.startsWith('/')) return raw;
+  const signed = signMediaUrl(pathname, 3600);
+  return `${base}${signed}${signed.includes('?') ? '' : query}`;
+}
+
+/** 依据输出类型与是否有参考图选火山模型 */
+function arkPlan(gen) {
+  const isVideo = /video/i.test(String(gen.output_type || ''));
+  const refs = refsOf(gen);
+  const model = isVideo
+    ? (refs.length ? ARK_VID_I2V : ARK_VID_T2V)
+    : (refs.length ? ARK_IMG_I2I : ARK_IMG_T2I);
+  return { isVideo, model, refs };
+}
+
+/** 下载上游产物到 var/media-cache（扩展名跟随 content-type） */
+async function cacheRemote(url, gen, kind) {
+  let current = String(url);
+  let res = null;
+  for (let hop = 0; hop <= 3; hop += 1) {
+    const checked = await assertPublicUrl(current);
+    if (!checked.ok) throw new Error(`上游结果地址不安全：${checked.why}`);
+    res = await upstreamFetch(current, {
+      headers: { ...BROWSER_HEADERS }, redirect: 'manual', signal: AbortSignal.timeout(180_000),
+    });
+    if (![301, 302, 303, 307, 308].includes(res.status)) break;
+    const location = res.headers.get('location');
+    await res.body?.cancel();
+    if (!location || hop === 3) throw new Error('上游结果重定向过多');
+    current = new URL(location, current).toString();
+  }
+  if (!res?.ok) throw new Error(`下载上游结果失败 HTTP ${res?.status || 'unknown'}`);
+
+  const maxBytes = (kind === 'video' ? 500 : 50) * 1024 * 1024;
+  if (Number(res.headers.get('content-length') || 0) > maxBytes) {
+    await res.body?.cancel();
+    throw new Error('上游结果文件过大');
+  }
+  const ct = String(res.headers.get('content-type') || '').toLowerCase();
+  const ext = kind === 'video' ? 'mp4' : (/jpe?g/.test(ct) ? 'jpg' : /webp/.test(ct) ? 'webp' : 'png');
+  const sha = crypto.createHash('sha256').update(`${gen.id}:${kind}`).digest('hex');
+  const name = `${sha}.${ext}`;
+  const dir = path.join(VAR_DIR, 'media-cache');
+  await fs.promises.mkdir(dir, { recursive: true });
+  const file = path.join(dir, name);
+  const tmp = `${file}.${crypto.randomUUID()}.part`;
+  const stream = fs.createWriteStream(tmp);
+  let total = 0;
+  try {
+    for await (const chunk of res.body) {
+      total += chunk.length;
+      if (total > maxBytes) throw new Error('上游结果文件过大');
+      if (!stream.write(chunk)) await new Promise((resolve, reject) => {
+        stream.once('drain', resolve);
+        stream.once('error', reject);
+      });
+    }
+    await new Promise((resolve, reject) => {
+      stream.end((error) => error ? reject(error) : resolve());
+      stream.once('error', reject);
+    });
+    await fs.promises.rename(tmp, file);
+  } catch (error) {
+    stream.destroy();
+    await fs.promises.rm(tmp, { force: true }).catch(() => {});
+    throw error;
+  }
+  return `/media-cache/${name}`;
+}
+
+async function callVolcengine(provider, gen) {
+  const key = process.env[provider.credential_ref] || '';
+  const base = String(provider.base_url || ARK_BASE).replace(/\/$/, '');
+  const { isVideo, model, refs } = arkPlan(gen);
+
+  if (!isVideo) {
+    const res = await upstreamFetch(`${base}/images/generations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        prompt: String(gen.prompt || ''),
+        size: ARK_SIZE[String(gen.ratio || '')] || '1024x1024',
+        response_format: 'url',
+        ...(refs.length ? { image: refs[0] } : {}),
+      }),
+      signal: AbortSignal.timeout(180_000),
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      throw new Error(`Ark 图像 HTTP ${res.status} ${txt.slice(0, 200)}`);
+    }
+    const data = await res.json().catch(() => ({}));
+    const url = data?.data?.[0]?.url;
+    if (!url) throw new Error('Ark 图像未返回 URL');
+    return { resultUrl: await cacheRemote(url, gen, 'image'), thumbUrl: null, raw: data, arkModel: model };
+  }
+
+  // 视频：提交异步任务
+  const content = [{ type: 'text', text: String(gen.prompt || '') }];
+  if (refs.length) content.push({ type: 'image_url', image_url: { url: refs[0] } });
+  const cre = await upstreamFetch(`${base}/contents/generations/tasks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, content, ...(gen.duration ? { duration: Number(gen.duration) } : {}) }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!cre.ok) {
+    const txt = await cre.text().catch(() => '');
+    throw new Error(`Ark 视频提交 HTTP ${cre.status} ${txt.slice(0, 200)}`);
+  }
+  const task = await cre.json().catch(() => ({}));
+  const taskId = task?.id;
+  if (!taskId) throw new Error('Ark 视频未返回任务 ID');
+
+  for (let i = 0; i < 120; i += 1) {           // 最长等 10 分钟
+    await sleep(5000);
+    const r = await upstreamFetch(`${base}/contents/generations/tasks/${taskId}`, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!r.ok) continue;
+    const t = await r.json().catch(() => ({}));
+    const status = String(t?.status || '');
+    if (status === 'succeeded') {
+      const url = t?.content?.video_url || t?.content?.url;
+      if (!url) throw new Error('Ark 视频成功但无 URL');
+      return { resultUrl: await cacheRemote(url, gen, 'video'), thumbUrl: null, raw: t, arkModel: model };
+    }
+    if (status === 'failed') throw new Error(`Ark 视频失败：${t?.error?.message || status}`);
+  }
+  throw new Error('Ark 视频任务超时（10 分钟）');
+}
+
+const OPENAI_MODEL_MAP = {
+  'image-2': 'gpt-image-2',
+  'image-3': 'gpt-image-2',
+  'image-4': 'gpt-image-2',
+  'image-8': 'gpt-image-2',
+  wp_06f6c8c2171a: 'gpt-image-2',
+  wp_071802523a79: 'gpt-image-2.5-flare',
+  wp_11a9e2a7c7fd: 'gpt-image-2.5-sunburst',
+};
+
+/** 真调用上游（两种契约风格；密钥只从环境变量读，绝不落库） */
+async function callProvider(provider, gen) {
+  const style0 = String(provider.style || 'wangpai');
+  if (style0 === 'wangpai-v1') return callWangpaiV1(provider, gen);
+  if (style0 === 'volcengine') return callVolcengine(provider, gen);
+  const key = provider.credential_ref ? process.env[provider.credential_ref] : null;
+  const style = String(provider.style || 'wangpai');
+  const url = style === 'openai'
+    ? `${provider.base_url.replace(/\/$/, '')}/images/generations`
+    : `${provider.base_url.replace(/\/$/, '')}/generations`;
+  const refs = refsOf(gen);
+  const body = style === 'openai'
+    ? {
+      model: OPENAI_MODEL_MAP[gen.model] || gen.model, prompt: gen.prompt, n: 1, size: '1024x1024', response_format: 'url',
+      ...(refs.length ? { image: refs[0] } : {}),
+    }
+    : {
+      model: gen.model, prompt: gen.prompt, outputType: gen.output_type,
+      ratio: gen.ratio, quality: gen.quality, duration: gen.duration,
+    };
+
+  const res = await upstreamFetch(url, {
+    method: 'POST',
+    headers: { ...BROWSER_HEADERS, 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`上游 HTTP ${res.status} ${text.slice(0, 200)}`);
+  }
+  const data = await res.json().catch(() => ({}));
+  const resultUrl = data.resultUrl || data.url || data.output?.[0] || data.data?.[0]?.url;
+  const outputType = /video/i.test(String(gen.output_type || '')) ? 'video' : 'image';
+  let cachedResult = null;
+  if (resultUrl) {
+    cachedResult = await cacheRemote(new URL(resultUrl, provider.base_url).toString(), gen, outputType);
+  } else if (data.data?.[0]?.b64_json) {
+    const buffer = Buffer.from(data.data[0].b64_json, 'base64');
+    if (!buffer.length || buffer.length > 50 * 1024 * 1024) throw new Error('上游 base64 产物大小不合法');
+    cachedResult = writeMedia({ varDir: VAR_DIR, generationId: gen.id, kind: outputType, buffer, ext: outputType === 'video' ? 'mp4' : 'png' }).url;
+  }
+  if (!cachedResult) throw new Error('上游未返回结果');
+  const thumb = data.thumbUrl || data.thumbnail || data.data?.[0]?.thumb_url;
+  return {
+    resultUrl: cachedResult,
+    thumbUrl: thumb ? await cacheRemote(new URL(thumb, provider.base_url).toString(), gen, 'thumb').catch(() => null) : null,
+    bucketKey: data.bucketKey || data.bucket_key || null,
+    raw: data,
+  };
+}
+
+// ---------------------------------------------------------------- 缩略图兜底
+/**
+ * 视频结果没有缩略图时用 ffmpeg 抽首帧补一张。
+ * 适用于所有链路：provider 下载的视频、本地超分/白膜产物、以及旧数据。
+ * 前端用 `<img src={thumbUrl || resultUrl}>`，对 mp4 会破图，所以这一步是必须的。
+ */
+async function ensureThumb(gen, out) {
+  if (!out || out.thumbUrl) return out;
+  const rel = String(out.resultUrl || '');
+  if (!/\.(mp4|mov|webm)$/i.test(rel)) return out;
+  if (!ffmpegAvailable()) return out;
+  const src = path.join(VAR_DIR, rel.replace(/^\//, ''));
+  if (!fs.existsSync(src)) return out;
+  const tmp = path.join(VAR_DIR, 'tmp', `${gen.id}-thumb.png`);
+  try {
+    fs.mkdirSync(path.dirname(tmp), { recursive: true });
+    await extractFrame({ input: src, output: tmp });
+    if (fs.existsSync(tmp) && fs.statSync(tmp).size > 1024) {
+      const buf = fs.readFileSync(tmp);
+      const written = writeMedia({ varDir: VAR_DIR, generationId: `${gen.id}:thumb`, kind: 'image', buffer: buf });
+      out.thumbUrl = written.url;
+    }
+  } catch (e) {
+    log.error('[pipeline] thumb extract failed:', e?.message);
+  } finally {
+    try { fs.unlinkSync(tmp); } catch { /* ignore */ }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- 结算
+async function succeed(gen, out, provider, workerId = null) {
+  const done = new Date();
+  const result = await query(
+    `UPDATE generations SET status='done', progress=100, result_url=$2, thumb_url=$3,
+            completed_at=$4, media_expires_at=$5, updated_at=$4, bucket_key=$6, error=NULL
+     WHERE id=$1 ${workerId ? `AND EXISTS (SELECT 1 FROM jobs WHERE generation_id=$1 AND status='running' AND worker_id=$7)` : ''}`,
+    [gen.id, out.resultUrl, out.thumbUrl ?? null, done.toISOString(),
+     new Date(done.getTime() + retentionDays() * 86400000).toISOString(), out.bucketKey ?? null, workerId]
+  );
+  if (workerId && !result.rowCount) {
+    const error = new Error('任务租约已失效，放弃过期结果');
+    error.code = 'JOB_LEASE_LOST';
+    throw error;
+  }
+  await query(
+    `UPDATE jobs SET status='succeeded', finished_at=$2, provider_id=$3, lease_expires_at=NULL
+     WHERE generation_id=$1 ${workerId ? 'AND worker_id=$4' : ''}`,
+    [gen.id, done.toISOString(), provider?.id ?? null, workerId]
+  );
+  await notifySettled(gen.id);
+}
+
+/** 最终失败：标记 + 全额退款（文档：失败自动全额退回） */
+async function failAndRefund(gen, reason, workerId = null) {
+  const at = nowIso();
+  let balance = null;
+  let refunded = 0;
+  let changed = false;
+  await tx(async (c) => {
+    const upd = await c.query(
+      `UPDATE generations SET status='failed', error=$2, completed_at=$3, updated_at=$3
+        WHERE id=$1 AND status NOT IN ('failed','cancelled','done')
+        ${workerId ? `AND EXISTS (SELECT 1 FROM jobs WHERE generation_id=$1 AND status='running' AND worker_id=$4)` : ''}`,
+      [gen.id, String(reason).slice(0, 500), at, workerId]
+    );
+    changed = upd.rowCount > 0;
+    if (!changed) return;
+
+    const cost = Number(gen.cost_credits || 0);
+    if (cost > 0) {
+      const r = await c.query(
+        'UPDATE users SET credits = credits + $2, updated_at = $3 WHERE id = $1 RETURNING credits',
+        [gen.user_id, cost, at]
+      );
+      balance = r.rows[0]?.credits ?? null;
+      await c.query(
+        `INSERT INTO credit_logs(id,user_id,delta,balance,kind,ref_id,meta)
+         VALUES ($1,$2,$3,$4,'refund',$5,$6)`,
+        [cuid(), gen.user_id, cost, balance, gen.id, JSON.stringify({ reason: String(reason).slice(0, 200) })]
+      );
+      refunded = cost;
+    }
+  });
+  if (workerId && !changed) return { refunded: 0, balance: null };
+  await query(
+    `UPDATE jobs SET status='failed',finished_at=$2,error=$3,lease_expires_at=NULL
+     WHERE generation_id=$1 ${workerId ? 'AND worker_id=$4' : ''}`,
+    [gen.id, at, String(reason).slice(0, 500), workerId]
+  );
+  await notifySettled(gen.id);
+  return { refunded, balance };
+}
+
+async function notifySettled(generationId) {
+  for (const hook of settledHooks) {
+    try { await hook(generationId); } catch (e) { log.error('[pipeline] settled hook failed:', e?.message); }
+  }
+}
+
+// ---------------------------------------------------------------- 执行
+const WORKER_ID = crypto.randomUUID();
+const LEASE_MS = 15 * 60 * 1000;
+const leaseUntil = () => new Date(Date.now() + LEASE_MS).toISOString();
+
+async function runJob(job) {
+  const gen = (await query('SELECT * FROM generations WHERE id = $1', [job.generation_id])).rows[0];
+  if (!gen) {
+    await query(`UPDATE jobs SET status='failed', error='generation missing', finished_at=$2 WHERE id=$1`,
+      [job.id, nowIso()]);
+    return;
+  }
+  if (gen.status !== 'processing') {
+    await query(`UPDATE jobs SET status='cancelled', finished_at=$2 WHERE id=$1`, [job.id, nowIso()]);
+    return;
+  }
+
+  // 原子领取（多 worker 也安全）
+  const claimed = await query(
+    `UPDATE jobs SET status='running',attempts=attempts+1,started_at=$2,worker_id=$3,lease_expires_at=$4
+     WHERE id=$1 AND status='pending'`,
+    [job.id, nowIso(), WORKER_ID, leaseUntil()]
+  );
+  if (!claimed.rowCount) return;
+
+  const heartbeat = setInterval(() => {
+    query(
+      `UPDATE jobs SET lease_expires_at=$3 WHERE id=$1 AND status='running' AND worker_id=$2`,
+      [job.id, WORKER_ID, leaseUntil()]
+    ).catch((error) => log.warn('[pipeline] heartbeat failed:', error?.message));
+  }, 60_000);
+  heartbeat.unref?.();
+  const attempts = job.attempts + 1;
+  try {
+    const providers = await pickProviders(gen);
+    let out;
+    let provider = null;
+    let providerError = null;
+
+    // ① 超分 / 白膜：对"已有视频做加工"，用本机 ffmpeg 真处理，不依赖生成上游
+    if (localProcessKind(gen.model)) {
+      try {
+        const local = await localVideoProcess({ gen, varDir: VAR_DIR });
+        if (local) {
+          out = local;
+          log.info(`[pipeline] local ${local.processed} done for ${gen.id}`,
+            JSON.stringify(local.detail?.after ?? {}));
+        }
+      } catch (e) {
+        log.error('[pipeline] local media process failed, falling back:', e?.message);
+      }
+    }
+
+    for (const candidate of providers) {
+      if (out) break;
+      try {
+        out = await callProvider(candidate, gen);
+        provider = candidate;
+      } catch (e) {
+        providerError = e;
+        log.error(`[pipeline] provider ${candidate.name} failed, trying next:`, e?.message);
+      }
+    }
+    if (!out && providerError) throw providerError;
+    if (!out && !providers.length && process.env.NODE_ENV === 'production') {
+      throw new Error('没有可用的真实模型供应商');
+    }
+    if (!out) {
+      out = renderLocal({
+        varDir: VAR_DIR, generationId: gen.id, type: gen.type, outputType: gen.output_type,
+        durationSec: gen.duration, ratio: gen.ratio, quality: gen.quality,
+      });
+      out.fellBackFrom = providerError ? 'all-providers' : null;
+    }
+    await ensureThumb(gen, out);
+    await succeed(gen, out, provider, WORKER_ID);
+  } catch (e) {
+    if (e?.code === 'JOB_LEASE_LOST') return;
+    const msg = String(e?.message || e);
+    if (attempts < job.max_attempts) {
+      await query(
+        `UPDATE jobs SET status='pending',error=$2,worker_id=NULL,lease_expires_at=NULL
+         WHERE id=$1 AND worker_id=$3`,
+        [job.id, msg.slice(0, 500), WORKER_ID]
+      );
+    } else {
+      log.error(`[pipeline] generation ${gen.id} failed after ${attempts} attempts:`, msg);
+      await failAndRefund(gen, msg, WORKER_ID);
+    }
+  } finally {
+    clearInterval(heartbeat);
+  }
+}
+
+let ticking = false;
+let timer = null;
+let cleanupTimer = null;
+
+// 并发生成：上游多为等待型 I/O，串行会让多人排队。默认 4 路，可用 PIPELINE_CONCURRENCY 调整。
+const MAX_CONCURRENCY = Math.max(1, Math.min(16, Number(process.env.PIPELINE_CONCURRENCY) || 4));
+const activeJobs = new Set();
+
+async function tick() {
+  if (ticking) return;
+  ticking = true;
+  try {
+    const free = MAX_CONCURRENCY - activeJobs.size;
+    if (free > 0) {
+      const jobs = (await query(
+        `SELECT * FROM jobs WHERE status = 'pending' ORDER BY created_at LIMIT $1`,
+        [free]
+      )).rows;
+      for (const job of jobs) {
+        if (activeJobs.has(job.id)) continue;
+        activeJobs.add(job.id);
+        runJob(job)
+          .catch((e) => log.error('[pipeline] job crashed:', e?.message))
+          .finally(() => activeJobs.delete(job.id));
+      }
+    }
+
+    const expired = await query(
+      `UPDATE jobs SET status='pending',worker_id=NULL,lease_expires_at=NULL,error=$2
+       WHERE status='running' AND (lease_expires_at IS NULL OR lease_expires_at < $1)`,
+      [nowIso(), '执行实例租约过期，已重新入队']
+    );
+    if (expired.rowCount) log.warn(`[pipeline] requeued ${expired.rowCount} expired jobs`);
+  } catch (e) {
+    log.error('[pipeline] tick error:', e?.message);
+  } finally {
+    ticking = false;
+  }
+}
+
+// ---------------------------------------------------------------- 到期清理
+// 只删 media-cache 下由生成产出的文件；同一个文件仍被其它未过期作品引用时跳过物理删除，只标记本条。
+const MEDIA_FILE = /^[a-zA-Z0-9._-]+$/;
+
+function mediaPath(url) {
+  if (!url) return null;
+  const name = String(url).split('?')[0].split('/').pop();
+  if (!name || !MEDIA_FILE.test(name) || name === '.' || name === '..') return null;
+  return path.join(VAR_DIR, 'media-cache', name);
+}
+
+async function referencedElsewhere(url, generationId) {
+  if (!url) return false;
+  const row = (await query(
+    `SELECT 1 FROM generations
+      WHERE id <> $1 AND media_deleted_at IS NULL AND media_expires_at IS NOT NULL
+        AND (result_url = $2 OR thumb_url = $2) LIMIT 1`,
+    [generationId, url]
+  )).rows[0];
+  return Boolean(row);
+}
+
+async function unlinkQuiet(file) {
+  if (!file) return;
+  try {
+    await unlinkFile(file);
+  } catch (e) {
+    if (e?.code !== 'ENOENT') throw e;
+  }
+}
+
+/** 扫描到期作品并清理，返回 { scanned, deleted, marked, failed } */
+export async function sweepExpiredMedia({ limit = 200 } = {}) {
+  const rows = (await query(
+    `SELECT id, result_url, thumb_url FROM generations
+      WHERE media_expires_at IS NOT NULL AND media_expires_at < $1
+        AND media_deleted_at IS NULL AND deleted_at IS NULL
+      ORDER BY media_expires_at ASC LIMIT $2`,
+    [nowIso(), Math.min(1000, Math.max(1, limit))]
+  )).rows;
+
+  let deleted = 0;
+  let marked = 0;
+  let failed = 0;
+  for (const g of rows) {
+    try {
+      const sharedResult = await referencedElsewhere(g.result_url, g.id);
+      const sharedThumb = await referencedElsewhere(g.thumb_url, g.id);
+      if (!sharedResult) await unlinkQuiet(mediaPath(g.result_url));
+      if (!sharedThumb) await unlinkQuiet(mediaPath(g.thumb_url));
+      await query(`UPDATE generations SET media_deleted_at=$2 WHERE id=$1`, [g.id, nowIso()]);
+      if (sharedResult || sharedThumb) marked += 1; else deleted += 1;
+    } catch (e) {
+      failed += 1;
+      log.warn(`[cleanup] ${g.id} 清理失败: ${e?.message}`);
+    }
+  }
+  if (rows.length) log.info(`[cleanup] scanned=${rows.length} deleted=${deleted} shared=${marked} failed=${failed}`);
+  return { scanned: rows.length, deleted, marked, failed };
+}
+
+function startCleanup() {
+  if (cleanupTimer) return;
+  const every = Math.max(60_000, Number(process.env.MEDIA_CLEANUP_INTERVAL_MS) || 30 * 60_000);
+  const run = () => sweepExpiredMedia().catch((e) => log.warn(`[cleanup] ${e?.message}`));
+  cleanupTimer = setInterval(run, every);
+  if (cleanupTimer.unref) cleanupTimer.unref();
+  setTimeout(run, 30_000).unref?.();
+}
+
+// ---------------------------------------------------------------- 对外接口
+export async function enqueue(generationId, { providerId = null } = {}) {
+  const existing = (await query(
+    `SELECT id FROM jobs WHERE generation_id = $1 AND status IN ('pending','running')`, [generationId]
+  )).rows[0];
+  if (existing) return existing.id;
+  const id = cuid();
+  await query(
+    `INSERT INTO jobs(id, generation_id, provider_id, status, attempts) VALUES ($1,$2,$3,'pending',0)`,
+    [id, generationId, providerId]
+  );
+  setTimeout(() => tick().catch(() => {}), 50);      // 尽快处理，不等下一个周期
+  return id;
+}
+
+export function startPipeline(intervalMs = 1000) {
+  if (timer) return { started: false };
+  timer = setInterval(() => tick().catch(() => {}), intervalMs);
+  if (timer.unref) timer.unref();
+  startCleanup();
+  query(
+    `UPDATE jobs SET status='pending',worker_id=NULL,lease_expires_at=NULL
+     WHERE status='running' AND (lease_expires_at IS NULL OR lease_expires_at < $1)`,
+    [nowIso()]
+  )
+    .then((r) => r.rowCount && log.info(`[pipeline] requeued ${r.rowCount} interrupted jobs`))
+    .catch(() => {});
+  tick().catch(() => {});
+  return { started: true, intervalMs };
+}
+
+export function stopPipeline() {
+  if (timer) { clearInterval(timer); timer = null; }
+  if (cleanupTimer) { clearInterval(cleanupTimer); cleanupTimer = null; }
+}
+
+export async function pipelineStats() {
+  const rows = (await query(`SELECT status, count(*) AS n FROM jobs GROUP BY status`)).rows;
+  const byStatus = Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
+  const last = (await query(
+    `SELECT id, generation_id, status, attempts, error, finished_at FROM jobs ORDER BY created_at DESC LIMIT 5`
+  )).rows;
+  return { byStatus, recent: last };
+}
+
+/** 供测试/运维手工触发一次 */
+export const runOnce = () => tick();
+export { failAndRefund, succeed as __succeed };

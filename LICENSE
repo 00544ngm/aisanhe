@@ -1,0 +1,32 @@
+Copyright (c) 2026 · image-project contributors
+
+All rights reserved.
+
+This is a private, source-available project. No permission is granted to use,
+copy, modify, merge, publish, distribute, sublicense, or sell copies of this
+software or its derived works, except with the prior written permission of the
+copyright holder.
+
+---
+
+THIRD-PARTY COMPONENTS
+
+This project incorporates or depends on third-party software that is licensed
+under its own terms. Those terms continue to apply to the respective components
+and are NOT superseded by the notice above. The full inventory — including the
+verbatim MIT notice for source-level reuse and the AGPLv3 relationship for the
+independently-invoked gateway — is maintained in NOTICE.md at the repository
+root. Read that file before redistributing any part of this repository.
+
+Notably:
+
+  1. apps/web-canvas contains source code derived from "infinite-canvas"
+     (MIT License, Copyright (c) 2026 basketikun). The original MIT notice is
+     preserved at apps/web-canvas/LICENSE and must remain intact.
+
+  2. The optional model gateway ("new-api") is licensed under AGPLv3 with
+     additional terms. It is consumed as a separate process over HTTP and is
+     NOT linked into or distributed with this repository's code.
+
+  3. npm dependencies are used under their respective licenses; see
+     NOTICE.md for the per-package table.

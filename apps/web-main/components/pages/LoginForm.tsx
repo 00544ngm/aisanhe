@@ -1,0 +1,367 @@
+'use client';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+
+/** Cloudflare Turnstile 公开站点密钥（构建时内联；本地未配置则不渲染组件） */
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || '';
+
+let turnstilePromise: Promise<void> | null = null;
+
+/** 按需加载 Turnstile（注册页/悬停注册按钮时预取，登录完全不需要） */
+function ensureTurnstile(): Promise<void> {
+  if (typeof window === 'undefined' || !TURNSTILE_SITE_KEY) return Promise.resolve();
+  if (window.turnstile) return Promise.resolve();
+  if (turnstilePromise) return turnstilePromise;
+  turnstilePromise = new Promise<void>((resolve) => {
+    const id = 'cf-turnstile-script';
+    let script = document.getElementById(id) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = id;
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+    script.addEventListener('load', () => resolve(), { once: true });
+    script.addEventListener('error', () => resolve(), { once: true });
+  });
+  return turnstilePromise;
+}
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+      reset: (id?: string) => void;
+      remove: (id: string) => void;
+    };
+  }
+}
+
+/**
+ * 登录 / 注册表单（等价构建）。
+ *
+ * 现状：全站的「登录」入口都是 `<a href="/login">`，而 `/login` 渲染的是营销落地页
+ * （hero + 生成演示），**没有邮箱/密码输入** —— 也就是复刻出来的站内根本没法登录。
+ *
+ * 这里补一个浮动卡片，直接调复刻后端的 `/api/auth/login` 与 `/api/auth/register`
+ * （后端会按线上形状返回 `{user}` 并下发 `wangpai_token` cookie）：
+ *   - 入口链接带的 `?tab=register` 会自动切到注册
+ *   - 登录成功后跳 `/workspace`
+ *   - 所有错误（人机验证失败 / 邮箱密码不正确 / 邮箱已注册…）原样回显在后端给的中文文案里
+ */
+const CARD: React.CSSProperties = {
+  position: 'fixed',
+  right: 20,
+  bottom: 96,
+  zIndex: 70,
+  width: 320,
+  padding: '16px 16px 14px',
+  borderRadius: 12,
+  background: 'var(--bg-card, #161616)',
+  border: '1px solid var(--border, #2a3340)',
+  boxShadow: '0 12px 40px rgba(0,0,0,.45)',
+  color: 'var(--text-primary, #e6e6e6)',
+  fontSize: 13,
+};
+const FIELD: React.CSSProperties = {
+  width: '100%',
+  height: 36,
+  padding: '0 10px',
+  borderRadius: 8,
+  border: '1px solid var(--border, #2a3340)',
+  background: 'var(--bg-primary, #0d0d0d)',
+  color: 'inherit',
+  fontSize: 13,
+};
+const BTN: React.CSSProperties = {
+  width: '100%',
+  height: 36,
+  border: 0,
+  borderRadius: 8,
+  background: 'var(--accent-pink, #ff58ae)',
+  color: '#fff',
+  fontSize: 13,
+  fontWeight: 600,
+  cursor: 'pointer',
+};
+
+/**
+ * variant="page"     —— 独立登录页里的居中卡片（/login，无应用壳）
+ * variant="modal"    —— 营销页上的弹层卡片（首页点「登录」就地弹出，遮罩与关闭由宿主负责）
+ * variant="floating" —— 旧行为：右下角浮动卡片
+ */
+export function LoginForm({
+  variant = 'floating',
+  initialTab = 'login',
+  onClose,
+}: {
+  variant?: 'floating' | 'page' | 'modal';
+  initialTab?: 'login' | 'register';
+  onClose?: () => void;
+}) {
+  const router = useRouter();
+  const inline = variant !== 'floating';
+  const card: React.CSSProperties = inline
+    ? { ...CARD, position: 'static', right: 'auto', bottom: 'auto', width: '100%', maxWidth: 380, padding: '20px 20px 16px' }
+    : CARD;
+  const [open, setOpen] = React.useState(true);
+  const [tab, setTab] = React.useState<'login' | 'register'>(initialTab);
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [username, setUsername] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState<{ text: string; ok: boolean } | null>(null);
+  const [totp, setTotp] = React.useState('');
+  const [needTotp, setNeedTotp] = React.useState(false);
+  const [googleReady, setGoogleReady] = React.useState(false);
+  const [googleErr, setGoogleErr] = React.useState('');
+  const [captchaToken, setCaptchaToken] = React.useState('');
+  const captchaRef = React.useRef<HTMLDivElement | null>(null);
+  const captchaWidget = React.useRef<string>('');
+
+  React.useEffect(() => {
+    const sp = new URL(window.location.href).searchParams;
+    const ge = sp.get('google_error');
+    if (ge) setGoogleErr(ge);
+    fetch('/api/auth/google/status')
+      .then((r) => r.json())
+      .then((d) => setGoogleReady(Boolean(d?.configured)))
+      .catch(() => setGoogleReady(false));
+  }, []);
+
+  React.useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  React.useEffect(() => {
+    if (variant === 'modal') return; // 弹层用 initialTab，忽略地址栏里的 ?tab=
+    const q = new URL(window.location.href).searchParams;
+    if (q.get('tab') === 'register') setTab('register');
+  }, [variant]);
+
+  React.useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || tab !== 'register') return;
+    let disposed = false;
+
+    const render = () => {
+      if (disposed || !captchaRef.current || !window.turnstile) return;
+      captchaRef.current.innerHTML = '';
+      captchaWidget.current = window.turnstile.render(captchaRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: 'light',
+        language: 'zh-cn',
+        retry: 'auto',
+        'refresh-expired': 'auto',
+        callback: (token: string) => setCaptchaToken(token),
+        'expired-callback': () => setCaptchaToken(''),
+        'error-callback': () => setCaptchaToken(''),
+      });
+    };
+
+    if (window.turnstile) {
+      render();
+      return () => {
+        disposed = true;
+        if (captchaWidget.current && window.turnstile) window.turnstile.remove(captchaWidget.current);
+      };
+    }
+
+    void ensureTurnstile().then(() => {
+      if (!disposed) render();
+    });
+    return () => {
+      disposed = true;
+      if (captchaWidget.current && window.turnstile) window.turnstile.remove(captchaWidget.current);
+    };
+  }, [tab]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (tab === 'register' && TURNSTILE_SITE_KEY && !captchaToken) {
+      setMsg({ text: '请先完成人机验证', ok: false });
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      const path = tab === 'login' ? '/api/auth/login' : '/api/auth/register';
+      const body =
+        tab === 'login'
+          ? { email: email.trim(), password, ...(needTotp ? { totp: totp.trim() } : {}) }
+          : { username: username.trim(), email: email.trim(), password, captchaToken };
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json().catch(() => ({}))) as any;
+      if (!res.ok) {
+        if (data?.twoFactorRequired) setNeedTotp(true);
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      setMsg({ text: tab === 'login' ? '登录成功，正在进入工作台…' : '注册成功，正在进入工作台…', ok: true });
+      router.push('/workspace');
+      router.refresh();
+    } catch (err: any) {
+      setMsg({ text: String(err?.message || err), ok: false });
+      // Turnstile token 一次性有效：请求过后必须重置，否则再点一次必然「人机验证失败」
+      setCaptchaToken('');
+      try {
+        if (captchaWidget.current && window.turnstile) window.turnstile.reset(captchaWidget.current);
+      } catch {}
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open && !inline) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        style={{ ...CARD, width: 'auto', padding: '8px 14px', cursor: 'pointer', bottom: 96 }}
+        aria-label="打开登录面板"
+      >
+        登录 / 注册
+      </button>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} style={card} aria-label={tab === 'login' ? '登录' : '注册'}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <button
+          type="button"
+          onClick={() => { setTab('login'); setMsg(null); }}
+          style={{
+            flex: 1, height: 30, border: 0, borderRadius: 8, cursor: 'pointer', fontSize: 13,
+            background: tab === 'login' ? 'var(--bg-card-hover, #1e1e1e)' : 'transparent',
+            color: 'inherit', fontWeight: tab === 'login' ? 600 : 400,
+          }}
+        >
+          登录
+        </button>
+        <button
+          type="button"
+          onClick={() => { setTab('register'); setMsg(null); }}
+          onMouseEnter={() => { void ensureTurnstile(); }}
+          onFocus={() => { void ensureTurnstile(); }}
+          style={{
+            flex: 1, height: 30, border: 0, borderRadius: 8, cursor: 'pointer', fontSize: 13,
+            background: tab === 'register' ? 'var(--bg-card-hover, #1e1e1e)' : 'transparent',
+            color: 'inherit', fontWeight: tab === 'register' ? 600 : 400,
+          }}
+        >
+          注册
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            // 弹层：交给宿主关；独立页：回首页；浮层：收起成小按钮
+            if (onClose) onClose();
+            else if (inline) router.push('/');
+            else setOpen(false);
+          }}
+          aria-label={inline ? '关闭并返回首页' : '收起'}
+          style={{ width: 26, height: 26, border: 0, borderRadius: 6, background: 'transparent', color: 'inherit', cursor: 'pointer', opacity: 0.6 }}
+        >
+          ✕
+        </button>
+      </div>
+
+      <div style={{ display: 'grid', gap: 9 }}>
+        {tab === 'register' && (
+          <label style={{ display: 'grid', gap: 5 }}>
+            <span style={{ opacity: 0.75, fontSize: 12 }}>用户名</span>
+            <input style={FIELD} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="怎么称呼你" autoComplete="nickname" />
+          </label>
+        )}
+        <label style={{ display: 'grid', gap: 5 }}>
+          <span style={{ opacity: 0.75, fontSize: 12 }}>邮箱</span>
+          <input style={FIELD} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
+        </label>
+        <label style={{ display: 'grid', gap: 5 }}>
+          <span style={{ opacity: 0.75, fontSize: 12 }}>密码</span>
+          <input
+            style={FIELD}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={tab === 'register' ? '至少 8 位' : '••••••••'}
+            autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+          />
+        </label>
+        {tab === 'login' && needTotp && (
+          <label style={{ display: 'grid', gap: 5 }}>
+            <span style={{ opacity: 0.75, fontSize: 12 }}>两步验证码</span>
+            <input
+              style={FIELD}
+              inputMode="numeric"
+              value={totp}
+              onChange={(e) => setTotp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="验证器 App 里的 6 位数字"
+              autoComplete="one-time-code"
+            />
+          </label>
+        )}
+      </div>
+
+      {tab === 'register' ? <div ref={captchaRef} style={{ marginTop: 10 }} /> : null}
+
+      <button type="submit" style={{ ...BTN, marginTop: 12, opacity: busy ? 0.6 : 1 }} disabled={busy}>
+        {busy ? '提交中…' : tab === 'login' ? '登录' : '创建账号'}
+      </button>
+
+      {tab === 'login' && googleReady && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '12px 0 2px', opacity: 0.5, fontSize: 11.5 }}>
+            <span style={{ flex: 1, height: 1, background: 'currentColor' }} />
+            或
+            <span style={{ flex: 1, height: 1, background: 'currentColor' }} />
+          </div>
+          <a
+            href="/api/auth/google/start?next=/workspace"
+            style={{
+              ...BTN,
+              marginTop: 8,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              background: '#fff',
+              color: '#1f1f1f',
+              border: '1px solid #dadce0',
+              textDecoration: 'none',
+              fontWeight: 500,
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.2 17.6 9.5 24 9.5z" />
+              <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.3h12.5c-.3 2.1-1.6 5.2-4.7 7.3l7.6 5.9c4.5-4.2 6.7-10.3 6.7-17.4z" />
+              <path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-2.9-.8-4.7s.3-3.3.7-4.7l-7.8-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.8-6.1z" />
+              <path fill="#34A853" d="M24 48c6.2 0 11.5-2 15.4-5.6l-7.6-5.9c-2.1 1.4-4.8 2.4-7.8 2.4-6.4 0-11.7-3.7-13.6-9.1l-7.8 6.1C6.5 42.6 14.6 48 24 48z" />
+            </svg>
+            使用 Google 登录
+          </a>
+        </>
+      )}
+
+      {googleErr && (
+        <div style={{ marginTop: 9, fontSize: 12, lineHeight: 1.5, color: '#f85149' }}>{googleErr}</div>
+      )}
+
+      {msg && (
+        <div style={{ marginTop: 9, fontSize: 12, lineHeight: 1.5, color: msg.ok ? 'rgb(159,220,178)' : '#f85149' }}>
+          {msg.text}
+        </div>
+      )}
+      <div style={{ marginTop: 9, fontSize: 11.5, opacity: 0.55, lineHeight: 1.5 }}>
+        登录即表示同意《用户协议》与《隐私政策》。
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,361 @@
+'use client';
+
+import React from 'react';
+import { askConfirm, notify } from '@/lib/dialog';
+import type { ModelOption } from './api';
+import { Dropdown } from './Dropdown';
+
+export function Section({ title, extra, children }: { title: string; extra?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="generate-control-section">
+      <div className="generate-section-row">
+        <span className="generate-control-label">{title}</span>
+        {extra}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function ModelPicker({
+  models,
+  value,
+  onChange,
+  hint,
+}: {
+  models: ModelOption[];
+  value: string;
+  onChange: (v: string) => void;
+  hint?: string;
+}) {
+  return (
+    <Section title="模型">
+      <Dropdown triggerClassName="mp-trigger"
+        value={value}
+        ariaLabel="模型"
+        placeholder={models.length === 0 ? '加载中…' : '选择模型'}
+        options={models.map((m) => ({ value: m.displayName, label: m.displayName }))}
+        onChange={onChange}
+      />
+      {hint ? <div className="ec-card-hint">{hint}</div> : null}
+    </Section>
+  );
+}
+
+export function PromptCard({
+  value,
+  onChange,
+  placeholder,
+  rows,
+  showNegative,
+  negative,
+  onNegative,
+  modelId,
+  target = 'image',
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  rows?: number;
+  showNegative?: boolean;
+  negative?: string;
+  onNegative?: (v: string) => void;
+  modelId?: string;
+  target?: 'image' | 'video';
+}) {
+  const [busy, setBusy] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(false);
+  const improve = async () => {
+    if (busy) return;
+    const prompt = value.trim();
+    if (!prompt) return notify('请先输入提示词');
+    if (!modelId) return notify('请先选择模型');
+    if (!await askConfirm('AI 扩写会消耗 2 积分，继续？')) return;
+    setBusy(true);
+    try {
+      const body: Record<string, unknown> = { target, modelId, prompt };
+      if (target === 'video') body.durationSec = 5;
+      const res = await fetch('/api/generate/optimize-prompt', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json().catch(() => ({}))) as any;
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      const improved = data?.result?.prompt;
+      if (improved) {
+        // 后端会把「负面词」作为单独一段追加；图片模块有独立的负向输入框，
+        // 别把它塞进正文，否则正文和负向词都会被上游当成正向描述。
+        const [main, ...neg] = String(improved).split(/\nnegative:\s*/i);
+        onChange(main.trim());
+        if (neg.length && onNegative) onNegative(neg.join(' ').trim());
+      }
+    } catch (e: any) {
+      await notify(`AI 扩写失败：${e?.message || e}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="提示词">
+      <div className="generate-prompt-box">
+        <textarea
+          className="generate-prompt-textarea"
+          style={rows ? { minHeight: rows * 24 } : undefined}
+          value={value}
+          placeholder={placeholder || '描述你想要的画面：主体、材质、构图、光线、风格'}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <div className="generate-prompt-foot">
+          <button
+            type="button"
+            className={`generate-ai-toggle${busy ? '' : ' is-live'}`}
+            onClick={improve}
+            disabled={busy}
+          >
+            {busy ? '✨ 扩写中…' : '✨ AI 提示词'}
+          </button>
+          <button type="button" className="generate-prompt-expand" aria-label="放大编辑" title="放大编辑" onClick={() => setExpanded(true)}>⤢</button>
+          <span className="generate-prompt-count">{value.length}/5000</span>
+        </div>
+      </div>
+      {showNegative ? (
+        <>
+          <label className="ec-label">禁止出现（负向提示词）</label>
+          <textarea
+            className="ec-textarea"
+            style={{ minHeight: 64 }}
+            value={negative}
+            placeholder="例如：人脸、文字、水印、杂乱背景"
+            onChange={(e) => onNegative?.(e.target.value)}
+          />
+        </>
+      ) : null}
+      {expanded ? (
+        <div
+          role="dialog"
+          aria-label="放大编辑提示词"
+          onClick={() => setExpanded(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px,92vw)', background: '#fff', borderRadius: 14, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, color: '#111' }}>
+            <strong style={{ fontSize: 14 }}>放大编辑提示词</strong>
+            <textarea
+              autoFocus
+              rows={12}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder={placeholder}
+              style={{ width: '100%', resize: 'vertical', fontSize: 14, lineHeight: 1.7, padding: 12, borderRadius: 10, border: '1px solid rgba(0,0,0,.15)', fontFamily: 'inherit' }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, alignItems: 'center' }}>
+              <span style={{ flex: 1, fontSize: 12, color: '#8d8d8d' }}>{value.length} 字符</span>
+              <button type="button" onClick={() => setExpanded(false)} style={{ height: 34, padding: '0 16px', borderRadius: 9, border: 0, background: '#ec4899', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>完成</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </Section>
+  );
+}
+
+export function ReferenceCard({
+  images,
+  onAdd,
+  onRemove,
+  max = 4,
+  canAddSlot = false,
+  onAddSlot,
+}: {
+  images: string[];
+  onAdd: (files: FileList | null) => void;
+  onRemove: (index: number) => void;
+  max?: number;
+  canAddSlot?: boolean;
+  onAddSlot?: () => void;
+}) {
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+  return (
+    <Section
+      title="参考图片"
+      extra={
+        <span className="generate-reference-meta">
+          {max > 1 ? <span className="generate-reference-multiselect-badge">可多选</span> : null}
+          <span className="generate-reference-count">{images.length}/{max}</span>
+        </span>
+      }
+    >
+      <div className="generate-reference-grid">
+        {Array.from({ length: max }).map((_, i) => {
+          const src = images[i];
+          return (
+            <div className="generate-reference-slot" key={src ? `${i}-${src.slice(-12)}` : `slot-${i}`}>
+              {src ? (
+                <div className="generate-reference-tile">
+                  <img src={src} alt={`参考图 ${i + 1}`} />
+                  <button type="button" onClick={() => onRemove(i)} title="移除">×</button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="generate-reference-tile"
+                  onClick={() => inputRef.current?.click()}
+                  aria-label="选择图片"
+                >
+                  ＋
+                </button>
+              )}
+              <span className="generate-reference-media-num">图片 {i + 1}</span>
+            </div>
+          );
+        })}
+        {canAddSlot && onAddSlot ? (
+          <button
+            type="button"
+            className="generate-reference-slot generate-reference-add-slot"
+            onClick={onAddSlot}
+            title="增加一个图片位"
+          >
+            ＋<span>加位</span>
+          </button>
+        ) : null}
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        multiple={max > 1}
+        hidden
+        onChange={(e) => {
+          onAdd(e.target.files);
+          e.currentTarget.value = '';
+        }}
+      />
+    </Section>
+  );
+}
+
+const RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'];
+const SIZES = ['1024x1024', '1280x720', '720x1280', '1536x1024'];
+const QUALITIES = ['high', 'medium', 'low'];
+
+export function ParamsCard({
+  ratio,
+  onRatio,
+  size,
+  onSize,
+  quality,
+  onQuality,
+}: {
+  ratio: string;
+  onRatio: (v: string) => void;
+  size: string;
+  onSize: (v: string) => void;
+  quality: string;
+  onQuality: (v: string) => void;
+}) {
+  return (
+    <Section title="参数">
+      <div className="generate-quick-controls">
+        <div>
+          <label className="ec-label">比例</label>
+          <Dropdown triggerClassName="mp-trigger"
+            value={ratio}
+            ariaLabel="比例"
+            options={RATIOS.map((r) => ({ value: r, label: r }))}
+            onChange={onRatio}
+          />
+        </div>
+        <div>
+          <label className="ec-label">尺寸</label>
+          <Dropdown triggerClassName="mp-trigger"
+            value={size}
+            ariaLabel="尺寸"
+            options={SIZES.map((s) => ({ value: s, label: s }))}
+            onChange={onSize}
+          />
+        </div>
+      </div>
+      <label className="ec-label">质量</label>
+      <div className="ec-chips">
+        {QUALITIES.map((q) => (
+          <button
+            key={q}
+            type="button"
+            className="ec-chip"
+            data-active={quality === q}
+            onClick={() => onQuality(q)}
+          >
+            {q === 'high' ? '高清' : q === 'medium' ? '标准' : '快速'}
+          </button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+export function SubmitBar({
+  label,
+  busy,
+  disabled,
+  onRun,
+  extra,
+}: {
+  label: string;
+  busy: boolean;
+  disabled?: boolean;
+  onRun: () => void;
+  extra?: React.ReactNode;
+}) {
+  return (
+    <div className="generate-submit-row">
+      <button type="button" className="generate-submit-button" disabled={busy || disabled} onClick={onRun}>
+        {busy ? '生成中…' : label}
+      </button>
+      {extra}
+    </div>
+  );
+}
+
+export type ExtraFieldDef = {
+  key: string;
+  label: string;
+  placeholder?: string;
+  multiline?: boolean;
+};
+
+export function ExtraFields({
+  fields,
+  values,
+  onChange,
+}: {
+  fields: ExtraFieldDef[];
+  values: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+}) {
+  return (
+    <Section title="模块信息">
+      {fields.map((f) => (
+        <div key={f.key} style={{ marginBottom: 10 }}>
+          <label className="ec-label">{f.label}</label>
+          {f.multiline ? (
+            <textarea
+              className="ec-textarea"
+              rows={2}
+              value={values[f.key] || ''}
+              placeholder={f.placeholder}
+              onChange={(e) => onChange(f.key, e.target.value)}
+            />
+          ) : (
+            <input
+              className="ec-input"
+              value={values[f.key] || ''}
+              placeholder={f.placeholder}
+              onChange={(e) => onChange(f.key, e.target.value)}
+            />
+          )}
+        </div>
+      ))}
+    </Section>
+  );
+}

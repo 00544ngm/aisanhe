@@ -1,0 +1,783 @@
+'use client';
+import { askText, askConfirm, askPassword } from '@/lib/dialog';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+
+/**
+ * 平台管理台的操作接线（**等价构建**，线上 `/api/admin/*` 全 403）。
+ *
+ * 用事件委托按 `data-admin` 分派，覆盖：
+ *   用户   改额度 / 改套餐 / 切换管理员
+ *   待审   团队开通申请 通过·拒绝 ／ 邀请登机牌 签发·驳回
+ *   兑换码 生成 / 作废
+ *   客服   回复 / 关闭
+ *   反馈   标记已处理 / 忽略
+ *   密钥   撤销
+ * 另含用户表的客户端搜索过滤。所有写操作后端都会落审计日志。
+ */
+/**
+ * 管理台内联（innerHTML 生成）的小下拉：原生 <select> 的系统弹层是蓝底白字，
+ * 与站点主题无关。这里用按钮 + 自绘面板替换，保留隐藏 input 供原逻辑读取。
+ */
+function mountAdminMiniSelect(
+  host: HTMLElement,
+  id: string,
+  options: Array<{ value: string; label: string }>,
+  initial: string,
+) {
+  const wrap = document.createElement('span');
+  wrap.style.cssText = 'display:inline-flex;align-items:center;gap:0;position:relative';
+  const activeBg = 'color-mix(in srgb, var(--accent-pink) 12%, var(--bg-elevated))';
+  const hidden = document.createElement('input');
+  hidden.type = 'hidden';
+  hidden.id = id;
+  hidden.value = initial;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'admin-select';
+  btn.setAttribute('aria-haspopup', 'listbox');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.style.cssText = [
+    'display:inline-flex', 'align-items:center', 'gap:10px', 'justify-content:space-between',
+    'height:28px', 'min-width:104px', 'padding:0 10px', 'border-radius:8px',
+    'border:1px solid var(--border)', 'background:var(--bg-secondary)', 'color:var(--text-primary)',
+    'font-size:12px', 'cursor:pointer',
+  ].join(';');
+  const label = () => options.find((o) => o.value === hidden.value)?.label ?? options[0].label;
+  btn.innerHTML = `<span>${label()}</span><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true" style="opacity:.5"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  let panel: HTMLDivElement | null = null;
+
+  const close = () => {
+    panel?.remove();
+    panel = null;
+    btn.setAttribute('aria-expanded', 'false');
+  };
+
+  const open = () => {
+    if (panel) return close();
+    const r = btn.getBoundingClientRect();
+    panel = document.createElement('div');
+    panel.setAttribute('role', 'listbox');
+    panel.style.cssText = [
+      'position:fixed', `left:${Math.max(12, r.left)}px`,
+      `top:${Math.min(r.bottom + 6, window.innerHeight - 12 - options.length * 34 - 12)}px`,
+      'min-width:132px', 'padding:6px', 'border-radius:12px',
+      'border:1px solid var(--border-subtle)', 'background:var(--bg-elevated)',
+      'box-shadow:var(--shadow-md)', 'z-index:6000',
+    ].join(';');
+    options.forEach((o) => {
+      const item = document.createElement('button');
+      const active = o.value === hidden.value;
+      item.type = 'button';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(active));
+      item.style.cssText = [
+        'display:flex', 'align-items:center', 'justify-content:space-between', 'gap:10px',
+        'width:100%', 'height:34px', 'padding:0 10px', 'border:0', 'border-radius:8px',
+        `background:${active ? activeBg : 'transparent'}`,
+        `color:${active ? 'var(--accent-pink)' : 'var(--text-primary)'}`, 'font-size:13px', 'text-align:left', 'cursor:pointer',
+      ].join(';');
+      item.innerHTML = `<span>${o.label}</span>${active ? '<span style="font-size:12px">✓</span>' : ''}`;
+      item.onmouseenter = () => { if (!active) item.style.background = 'var(--bg-card-hover)'; };
+      item.onmouseleave = () => { item.style.background = active ? activeBg : 'transparent'; };
+      item.onclick = () => {
+        hidden.value = o.value;
+        btn.innerHTML = `<span>${label()}</span><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true" style="opacity:.5"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        close();
+      };
+      panel!.appendChild(item);
+    });
+    document.body.appendChild(panel);
+    btn.setAttribute('aria-expanded', 'true');
+    const onDown = (event: MouseEvent) => {
+      const t = event.target as Node;
+      if (panel && (panel.contains(t) || btn.contains(t))) return;
+      close();
+      document.removeEventListener('mousedown', onDown, true);
+    };
+    document.addEventListener('mousedown', onDown, true);
+  };
+
+  btn.onclick = open;
+  wrap.append(hidden, btn);
+  host.appendChild(wrap);
+  return wrap;
+}
+
+export function AdminActions({ tab }: { tab: string }) {
+  const router = useRouter();
+
+  React.useEffect(() => {
+    const say = (text: string, ok = true) => {
+      let el = document.getElementById('admin-msg');
+      if (!el) {
+        // 有些分区（模型管理 / 前端内容 / 密钥 …）没有页内状态位，
+        // 统一用底部浮层提示，避免「点了没反应」。
+        document.getElementById('admin-toast')?.remove();
+        const toast = document.createElement('div');
+        toast.id = 'admin-toast';
+        toast.style.cssText = [
+          'position:fixed', 'left:50%', 'bottom:28px', 'transform:translateX(-50%)',
+          'z-index:9000', 'padding:10px 18px', 'border-radius:999px',
+          'font-size:13px', 'line-height:1', 'color:#fff',
+          'box-shadow:0 10px 26px rgba(15,15,16,.18)', 'transition:opacity .2s',
+          `background:${ok ? '#1f2024' : '#c62828'}`,
+        ].join(';');
+        toast.textContent = text;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3600);
+        return;
+      }
+      el.textContent = text;
+      el.style.color = ok ? 'var(--text-secondary, #9aa6b2)' : '#f85149';
+      // 页内状态位不随路由销毁：给个寿命，避免上一次的报错一直挂在底部
+      const prev = Number(el.dataset.clearTimer || 0);
+      if (prev) window.clearTimeout(prev);
+      el.dataset.clearTimer = String(window.setTimeout(() => {
+        el.textContent = '';
+        el.dataset.clearTimer = '';
+      }, 6000));
+    };
+
+    // 切分区时清掉上一页残留的状态文字（否则报错会跟着走）
+    const stale = document.getElementById('admin-msg');
+    if (stale) {
+      const timer = Number(stale.dataset.clearTimer || 0);
+      if (timer) window.clearTimeout(timer);
+      stale.textContent = '';
+      stale.dataset.clearTimer = '';
+    }
+
+    const call = async (path: string, method: string, body?: unknown, _opts?: { quiet?: boolean }) => {
+      const res = await fetch(path, {
+        method,
+        headers: body === undefined ? {} : { 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const data = (await res.json().catch(() => ({}))) as any;
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      return data;
+    };
+
+    const onClick = async (e: Event) => {
+      const el = (e.target as HTMLElement).closest('[data-admin]') as HTMLElement | null;
+      if (!el) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const op = el.getAttribute('data-admin') ?? '';
+      const id = el.dataset.id ?? el.dataset.user ?? '';
+      let refresh = true;
+
+      try {
+        switch (op) {
+          // ---------------- 模型管理
+          case 'model-price': {
+            const cur = el.dataset.price ?? '';
+            const raw = await askText(`设置价格（积分，当前 ${cur}）`, cur);
+            if (raw === null) return;
+            const p = Number(raw);
+            if (!Number.isFinite(p) || p < 0) return say('价格需为非负数字', false);
+            await call(`/api/admin/models/${id}`, 'PATCH', { priceCredits: p });
+            break;
+          }
+          case 'model-cost': {
+            const unit = el.dataset.unit === 'second' ? 'second' : 'image';
+            const cur = el.dataset.cost ?? '';
+            const label = unit === 'second' ? '每秒上游成本（元宝）' : '每张上游成本（元宝）';
+            const raw = await askText(`${label}，留空=清除。当前 ${cur || '未设置'}`, cur);
+            if (raw === null) return;
+            const text = raw.trim();
+            const costPrice = text === '' ? null : Number(text);
+            if (costPrice !== null && (!Number.isFinite(costPrice) || costPrice < 0)) {
+              return say('成本需为非负数字', false);
+            }
+            await call(`/api/admin/model-cost/${encodeURIComponent(id)}`, 'PATCH', { unit, costPrice });
+            break;
+          }
+          case 'model-name': {
+            const cur = el.dataset.name ?? '';
+            const name = await askText('前端显示名称（留空=恢复目录原名）', cur);
+            if (name === null) return;
+            await call(`/api/admin/models/${id}`, 'PATCH', { displayName: name.trim() });
+            break;
+          }
+          case 'model-category': {
+            // 手动决定这个模型出现在哪个前端模型下拉里；留空 = 按能力自动
+            const cur = el.dataset.category ?? '';
+            const raw = await askText(
+              '展示位置：image / video / audio / assistant / hidden（留空=按能力自动）',
+              cur
+            );
+            if (raw === null) return;
+            const next = raw.trim();
+            if (next && !['image', 'video', 'audio', 'assistant', 'hidden'].includes(next)) {
+              return say('只能是 image / video / audio / assistant / hidden，或留空', false);
+            }
+            await call(`/api/admin/models/${id}`, 'PATCH', { category: next || null });
+            break;
+          }
+          case 'model-toggle': {
+            const on = el.dataset.enabled === '1';
+            await call(`/api/admin/models/${id}`, 'PATCH', { enabled: !on });
+            break;
+          }
+          case 'model-reset': {
+            if (!await askConfirm('清除该模型的覆盖项（回到目录原值）？')) return;
+            await call(`/api/admin/models/${id}/override`, 'DELETE');
+            break;
+          }
+
+          // ---------------- 前端内容：落地页视频
+          case 'landing-edit': {
+            const slug = el.dataset.slug ?? '';
+            const url = await askText('视频地址', el.dataset.url ?? '');
+            if (url === null) return;
+            const title = await askText('标题', el.dataset.title ?? '');
+            if (title === null) return;
+            await call(`/api/admin/content/landing-videos/${slug}`, 'PATCH', { videoUrl: url.trim(), title: title.trim() });
+            break;
+          }
+          case 'landing-create': {
+            const slug = (document.getElementById('landing-new-slug') as HTMLInputElement | null)?.value.trim() ?? '';
+            const title = (document.getElementById('landing-new-title') as HTMLInputElement | null)?.value.trim() ?? '';
+            const url = (document.getElementById('landing-new-url') as HTMLInputElement | null)?.value.trim() ?? '';
+            if (!slug || !url) return say('slug 和视频地址必填', false);
+            await call('/api/admin/content/landing-videos', 'POST', { slug, title, videoUrl: url });
+            break;
+          }
+
+          // ---------------- 前端内容：公告
+          case 'ann-create': {
+            const title = (document.getElementById('ann-new-title') as HTMLInputElement | null)?.value.trim() ?? '';
+            const body = (document.getElementById('ann-new-body') as HTMLInputElement | null)?.value.trim() ?? '';
+            const image = (document.getElementById('ann-new-image') as HTMLInputElement | null)?.value.trim() ?? '';
+            if (!title) return say('公告标题必填', false);
+            await call('/api/admin/content/announcements', 'POST', { title, body, image: image || null, active: true });
+            break;
+          }
+          case 'ann-toggle': {
+            const on = el.dataset.active === '1';
+            await call(`/api/admin/content/announcements/${id}`, 'PATCH', { active: !on });
+            break;
+          }
+          case 'ann-delete': {
+            if (!await askConfirm('删除这条公告？')) return;
+            await call(`/api/admin/content/announcements/${id}`, 'DELETE');
+            break;
+          }
+
+          // ---------------- 前端内容：内容块 / banner
+          case 'block-create': {
+            const slot = (document.getElementById('block-new-slot') as HTMLInputElement | null)?.value.trim() ?? '';
+            const title = (document.getElementById('block-new-title') as HTMLInputElement | null)?.value.trim() ?? '';
+            const media = (document.getElementById('block-new-media') as HTMLInputElement | null)?.value.trim() ?? '';
+            if (!slot) return say('slot 必填', false);
+            await call('/api/admin/content/blocks', 'POST', { slot, title, mediaUrl: media });
+            break;
+          }
+          case 'block-delete': {
+            if (!await askConfirm('删除这个内容块？')) return;
+            await call(`/api/admin/content/blocks/${id}`, 'DELETE');
+            break;
+          }
+
+          // ---------------- 前端内容：站点设置
+          case 'setting-save': {
+            const key = (document.getElementById('setting-new-key') as HTMLInputElement | null)?.value.trim() ?? '';
+            const value = (document.getElementById('setting-new-value') as HTMLInputElement | null)?.value ?? '';
+            if (!key) return say('key 必填', false);
+            await call('/api/admin/content/site-settings', 'PUT', { settings: { [key]: value } });
+            break;
+          }
+          case 'hero-save': {
+            const val = (id: string) =>
+              (document.getElementById(id) as HTMLInputElement | null)?.value.trim() ?? '';
+            await call('/api/admin/content/site-settings', 'PUT', {
+              settings: {
+                hero_prompt: val('hero-prompt'),
+                hero_model: val('hero-model'),
+                hero_price: val('hero-price'),
+                hero_cta: val('hero-cta'),
+              },
+            });
+            break;
+          }
+
+          case 'contact-save': {
+            const val = (id: string) =>
+              (document.getElementById(id) as HTMLInputElement | null)?.value.trim() ?? '';
+            const online =
+              (document.getElementById('contact-online') as HTMLInputElement | null)?.checked ?? true;
+            await call('/api/admin/content/site-settings', 'PUT', {
+              settings: {
+                contact: {
+                  wechat: {
+                    id: val('contact-wechat-id'),
+                    qrUrl: val('contact-wechat-qr'),
+                    note: val('contact-wechat-note'),
+                  },
+                  telegram: {
+                    username: val('contact-tg-name'),
+                    url: val('contact-tg-url'),
+                  },
+                  chat: {
+                    online,
+                    offlineMessage: val('contact-offline'),
+                  },
+                },
+              },
+            });
+            break;
+          }
+
+          case 'grant': {
+            const raw = await askText('调整积分（正数增加 / 负数扣减）', '1000');
+            if (raw === null) return;
+            const delta = Number(raw);
+            if (!Number.isFinite(delta) || delta === 0) return say('请输入非零数字', false);
+            const pwd = await askPassword('输入当前管理员密码以调整额度');
+            if (pwd === null) return;
+            await call(`/api/admin/users/${id}/credits`, 'POST', { delta, currentPassword: pwd });
+            break;
+          }
+          case 'plan': {
+            const raw = await askText('套餐（free / pro / enterprise）', el.dataset.plan ?? 'free');
+            if (raw === null) return;
+            await call(`/api/admin/users/${id}`, 'PATCH', { plan: raw.trim() });
+            break;
+          }
+          case 'toggle-admin': {
+            const turningOn = el.dataset.on !== '1';
+            if (!await askConfirm(`确认${turningOn ? '授予' : '取消'}该用户的管理员身份？`)) return;
+            const pwd = await askPassword('输入当前管理员密码以变更管理员身份');
+            if (pwd === null) return;
+            await call(`/api/admin/users/${id}`, 'PATCH', { isAdmin: turningOn, currentPassword: pwd });
+            break;
+          }
+          case 'role': {
+            const role = await askText('角色（superadmin / content / support / finance / auditor）', el.dataset.role ?? 'content');
+            if (role === null) return;
+            if (!['superadmin', 'content', 'support', 'finance', 'auditor'].includes(role.trim())) return say('角色不合法', false);
+            const pwd = await askPassword('输入当前管理员密码以变更管理员角色');
+            if (pwd === null) return;
+            await call(`/api/admin/users/${id}`, 'PATCH', { adminRole: role.trim(), currentPassword: pwd });
+            break;
+          }
+          case 'team-approve':
+            await call(`/api/admin/team-applications/${id}`, 'POST', { action: 'approve' });
+            break;
+          case 'team-reject':
+            await call(`/api/admin/team-applications/${id}`, 'POST', { action: 'reject' });
+            break;
+          case 'ref-approve':
+            await call(`/api/admin/referral-passes/${id}`, 'POST', { action: 'approve' });
+            break;
+          case 'ref-reject':
+            await call(`/api/admin/referral-passes/${id}`, 'POST', { action: 'reject' });
+            break;
+          case 'gen-codes': {
+            const amount = Number((document.getElementById('admin-code-credits') as HTMLInputElement | null)?.value || 100);
+            const count = Number((document.getElementById('admin-code-count') as HTMLInputElement | null)?.value || 1);
+            const out = await call('/api/admin/codes', 'POST', { amount, count });
+            const made = out?.codes?.length ?? out?.created ?? count;
+            say(`已生成 ${made} 个兑换码（每个 ${amount} 积分）`);
+            router.refresh();
+            return;
+          }
+          case 'del-code': {
+            const code = el.dataset.code ?? '';
+            if (!await askConfirm(`作废兑换码 ${code}？`)) return;
+            await call(`/api/admin/codes/${encodeURIComponent(code)}`, 'DELETE');
+            break;
+          }
+          case 'support-reply': {
+            const m = await askText('回复内容');
+            if (!m || !m.trim()) return;
+            await call(`/api/admin/support/${id}/reply`, 'POST', { message: m.trim() });
+            break;
+          }
+          case 'support-close':
+            await call(`/api/admin/support/${id}/close`, 'POST', {});
+            break;
+          case 'fb-status':
+            await call(`/api/admin/feedback/${id}`, 'PATCH', { status: el.dataset.status ?? 'resolved' });
+            break;
+          case 'org-credits': {
+            const next = await askText('团队额度（元宝）', el.dataset.credits ?? '0');
+            if (next === null) return;
+            const v = Number(next);
+            if (!Number.isFinite(v) || v < 0) return say('额度不合法', false);
+            await call(`/api/admin/orgs/${id}`, 'PATCH', { credits: v });
+            break;
+          }
+          case 'org-status':
+            await call(`/api/admin/orgs/${id}`, 'PATCH', {
+              status: el.dataset.status === 'suspended' ? 'active' : 'suspended',
+            });
+            break;
+          case 'create-provider': {
+            const name = (document.getElementById('admin-provider-name') as HTMLInputElement | null)?.value.trim();
+            const style = (document.getElementById('admin-provider-style') as HTMLSelectElement | null)?.value;
+            const baseUrl = (document.getElementById('admin-provider-base') as HTMLInputElement | null)?.value.trim();
+            const credentialRef = (document.getElementById('admin-provider-ref') as HTMLInputElement | null)?.value.trim();
+            if (!name || !baseUrl) return say('名称与 baseUrl 必填', false);
+            await call('/api/admin/providers', 'POST', { name, style, baseUrl, credentialRef: credentialRef || null });
+            break;
+          }
+          case 'test-provider': {
+            const row = el.closest('tr');
+            const cell = row?.lastElementChild as HTMLElement | null;
+            const tip = cell?.querySelector<HTMLElement>('[data-test-tip]');
+            const startedAt = performance.now();
+            if (tip) { tip.textContent = '测试中…'; tip.style.color = '#8a8a94'; }
+            el.setAttribute('data-busy', '1');
+            const r = await call(`/api/admin/providers/${id}/test`, 'POST', {}, { quiet: true });
+            const ms = Math.round(performance.now() - startedAt);
+            const parts = [
+              r?.ok ? '✓' : '✗',
+              r?.httpStatus ? String(r.httpStatus) : '无响应',
+              `${ms}ms`,
+              typeof r?.modelCount === 'number' ? `${r.modelCount} 个模型` : null,
+              r?.note || null,
+            ].filter(Boolean);
+            if (tip) {
+              tip.textContent = parts.join(' · ');
+              tip.style.color = r?.ok ? '#1a8f4c' : '#c62828';
+            }
+            say(r?.ok ? `连通性正常：${parts.slice(1).join(' · ')}` : `连通性失败：${parts.slice(1).join(' · ')}`, Boolean(r?.ok));
+            el.removeAttribute('data-busy');
+            refresh = false;
+            break;
+          }
+          case 'toggle-provider':
+            await call(`/api/admin/providers/${id}`, 'PATCH', {
+              status: el.dataset.status === 'active' ? 'disabled' : 'active',
+            });
+            break;
+          case 'create-site': {
+            const slug = (document.getElementById('admin-site-slug') as HTMLInputElement | null)?.value.trim();
+            const name = (document.getElementById('admin-site-name') as HTMLInputElement | null)?.value.trim();
+            const domain = (document.getElementById('admin-site-domain') as HTMLInputElement | null)?.value.trim();
+            if (!slug || !name) return say('slug 与名称为必填', false);
+            await call('/api/admin/sites', 'POST', { slug, name, domain: domain || undefined });
+            break;
+          }
+          case 'toggle-site':
+            await call(`/api/admin/sites/${id}`, 'PATCH', { status: el.dataset.status === 'disabled' ? 'active' : 'disabled' });
+            break;
+          case 'rename-site': {
+            const next = await askText('站点名称', el.dataset.name ?? '');
+            if (next === null || !next.trim()) return;
+            await call(`/api/admin/sites/${id}`, 'PATCH', { name: next.trim() });
+            break;
+          }
+          // ---------------- 自有 API：模型定价
+          case 'pricing-price': {
+            const costRaw = await askText(`成本价（元宝 / 1K tokens，当前 ${el.dataset.cost ?? '0'}）`, el.dataset.cost ?? '0');
+            if (costRaw === null) return;
+            const cost = Number(costRaw);
+            if (!Number.isFinite(cost) || cost < 0) return say('价格需为非负数', false);
+            const sellRaw = await askText(`售价（元 / 1K tokens，当前 ${el.dataset.sell ?? '0'}）`, el.dataset.sell ?? '0');
+            if (sellRaw === null) return;
+            const sell = Number(sellRaw);
+            if (!Number.isFinite(sell) || sell < 0) return say('价格需为非负数', false);
+            await call(`/api/admin/model-pricing/${id}`, 'PATCH', { costPrice: cost, sellPrice: sell });
+            break;
+          }
+          case 'pricing-toggle':
+            await call(`/api/admin/model-pricing/${id}`, 'PATCH', {
+              status: el.dataset.status === 'active' ? 'disabled' : 'active',
+            });
+            break;
+          case 'catalog-load': {
+            const host = document.getElementById('admin-catalog-body');
+            const providerId = (document.getElementById('admin-catalog-provider') as HTMLInputElement | null)?.value || '';
+            if (!host) return;
+            if (!providerId) { host.textContent = '先选择一个上游渠道'; return; }
+            host.textContent = '拉取中…';
+            const payload = (await call(`/api/admin/model-catalog?providerId=${encodeURIComponent(providerId)}`, 'GET', undefined, { quiet: true })) as {
+              provider?: { name?: string }; reachable?: boolean; note?: string;
+              models?: Array<{ upstreamModel: string; name?: string; outputTypes?: string[]; pricing?: { id: string; alias: string; costPrice: number; sellPrice: number; status: string } | null }>;
+            };
+            const rows = payload?.models || [];
+            host.innerHTML = '';
+            const hint = document.createElement('div');
+            hint.style.cssText = 'margin:2px 0 10px;font-size:12px;color:#8a8a94';
+            hint.textContent = `${payload?.provider?.name || ''} · ${rows.length} 个模型${payload?.note ? ` · ${payload.note}` : ''}`;
+            host.appendChild(hint);
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'max-height:560px;overflow:auto;border:1px solid var(--border-subtle);border-radius:10px';
+            host.appendChild(wrap);
+            const bar = document.createElement('div');
+            bar.style.cssText = 'display:flex;gap:8px;align-items:center;padding:0 2px 10px;font-size:12px';
+            bar.innerHTML = `<label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="catalog-all"> 全选</label>` +
+              `<span id="catalog-cat-slot"></span>` +
+              `<input id="catalog-bulk-price" type="number" step="0.1" min="0" value="0.8" style="width:80px;height:28px;border:1px solid var(--border);border-radius:6px;padding:0 6px;background:var(--bg-secondary);color:var(--text-primary)" title="网页端价格（元宝/次）">` +
+              `<input id="catalog-bulk-prefix" type="text" placeholder="名称前缀（可空）" style="width:130px;height:28px;border:1px solid var(--border);border-radius:6px;padding:0 6px;background:var(--bg-secondary);color:var(--text-primary)" title="导入后的名称：前缀 + 上游 id；留空则用可读化的 id">` +
+              `<label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="catalog-bulk-pretty" checked> 可读名称</label>` +
+              `<button data-admin="catalog-import-bulk" style="padding:5px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-secondary);color:var(--text-primary);cursor:pointer">批量加入前端</button>` +
+              `<span style="color:var(--text-secondary)">勾选未上架的模型，按统一位置和价格导入</span>`;
+            const table = document.createElement('table');
+            table.style.cssText = 'width:100%;border-collapse:collapse;font-size:12.5px';
+            table.innerHTML = '<thead><tr>' + ['上游模型', '类型', '对外别名', '成本', '售价', '状态', '操作']
+              .map((h) => `<th style="position:sticky;top:0;z-index:1;text-align:left;padding:8px 10px;background:var(--bg-secondary);border-bottom:1px solid var(--border-subtle);font-weight:600;color:var(--text-secondary)">${h}</th>`).join('') + '</tr></thead>';
+            const tbody = document.createElement('tbody');
+            const slug = (value: string) => ('sanhe-' + value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')).slice(0, 64).replace(/-+$/g, '');
+            const kindOf = (m: any) => {
+              const s = `${m.upstreamModel} ${(m.outputTypes || []).join(' ')}`.toLowerCase();
+              if (/video|veo|kling|sora|seedance|pika|luma|\bwan\d|\bh3\b/.test(s)) return 'video';
+              if (/image|flux|stable-diffusion|\bsd[-_]|dall|banana|imagen|midjourney|\bmj[-_]|gpt-image/.test(s)) return 'image';
+              if (/audio|\btts\b|music|voice|eleven/.test(s)) return 'audio';
+              return 'text';
+            };
+            const unitOf = (m: any) => (kindOf(m) === 'video' ? 'second' : kindOf(m) === 'image' ? 'image' : '1k_tokens');
+            const kindLabel = (k: string) => (k === 'video' ? '视频' : k === 'image' ? '图片' : k === 'audio' ? '音频' : '文本');
+            for (const m of rows) {
+              const tr = document.createElement('tr');
+              tr.style.borderBottom = '1px solid #f1f1f4';
+              const td = (html: string) => {
+                const c = document.createElement('td');
+                c.style.cssText = 'padding:6px 10px;vertical-align:middle';
+                c.innerHTML = html;
+                tr.appendChild(c);
+                return c;
+              };
+              td(`${m.pricing ? '' : `<input type="checkbox" data-pick="${m.upstreamModel}" style="margin-right:6px">`}<span title="${m.upstreamModel}">${m.name && m.name !== m.upstreamModel ? m.name : m.upstreamModel}</span>${m.name && m.name !== m.upstreamModel ? `<div style="font-size:11px;color:#9a9aa4">${m.upstreamModel}</div>` : ''}`);
+              td(kindLabel(kindOf(m)));
+              if (m.pricing) {
+                td(`<code>${m.pricing.alias}</code>`);
+                td(String(m.pricing.costPrice));
+                td(`<strong style="color:var(--accent-pink)">${m.pricing.sellPrice}</strong>`);
+                td(m.pricing.status === 'active' ? '启用' : '停用');
+                td(`<span style="display:inline-flex;gap:6px"><button data-admin="pricing-price" data-id="${m.pricing.id}" data-cost="${m.pricing.costPrice}" data-sell="${m.pricing.sellPrice}">改价</button><button data-admin="pricing-toggle" data-id="${m.pricing.id}" data-status="${m.pricing.status}">${m.pricing.status === 'active' ? '停用' : '启用'}</button></span>`);
+              } else {
+                td(`<input data-k="alias" value="${slug(m.upstreamModel)}" style="width:190px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--bg-secondary);color:var(--text-primary)" />`);
+                td(`<input data-k="cost" value="0" style="width:64px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--bg-secondary);color:var(--text-primary)" />`);
+                td(`<input data-k="sell" value="0" style="width:64px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--bg-secondary);color:var(--text-primary)" />`);
+                td('未上架');
+                td(`<span style="display:inline-flex;gap:6px"><button data-admin="catalog-publish" data-provider="${providerId}" data-upstream="${m.upstreamModel}" data-unit="${unitOf(m)}">上架</button><button data-admin="catalog-import" data-upstream="${m.upstreamModel}" data-name="${(m.name || m.upstreamModel).replace(/"/g, '&quot;')}">加入前端</button></span>`);
+              }
+              for (const b of Array.from(tr.querySelectorAll('button'))) {
+                b.style.cssText = 'padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg-secondary);color:var(--text-primary);font-size:12px;cursor:pointer';
+              }
+              tbody.appendChild(tr);
+            }
+            table.appendChild(tbody);
+            wrap.appendChild(bar);
+            {
+              const slot = bar.querySelector('#catalog-cat-slot');
+              if (slot) {
+                mountAdminMiniSelect(slot as HTMLElement, 'catalog-bulk-cat', [
+                  { value: 'image', label: '图像生成' },
+                  { value: 'video', label: '视频生成' },
+                  { value: 'audio', label: '语音生成' },
+                  { value: 'assistant', label: 'AI 助手' },
+                  { value: 'hidden', label: '不展示' },
+                ], 'image');
+              }
+            }
+            wrap.appendChild(table);
+            (bar.querySelector('#catalog-all') as HTMLInputElement | null)?.addEventListener('change', (e) => {
+              const on = (e.target as HTMLInputElement).checked;
+              wrap.querySelectorAll<HTMLInputElement>('input[data-pick]').forEach((box) => { box.checked = on; });
+            });
+            refresh = false;
+            break;
+          }
+          case 'catalog-import-bulk': {
+            const barEl = el.closest('div');
+            const cat = (document.getElementById('catalog-bulk-cat') as HTMLSelectElement | null)?.value || 'image';
+            const price = Number((document.getElementById('catalog-bulk-price') as HTMLInputElement | null)?.value || '0.8');
+            if (!Number.isFinite(price) || price < 0) return say('价格需为非负数字', false);
+            const picks = Array.from(document.querySelectorAll<HTMLInputElement>('#admin-catalog-body input[data-pick]'))
+              .filter((box) => box.checked)
+              .map((box) => box.dataset.pick || '')
+              .filter(Boolean);
+            if (!picks.length) return say('先勾选要导入的模型', false);
+            if (!await askConfirm(`把选中的 ${picks.length} 个模型加入前端（位置 ${cat}，价格 ${price} 元宝）？`)) return;
+            await call('/api/admin/model-catalog/import-batch', 'POST', {
+              category: cat, priceCredits: price, models: picks,
+              namePrefix: (document.getElementById('catalog-bulk-prefix') as HTMLInputElement | null)?.value || '',
+              prettyNames: Boolean((document.getElementById('catalog-bulk-pretty') as HTMLInputElement | null)?.checked),
+            });
+            (document.querySelector('[data-admin="catalog-load"]') as HTMLElement | null)?.click();
+            refresh = false;
+            break;
+          }
+          case 'catalog-import': {
+            // 把上游模型放进站内目录，并选择它出现在前端的哪个下拉
+            const upstream = el.dataset.upstream || '';
+            const rawName = el.dataset.name || upstream;
+            const name = await askText('前端显示名称', rawName);
+            if (name === null) return;
+            const cat = await askText('展示位置：image / video / audio / assistant / hidden', 'image');
+            if (cat === null) return;
+            if (!['image', 'video', 'audio', 'assistant', 'hidden'].includes(cat.trim())) {
+              return say('展示位置只能是 image / video / audio / assistant / hidden', false);
+            }
+            const price = await askText('网页端价格（元宝，按次）', '0.8');
+            if (price === null) return;
+            const p = Number(price);
+            if (!Number.isFinite(p) || p < 0) return say('价格需为非负数字', false);
+            await call('/api/admin/model-catalog/import', 'POST', {
+              upstreamModel: upstream,
+              name: name.trim() || upstream,
+              category: cat.trim(),
+              priceCredits: p,
+            });
+            (document.querySelector('[data-admin="catalog-load"]') as HTMLElement | null)?.click();
+            refresh = false;
+            break;
+          }
+          case 'catalog-publish': {
+            const tr = el.closest('tr');
+            const alias = (tr?.querySelector('[data-k="alias"]') as HTMLInputElement | null)?.value.trim() || '';
+            const cost = (tr?.querySelector('[data-k="cost"]') as HTMLInputElement | null)?.value.trim() || '0';
+            const sell = (tr?.querySelector('[data-k="sell"]') as HTMLInputElement | null)?.value.trim() || '0';
+            if (!alias) return say('对外别名必填', false);
+            if (!/^\d+(\.\d+)?$/.test(cost) || !/^\d+(\.\d+)?$/.test(sell)) return say('成本与售价需要是数字', false);
+            await call('/api/admin/model-catalog/publish', 'POST', {
+              providerId: el.dataset.provider,
+              upstreamModel: el.dataset.upstream,
+              alias,
+              unit: el.dataset.unit,
+              costPrice: Number(cost),
+              sellPrice: Number(sell),
+            });
+            (document.querySelector('[data-admin="catalog-load"]') as HTMLElement | null)?.click();
+            refresh = false;
+            break;
+          }
+          // ---------------- 自有 API：Key 配额
+          case 'key-cap': {
+            const current = el.dataset.cap && el.dataset.cap !== 'null' ? el.dataset.cap : '';
+            const next = await askText('每日调用上限（留空 = 不限）', current);
+            if (next === null) return;
+            const trimmed = next.trim();
+            if (trimmed && !/^\d+$/.test(trimmed)) return say('上限需要是正整数，或留空表示不限', false);
+            await call(`/api/admin/api-keys/${id}`, 'PATCH', { dailyCap: trimmed ? Number(trimmed) : null });
+            break;
+          }
+          case 'revoke-key': {
+            if (!await askConfirm('撤销这把 API 密钥？')) return;
+            await call(`/api/admin/api-keys/${id}/revoke`, 'POST', {});
+            break;
+          }
+          case 'delete-key': {
+            if (!await askConfirm('彻底删除这条已撤销的密钥记录？删除后不可恢复。')) return;
+            await call(`/api/admin/api-keys/${id}`, 'DELETE');
+            break;
+          }
+          case 'purge-keys': {
+            if (!await askConfirm('清理所有已撤销的密钥记录？删除后不可恢复，仍有效的密钥不受影响。')) return;
+            const out = await call('/api/admin/api-keys/purge-revoked', 'POST', {});
+            say(`已清理 ${out?.deleted ?? 0} 条已撤销密钥`);
+            router.refresh();
+            return;
+          }
+          // ---------------- 扫码充值
+          case 'payment-qr-save': {
+            const val = (sel: string) => (document.querySelector<HTMLInputElement>(sel)?.value ?? '').trim();
+            await call('/api/admin/payment-qr', 'POST', {
+              pay_wechat_qr: val('#pay_wechat_qr'),
+              pay_wechat_name: val('#pay_wechat_name'),
+              pay_alipay_qr: val('#pay_alipay_qr'),
+              pay_alipay_name: val('#pay_alipay_name'),
+              pay_note: val('#pay_note'),
+            });
+            break;
+          }
+          case 'payment-confirm': {
+            if (!await askConfirm('确认这笔订单已到账？确认后会立即给用户加元宝。')) return;
+            const out = await call(`/api/admin/payment-orders/${id}/confirm`, 'POST', {});
+            say(`已确认到账，用户余额 ${out?.balance ?? '—'}`);
+            router.refresh();
+            return;
+          }
+          case 'payment-reject': {
+            if (!await askConfirm('驳回这笔订单？订单会被标记为已取消，不会加元宝。')) return;
+            await call(`/api/admin/payment-orders/${id}/reject`, 'POST', {});
+            break;
+          }
+          case 'mail-test': {
+            const to = await askText('测试邮件发到哪个邮箱？', '');
+            if (!to) return;
+            const r = await call('/api/admin/mail-test', 'POST', { to });
+            const tip = document.getElementById('admin-mail-tip');
+            if (tip) tip.textContent = `✓ ${r.to} · ${r.host}:${r.port} · TLS ${r.secure ? '开' : '关'}`;
+            break;
+          }
+          default:
+            refresh = false;
+        }
+        if (refresh) {
+          say('操作成功');
+          router.refresh();
+        }
+      } catch (err: any) {
+        say(`失败：${err?.message || err}`, false);
+      }
+    };
+
+    // 用户表搜索（客户端过滤当前页）
+    const search = document.getElementById('admin-user-search') as HTMLInputElement | null;
+    const onSearch = () => {
+      const q = (search?.value ?? '').toLowerCase().trim();
+      document.querySelectorAll<HTMLElement>('tbody tr').forEach((tr) => {
+        tr.hidden = !!q && !(tr.textContent ?? '').toLowerCase().includes(q);
+      });
+    };
+    search?.addEventListener('input', onSearch);
+
+    // 审计日志筛选（操作者 / 动作 / 目标 / 详情，客户端过滤当前页）
+    const audit = document.getElementById('admin-audit-filter') as HTMLInputElement | null;
+    const onAudit = () => {
+      const q = (audit?.value ?? '').toLowerCase().trim();
+      document.querySelectorAll<HTMLElement>('tbody tr').forEach((tr) => {
+        tr.hidden = !!q && !(tr.textContent ?? '').toLowerCase().includes(q);
+      });
+    };
+    audit?.addEventListener('input', onAudit);
+
+    // 收款码上传：文件 → /api/upload → 回填地址与预览
+    const onFile = async (e: Event) => {
+      const input = e.target as HTMLInputElement;
+      const method = input?.dataset?.adminFile;
+      if (!method || !input.files?.length) return;
+      const file = input.files[0];
+      if (!file.type.startsWith('image/')) return say('请选择图片文件', false);
+      if (file.size > 4 * 1024 * 1024) return say('图片请小于 4MB', false);
+      try {
+        say('上传中…');
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        const data = (await res.json().catch(() => ({}))) as any;
+        if (!res.ok || !data?.url) throw new Error(data?.error || `HTTP ${res.status}`);
+        const urlInput = document.getElementById(`pay_${method}_qr`) as HTMLInputElement | null;
+        if (urlInput) urlInput.value = data.url;
+        const preview = document.querySelector<HTMLImageElement>(`[data-admin-qr-preview="${method}"]`);
+        if (preview) {
+          preview.src = data.url;
+          preview.style.display = 'block';
+        }
+        document.querySelector(`[data-admin-qr-empty="${method}"]`)?.remove();
+        say('上传成功，记得点「保存收款设置」');
+      } catch (err: any) {
+        say(`上传失败：${err?.message || err}`, false);
+      }
+    };
+    document.addEventListener('change', onFile, true);
+
+    document.addEventListener('click', onClick, true);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('change', onFile, true);
+      search?.removeEventListener('input', onSearch);
+      audit?.removeEventListener('input', onAudit);
+    };
+  }, [router, tab]);
+
+  return null;
+}

@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.next-build/
+.next-build-*/
+dist/
+var/
+logs/
+*.log
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
