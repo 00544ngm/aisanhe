@@ -499,13 +499,15 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
       {!loading && !error && (tab === 'templates' ? visibleTemplates.length === 0 : visible.length === 0) ? (
         <div style={{ gridColumn: '1 / -1', minWidth: 0, width: '100%', maxWidth: '100%', overflow: 'hidden' }}>
           <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted, #999)', fontSize: 13 }}>{emptyText}</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, minWidth: 0 }}>
-            {['/spaces-showcase/hero-dark.png', '/spaces-showcase/starter-text-video.png', '/news/video-upscale.png', '/media/usecases/card-alltools.webp'].map((src) => (
-              <div key={src} style={{ position: 'relative', width: 180, height: 135, borderRadius: 10, overflow: 'hidden', flex: '0 0 auto' }}>
-                <MosaicImage src={src} alt="" />
-              </div>
-            ))}
-          </div>
+          {tab === 'creations' ? (
+            <div key={tab} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, minWidth: 0 }}>
+              {['/spaces-showcase/hero-dark.png', '/spaces-showcase/starter-text-video.png', '/news/video-upscale.png', '/media/usecases/card-alltools.webp'].map((src) => (
+                <div key={src} style={{ position: 'relative', width: 180, height: 135, borderRadius: 10, overflow: 'hidden', flex: '0 0 auto' }}>
+                  <MosaicImage src={src} alt="" />
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
