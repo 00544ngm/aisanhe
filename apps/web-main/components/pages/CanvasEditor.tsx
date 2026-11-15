@@ -20,6 +20,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { AdminSelect } from './AdminSelect';
 import { CanvasIntroParticles } from './CanvasIntroParticles';
+import type { ParticleConfig } from './particle-assets';
 import { CANVAS_CSS } from './canvas-editor/style';
 import {
   Props,
@@ -57,6 +58,23 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
   const [msg, setMsg] = React.useState<string | null>(null);
   // 空空间入场动画：进空间就播；用户第一次按下（点卡片或空白处）就收起来。
   const [introPlaying, setIntroPlaying] = React.useState(true);
+  const [introCfg, setIntroCfg] = React.useState<Partial<ParticleConfig> | null>(null);
+  const [introEnabled, setIntroEnabled] = React.useState(true);
+
+  React.useEffect(() => {
+    let alive = true;
+    fetch('/api/site/space-intro', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive || !d) return;
+        setIntroEnabled(d.enabled !== false);
+        if (d.config) setIntroCfg(d.config as Partial<ParticleConfig>);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [saving, setSaving] = React.useState(false);
   const [_dirty, setDirty] = React.useState(false);
   const [running, setRunning] = React.useState(false);
@@ -1412,8 +1430,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                   <div className="canvas-empty-headline">
                     {dropping ? (
                       <p className="canvas-empty-headline__sub">松开即可放入素材</p>
-                    ) : introPlaying ? (
-                      <CanvasIntroParticles config={{ color: 4 }} />
+                    ) : introPlaying && introEnabled ? (
+                      <CanvasIntroParticles config={{ color: 4, ...(introCfg || {}) }} />
                     ) : (
                       <>
                         <h2 className="canvas-empty-headline__title">SanHe AI — 空间已就绪</h2>

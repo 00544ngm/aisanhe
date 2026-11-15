@@ -1,0 +1,214 @@
+'use client';
+
+import * as React from 'react';
+import { PARTICLE_DEFAULTS, PARTICLE_PRESETS, type ParticleConfig } from './particle-assets';
+
+/**
+ * 管理台 → 空间动画
+ *
+ * 把《文字粒子化调节台.html》里那套滑杆搬进后台：
+ * 参数存到 site_settings 的 `space_intro` 键，前台空间页读它来渲染粒子字标。
+ */
+
+const SLIDERS: Array<[keyof ParticleConfig, string, number, number, number]> = [
+  ['count', '粒子数量', 1500, 16000, 500],
+  ['size', '粒子大小', 0.5, 3.5, 0.1],
+  ['scale', '整体大小', 0.5, 1.3, 0.05],
+  ['float', '漂浮幅度', 0, 6, 0.5],
+  ['jit', '尘埃感', 0, 12, 0.5],
+  ['spring', '回弹速度', 0.01, 0.2, 0.01],
+  ['mr', '鼠标半径', 30, 250, 10],
+  ['mf', '鼠标力度', 0, 15, 0.5],
+  ['alpha', '透明度', 0.2, 1, 0.05],
+  ['tgap', '文字与字标间距', 10, 160, 5],
+  ['dur', '入场时长', 300, 3000, 100],
+  ['ld', '逐行延迟', 0, 1500, 50],
+  ['rnd', '随机错峰', 0, 1, 0.05],
+  ['gamma', '图片取点对比度', 0.4, 4, 0.1],
+];
+
+const COLORS = ['墨黑', '粉紫蓝', '金橙', '青蓝', '纯白'];
+const ENTRIES = ['飞入聚拢', '扫描显现', '中心爆开', '底部升起', '顶部落下', '星尘渐显'];
+const TPOS: Array<[ParticleConfig['tpos'], string]> = [
+  ['below', '字标下方'],
+  ['above', '字标上方'],
+  ['right', '字标右侧'],
+];
+
+type Saved = { enabled: boolean; config: ParticleConfig };
+
+export function SpaceIntroPanel() {
+  const [cfg, setCfg] = React.useState<ParticleConfig>({ ...PARTICLE_DEFAULTS, color: 4 });
+  const [enabled, setEnabled] = React.useState(true);
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [msg, setMsg] = React.useState('');
+
+  React.useEffect(() => {
+    void (async () => {
+      try {
+        const r = await fetch('/api/admin/content/site-settings', { credentials: 'include' });
+        if (!r.ok) {
+          setMsg(`读取失败（HTTP ${r.status}）`);
+          return;
+        }
+        const data = await r.json();
+        const row = (data.settings || []).find((s: { key: string }) => s.key === 'space_intro');
+        if (row?.value) {
+          const raw = typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
+          const saved = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Saved;
+          if (saved?.config) setCfg({ ...PARTICLE_DEFAULTS, ...saved.config });
+          if (typeof saved?.enabled === 'boolean') setEnabled(saved.enabled);
+        }
+      } catch (e) {
+        setMsg(`读取异常：${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const save = async () => {
+    setSaving(true);
+    setMsg('');
+    try {
+      const r = await fetch('/api/admin/content/site-settings', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ settings: { space_intro: { enabled, config: cfg } } }),
+      });
+      setMsg(r.ok ? '已保存，前台刷新即可看到效果' : `保存失败（HTTP ${r.status}）`);
+    } catch (e) {
+      setMsg(`保存异常：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div style={{ padding: 20, color: 'var(--text-secondary, #9a9a9a)' }}>正在读取配置…</div>;
+
+  return (
+    <div style={{ display: 'grid', gap: 16, maxWidth: 880 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          进入空间时播放粒子动画
+        </label>
+        <span style={{ color: 'var(--text-secondary, #9a9a9a)', fontSize: 12 }}>
+          关掉后，空间页直接显示"空间已就绪"文字
+        </span>
+        <span style={{ flex: 1 }} />
+        <button
+          type="button"
+          onClick={() => setCfg({ ...PARTICLE_DEFAULTS, color: 4 })}
+          style={{ padding: '6px 14px', borderRadius: 8, cursor: 'pointer' }}
+        >
+          恢复默认
+        </button>
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving}
+          style={{ padding: '6px 18px', borderRadius: 8, cursor: 'pointer', background: '#ff58ae', color: '#fff', border: 0, fontWeight: 600 }}
+        >
+          {saving ? '保存中…' : '保存'}
+        </button>
+      </div>
+
+      {msg ? <div style={{ fontSize: 13, color: '#ff9ad0' }}>{msg}</div> : null}
+
+      <section style={{ border: '1px solid var(--border, #2a3340)', borderRadius: 12, padding: 16 }}>
+        <h3 style={{ margin: '0 0 12px', fontSize: 14 }}>文案</h3>
+        <div style={{ display: 'grid', gap: 10 }}>
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>字标下方文字（留空则不显示）</span>
+            <input
+              value={cfg.t0}
+              onChange={(e) => setCfg({ ...cfg, t0: e.target.value })}
+              placeholder="AI"
+              style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border, #2a3340)', background: 'transparent', color: 'inherit' }}
+            />
+          </label>
+          <label style={{ display: 'grid', gap: 6 }}>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>文字相对字标的位置</span>
+            <select
+              value={cfg.tpos}
+              onChange={(e) => setCfg({ ...cfg, tpos: e.target.value as ParticleConfig['tpos'] })}
+              style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border, #2a3340)', background: 'transparent', color: 'inherit' }}
+            >
+              {TPOS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section style={{ border: '1px solid var(--border, #2a3340)', borderRadius: 12, padding: 16 }}>
+        <h3 style={{ margin: '0 0 12px', fontSize: 14 }}>配色与入场</h3>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+          {COLORS.map((name, i) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => setCfg({ ...cfg, color: i })}
+              style={{
+                padding: '6px 14px', borderRadius: 999, cursor: 'pointer',
+                border: `1px solid ${cfg.color === i ? '#ff58ae' : 'var(--border, #2a3340)'}`,
+                background: cfg.color === i ? 'rgba(255,88,174,.16)' : 'transparent',
+                color: 'inherit', fontSize: 12,
+              }}
+            >
+              {name}
+              <span
+                aria-hidden="true"
+                style={{
+                  display: 'inline-block', width: 10, height: 10, borderRadius: 3, marginLeft: 8,
+                  background: `rgb(${PARTICLE_PRESETS[i][0][1].join(',')})`,
+                }}
+              />
+            </button>
+          ))}
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {ENTRIES.map((name, i) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => setCfg({ ...cfg, fx: i })}
+              style={{
+                padding: '6px 14px', borderRadius: 999, cursor: 'pointer',
+                border: `1px solid ${cfg.fx === i ? '#ff58ae' : 'var(--border, #2a3340)'}`,
+                background: cfg.fx === i ? 'rgba(255,88,174,.16)' : 'transparent',
+                color: 'inherit', fontSize: 12,
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section style={{ border: '1px solid var(--border, #2a3340)', borderRadius: 12, padding: 16 }}>
+        <h3 style={{ margin: '0 0 12px', fontSize: 14 }}>参数</h3>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {SLIDERS.map(([key, label, min, max, step]) => (
+            <label key={String(key)} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 64px', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>{label}</span>
+              <input
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={Number(cfg[key]) || 0}
+                onChange={(e) => setCfg({ ...cfg, [key]: Number(e.target.value) })}
+              />
+              <span style={{ fontSize: 12, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                {String(cfg[key])}
+              </span>
+            </label>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import { AdminCms } from './AdminCms';
 import { AdminPrompts } from './AdminPrompts';
 import { AdminSelect } from './AdminSelect';
 import { AdminEcomPresets } from './AdminEcomPresets';
+import { SpaceIntroPanel } from './SpaceIntroPanel';
 
 /**
  * 平台管理台视图（**等价构建**）。
@@ -27,6 +28,7 @@ const TABS: Array<[string, string, string[]]> = [
   ['sites', '站点', ['sites.read']],
   ['models', '模型管理', ['models.read']],
   ['content', '前端内容', ['content.read']],
+  ['space-intro', '空间动画', ['content.read']],
   ['providers', '上游渠道', ['providers.read']],
   ['catalog', '上游模型', ['providers.read', 'models.read']],
   ['pricing', '模型定价', ['providers.read', 'models.read']],
@@ -223,6 +225,13 @@ export function AdminShell({
   }
 
   // ---------------------------------------------------------------- 模型管理
+  if (tab === 'space-intro') {
+    return shell(
+      <Card title="空间入场动画 · 粒子字标">
+        <SpaceIntroPanel />
+      </Card>,
+    );
+  }
   if (tab === 'models') {
     const m = (data.models as any) ?? {};
     const list = Array.isArray(m.models) ? m.models : [];

@@ -299,6 +299,28 @@ export function createExtraRouter({ requireAuth, q, tx, cuid, send, err }) {
     });
   });
 
+  /**
+   * 公开：空间页入场动画配置。
+   * 由管理台「空间动画」写入 site_settings.space_intro（{enabled, config}）。
+   * 读不到就返回 null，前端用内置默认值。
+   */
+  r.get('/site/space-intro', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const row = (await q("SELECT value FROM site_settings WHERE key = 'space_intro'")).rows[0];
+      const raw = row?.value;
+      let parsed = null;
+      if (raw != null) parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+      send(res, 200, {
+        enabled: parsed?.enabled !== false,
+        config: parsed?.config ?? null,
+      });
+    } catch {
+      send(res, 200, { enabled: false, config: null });
+    }
+  });
+
   r.use((req, res, next) => (req.path.startsWith('/v1') ? next('router') : next()));
 
   /**

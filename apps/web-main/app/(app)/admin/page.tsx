@@ -15,7 +15,7 @@ import { AdminActions } from '@/components/pages/AdminActions';
  */
 export const dynamic = 'force-dynamic';
 
-const TABS = ['overview', 'pages', 'library', 'models', 'content', 'users', 'pending', 'codes', 'orgs', 'support', 'feedback', 'keys', 'sites', 'providers', 'catalog', 'pricing', 'margin', 'usage', 'payments', 'audit'] as const;
+const TABS = ['overview', 'pages', 'library', 'models', 'content', 'space-intro', 'users', 'pending', 'codes', 'orgs', 'support', 'feedback', 'keys', 'sites', 'providers', 'catalog', 'pricing', 'margin', 'usage', 'payments', 'audit'] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function AdminPage({
