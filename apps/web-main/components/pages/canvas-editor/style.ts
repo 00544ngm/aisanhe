@@ -215,11 +215,24 @@ export const CANVAS_CSS = `
   /* 官方选中态实测：outline 2px solid rgb(255,87,174) + outline-offset:-2px。
      本地原为 2.66667px / offset -1px，描边偏粗且位置外移 1px。 */
   border-color: transparent;
-  outline-color: #ff57ae;
-  outline-width: 2px;
+  /* 观感调整：原来 2px 纯 #ff57ae 太扎眼（整块节点像调试态），
+     降到 1.5px 半透明粉，选中依然一眼可辨，但不再抢画面。 */
+  outline-color: rgba(255, 87, 174, .55);
+  outline-width: 1.5px;
   outline-offset: -2px;
   outline-style: solid;
   box-shadow: none;
+}
+
+/* 观感调整：官方在选中时把输入端口环描成高亮粉 + 5px 发光，两个端口就是两团粉光。
+   这里保留「选中可见」，去掉发光并压低饱和度，端口标签也保持中性底色。 */
+.canvas-fly-surface .react-flow__node.selected .generator-input-ports .generator-input-port__ring {
+  stroke: rgba(255, 87, 174, .5);
+  filter: none;
+}
+.canvas-fly-surface .react-flow__node.selected .generator-input-ports .generator-input-port__pill {
+  background: color-mix(in srgb, var(--mag-canvas-bg) 88%, white 12%);
+  color: rgba(236, 236, 239, .86);
 }
 
 /* 媒体卡（在 .mag-card 之上叠自己的圆角/阴影）
@@ -395,6 +408,19 @@ export const CANVAS_CSS = `
   border: 2px solid transparent !important;
   border-radius: 100%;
   background: transparent;
+}
+
+/* 观感调整：输出端口原来是一整颗 28px 荧光粉球（inline background），
+   是整张画布上最抢眼的东西。命中区保持 28px，视觉收成 9px 小圆点，
+   hover 时再亮起来。 */
+.canvas-fly-surface .react-flow__handle-right.canvas-out-port {
+  background: radial-gradient(circle, rgba(255, 87, 174, .45) 0 4.5px, transparent 4.5px) !important;
+  border-color: transparent !important;
+  transition: background .15s ease;
+}
+.canvas-fly-surface .react-flow__node:hover .react-flow__handle-right.canvas-out-port,
+.canvas-fly-surface .react-flow__node.selected .react-flow__handle-right.canvas-out-port {
+  background: radial-gradient(circle, rgba(255, 87, 174, .85) 0 5px, transparent 5px) !important;
 }
 
 /* 点阵网格：官方用一条 radial-gradient 实现（不是 React Flow 的 SVG pattern） */

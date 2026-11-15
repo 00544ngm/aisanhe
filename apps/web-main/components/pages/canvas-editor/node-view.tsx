@@ -104,18 +104,20 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
         style={{
           position: 'absolute', top: -22, left: 0, right: 0, height: 16,
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-          padding: '0 6px', fontSize: 12.5, fontWeight: 500, color: m.color,
+          padding: '0 6px', fontSize: 12.5, fontWeight: 500, color: 'rgba(236, 236, 239, .74)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-          <span aria-hidden="true" style={{ flexShrink: 0 }}>{m.glyph}</span>
+          <span aria-hidden="true" style={{ flexShrink: 0, color: m.color }}>{m.glyph}</span>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${m.label}节点`}>
             {m.label}节点
           </span>
         </div>
-        <span data-node-size={String(d.kind)} style={{ flexShrink: 0, fontSize: 12, opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>
-          {w} × {d.h ?? 200}
-        </span>
+        {hovered ? (
+          <span data-node-size={String(d.kind)} style={{ flexShrink: 0, fontSize: 11, opacity: 0.45, fontVariantNumeric: 'tabular-nums' }}>
+            {w} × {d.h ?? 200}
+          </span>
+        ) : null}
       </div>
 
       {/* ---------- 卡片本体（官方 .mag-card generator-media-card，只包媒体区） ---------- */}
@@ -156,13 +158,14 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
               <img src={src} alt="" data-node-media="image" style={{ width: '100%', maxHeight: 200, display: 'block', objectFit: 'contain' }} />
             )
           ) : (
-            <div style={{ display: 'grid', placeItems: 'center', gap: 8, padding: 14, textAlign: 'center' }} data-node-empty="1">
-              <svg xmlns="http://www.w3.org/2000/svg" width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <div style={{ display: 'grid', placeItems: 'center', gap: 6, padding: 14, textAlign: 'center' }} data-node-empty="1">
+              <svg xmlns="http://www.w3.org/2000/svg" width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: .5 }}>
                 <rect width={18} height={18} x={3} y={3} rx={2} />
                 <circle cx={9} cy={9} r={2} />
                 <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
               </svg>
-              拖放素材
+              <span style={{ fontSize: 12, color: 'var(--mag-muted, #7b8794)' }}>拖放素材</span>
+              <span style={{ fontSize: 10.5, color: 'rgba(236, 236, 239, .3)' }}>或从左侧工具条插入</span>
             </div>
           )}
         </div>
@@ -424,13 +427,14 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           </div>
         )}
 
-      {/* 右侧输出口 */}
+      {/* 右侧输出口：28px 命中区保留（React Flow 的 !important 尺寸），
+          视觉上收成 10px 小圆点，避免一整颗荧光粉球抢走视线 */}
       <Handle
         id="out-0"
         type="source"
         position={Position.Right}
-        className="nodrag nopan"
-        style={{ right: -6, top: 22, width: 10, height: 10, background: m.color, border: '2px solid #12161c' }}
+        className="nodrag nopan canvas-out-port"
+        style={{ right: -6, top: 22, width: 10, height: 10, background: 'transparent', border: '0' }}
       />
     </div>
   );
