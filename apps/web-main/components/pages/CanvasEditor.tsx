@@ -14,6 +14,7 @@ import {
   type Connection,
   type OnConnect,
   MarkerType,
+  ConnectionMode,
   ReactFlowProvider,
   useReactFlow,
 } from '@xyflow/react';
@@ -21,6 +22,7 @@ import '@xyflow/react/dist/style.css';
 import { AdminSelect } from './AdminSelect';
 import { CanvasIntroParticles } from './CanvasIntroParticles';
 import { wireCfg, wireDragging, wirePointer } from './canvas-editor/wire-state';
+import { createPortal } from 'react-dom';
 import type { ParticleConfig } from './particle-assets';
 import { CANVAS_CSS } from './canvas-editor/style';
 import {
@@ -99,6 +101,97 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
       window.removeEventListener('pointerleave', onLeave);
     };
   }, []);
+
+  /* ---------------- 点击式连线：点一下端口起线，线跟鼠标，再点对面端口落下 ---------------- */
+  const connectedRef = React.useRef(false);
+  const onConnectRef = React.useRef<OnConnect | null>(null);
+  const startRef = React.useRef<{ x: number; y: number; nodeId: string; handleId: string; type: string } | null>(null);
+  const [pending, setPending] = React.useState<{ nodeId: string; handleId: string; type: string; sx: number; sy: number; at: number } | null>(null);
+  const [cursorXY, setCursorXY] = React.useState({ x: 0, y: 0 });
+
+  React.useEffect(() => {
+    // 自己检测「按下-抬起且几乎没动」= 单击端口，用来起线；
+    // 真正的拖拽（移动超过 8px）仍然交给 React Flow。
+    let down: { x: number; y: number; nodeId: string; handleId: string; pos: string } | null = null;
+    const onDown = (e: PointerEvent) => {
+      const h = (e.target as HTMLElement | null)?.closest?.('.react-flow__handle') as HTMLElement | null;
+      if (!h) { down = null; return; }
+      const nodeId = h.getAttribute('data-nodeid')
+        || (h.closest('.react-flow__node') as HTMLElement | null)?.getAttribute('data-id')
+        || '';
+      down = {
+        x: e.clientX,
+        y: e.clientY,
+        nodeId,
+        handleId: h.getAttribute('data-handleid') || '',
+        pos: h.getAttribute('data-handlepos') || '',
+      };
+    };
+    const onUp = (e: PointerEvent) => {
+      const d = down;
+      down = null;
+      if (!d || !d.nodeId) return;
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 8) return;
+      const h = (e.target as HTMLElement | null)?.closest?.('.react-flow__handle') as HTMLElement | null;
+      const r = h?.getBoundingClientRect();
+      setPending({
+        nodeId: d.nodeId,
+        handleId: d.handleId,
+        type: d.pos === 'right' ? 'source' : 'target',
+        sx: r ? r.left + r.width / 2 : e.clientX,
+        sy: r ? r.top + r.height / 2 : e.clientY,
+        at: Date.now(),
+      });
+      setCursorXY({ x: e.clientX, y: e.clientY });
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('pointerup', onUp, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('pointerup', onUp, true);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!pending) return;
+    const onMove = (e: PointerEvent) => setCursorXY({ x: e.clientX, y: e.clientY });
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPending(null); };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pending]);
+
+  React.useEffect(() => {
+    if (!pending) return;
+    const onClick = (e: MouseEvent) => {
+      // 起线的那一次点击本身不能算落点，否则刚出现就被自己取消了
+      if (Date.now() - pending.at < 300) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+      const h = el?.closest('.react-flow__handle') as HTMLElement | null;
+      if (!h) { setPending(null); return; }
+      e.stopPropagation();
+      e.preventDefault();
+      const nodeId = h.getAttribute('data-nodeid')
+        || (h.closest('.react-flow__node') as HTMLElement | null)?.getAttribute('data-id')
+        || '';
+      const handleId = h.getAttribute('data-handleid') || '';
+      const isSource = h.getAttribute('data-handlepos') === 'right';
+      if (!nodeId) { setPending(null); return; }
+      if (pending.type === 'source') {
+        if (isSource) { setPending(null); return; }
+        onConnectRef.current?.({ source: pending.nodeId, sourceHandle: pending.handleId, target: nodeId, targetHandle: handleId } as Connection);
+      } else {
+        if (!isSource) { setPending(null); return; }
+        onConnectRef.current?.({ source: nodeId, sourceHandle: handleId, target: pending.nodeId, targetHandle: pending.handleId } as Connection);
+      }
+      setPending(null);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [pending]);
 
   React.useEffect(() => {
     let alive = true;
@@ -505,6 +598,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
 
   const onConnect: OnConnect = React.useCallback(
     (c: Connection) => {
+      connectedRef.current = true;
       setRfEdges((eds) =>
         addEdge(
           {
@@ -521,6 +615,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
     },
     [setRfEdges],
   );
+  onConnectRef.current = onConnect;
 
   /* ---------------- 保存 ---------------- */
   const save = async () => {
@@ -1386,8 +1481,43 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
               nodes={rfNodes}
               edges={rfEdges}
               connectionLineComponent={WireConnectionLine}
-              onConnectStart={() => { wireDragging.live = true; }}
-              onConnectEnd={() => { wireDragging.live = false; }}
+              connectionMode={ConnectionMode.Loose}
+              onConnectStart={(e, params) => {
+                wireDragging.live = true;
+                connectedRef.current = false;
+                const pe = e as PointerEvent;
+                startRef.current = {
+                  x: pe?.clientX ?? 0,
+                  y: pe?.clientY ?? 0,
+                  nodeId: params.nodeId ?? '',
+                  handleId: params.handleId ?? '',
+                  type: String(params.handleType),
+                };
+              }}
+              onConnectEnd={(e) => {
+                wireDragging.live = false;
+                const s = startRef.current;
+                startRef.current = null;
+                if (!s || connectedRef.current) return;
+                const pe = e as PointerEvent;
+                const moved = Math.hypot((pe?.clientX ?? 0) - s.x, (pe?.clientY ?? 0) - s.y);
+                // 轻点（几乎没移动）→ 进入「点击式连线」：线继续跟着鼠标
+                if (moved < 8) {
+                  const el = document.querySelector(
+                    `.react-flow__handle[data-nodeid="${s.nodeId}"][data-handleid="${s.handleId}"]`,
+                  ) as HTMLElement | null;
+                  const r = el?.getBoundingClientRect();
+                  setPending({
+                    nodeId: s.nodeId,
+                    handleId: s.handleId,
+                    type: s.type,
+                    sx: r ? r.left + r.width / 2 : pe?.clientX ?? 0,
+                    sy: r ? r.top + r.height / 2 : pe?.clientY ?? 0,
+                    at: Date.now(),
+                  });
+                  setCursorXY({ x: pe?.clientX ?? 0, y: pe?.clientY ?? 0 });
+                }
+              }}
               style={{
                 background: '#0b0e12',
                 ['--wire-acc' as string]: wireCfg.acc,
@@ -1418,6 +1548,20 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
               {/* 官方用 className 换成 radial-gradient 点阵，不用 variant="dots" */}
               {gridVisible ? (
                 <Background className="canvas-dot-grid" gap={24} size={1} color="transparent" />
+              ) : null}
+              {pending && typeof document !== 'undefined' ? createPortal(
+                <svg className="wire-pending" aria-hidden="true">
+                  <path
+                    d={`M ${pending.sx},${pending.sy} C ${pending.sx + Math.max(40, Math.abs(cursorXY.x - pending.sx) / 2)},${pending.sy} ${cursorXY.x - Math.max(40, Math.abs(cursorXY.x - pending.sx) / 2)},${cursorXY.y} ${cursorXY.x},${cursorXY.y}`}
+                    fill="none"
+                    stroke={wireCfg.acc || '#e0409a'}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    style={{ filter: `drop-shadow(0 0 ${wireCfg.glow}px ${wireCfg.acc})` }}
+                  />
+                  <circle cx={cursorXY.x} cy={cursorXY.y} r={4} fill={wireCfg.acc} />
+                </svg>,
+                document.body,
               ) : null}
               {minimapVisible ? (
                 <MiniMap

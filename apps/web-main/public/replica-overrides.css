@@ -635,3 +635,13 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   box-shadow:0 0 6px color-mix(in srgb, var(--wire-acc,#e0409a) 55%, transparent);
 }
 /* 左侧端口的显隐仍交给节点 hover（data-revealed），这里不再强制压暗 */
+
+/* 点击式连线：等待落点时跟随鼠标的临时线 */
+.wire-pending{
+  position:fixed;
+  inset:0;
+  width:100vw;
+  height:100vh;
+  pointer-events:none;
+  z-index:9999;
+}
