@@ -694,3 +694,4 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 .mp-modal-close:hover{opacity:1}
 .mp-modal-list{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:2px}
 .mp-picker-modal .mp-picker-row{padding:12px 12px;border-radius:10px}
+.mp-picker-modal::before{content:none!important}
