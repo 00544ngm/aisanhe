@@ -76,6 +76,10 @@ export type NodeToolbarAction = 'run' | 'runTo' | 'settings' | 'focus' | 'duplic
  *  如果只 push 再立刻 run，父组件可能还没重渲染，保存下来的快照就是旧提示词。 */
 export const NodeActionContext = React.createContext<((a: NodeToolbarAction, id: string, patch?: Record<string, unknown>) => void) | null>(null);
 
+/** 画布节点能用的真实模型（由 CanvasEditor 拉 /api/generate/models 后注入） */
+export type CanvasModelOption = { id: string; name: string; price?: number; kind: string };
+export const NodeModelsContext = React.createContext<CanvasModelOption[]>([]);
+
 export const DEFAULT_MODEL_BY_KIND: Record<string, string> = {
   image: 'GPT Image 2',
   audio: 'ElevenLabs 音效',

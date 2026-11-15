@@ -32,8 +32,10 @@ import {
   NodeScaleContext,
   NodeToolbarAction,
   NodeActionContext,
+  NodeModelsContext,
   AI_QUICK_PROMPTS,
   NodeData,
+  type CanvasModelOption,
 } from './canvas-editor/types';
 import { nodeTypes, toRFNodes, toRFEdges, iconBtn } from './canvas-editor/node-view';
 
@@ -262,6 +264,36 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
   const [leftOpen, setLeftOpen] = React.useState(false);
   // AI 面板实际走画布图像生成，模型必须用真实可用的图像模型 id，不能显示已下线的聊天模型
   const [model, setModel] = React.useState('wp_06f6c8c2171a');
+  /* 画布节点里能选的模型：原来用的是写死的两个名字（MODEL_OPTIONS_BY_KIND 里的假选项），
+     这里接真实目录 —— 节点里选中的必须是后端真能跑的 model id，不是显示名。 */
+  const [catalog, setCatalog] = React.useState<CanvasModelOption[]>([]);
+  React.useEffect(() => {
+    let alive = true;
+    fetch('/api/generate/models', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!alive || !data?.models) return;
+        const mapped: CanvasModelOption[] = (data.models as Array<Record<string, unknown>>)
+          .map((item) => {
+            const caps = String((item.capabilities as string[] | undefined)?.join(' ') ?? '').toLowerCase();
+            const kind = /audio|music|voice|speech|tts/.test(caps) ? 'audio' : /video/.test(caps) ? 'video' : 'image';
+            return {
+              id: String(item.id ?? ''),
+              name: String(item.name ?? item.id ?? ''),
+              price: item.priceCredits != null ? Number(item.priceCredits) : undefined,
+              kind,
+            };
+          })
+          .filter((m) => m.id);
+        setCatalog(mapped);
+      })
+      .catch(() => {
+        /* 目录拉不到就不阻塞画布，节点里会提示「模型目录还没加载出来」 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [helpPanelOpen, setHelpPanelOpen] = React.useState(false);
   const [guideOpen, setGuideOpen] = React.useState(false);
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
@@ -1522,6 +1554,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
             <NodeScaleContext.Provider value={zoomPct / 100}>
             <NodeUpdateContext.Provider value={updateNodeData}>
             <NodeActionContext.Provider value={onNodeAction}>
+            <NodeModelsContext.Provider value={catalog}>
             <ReactFlow
               nodes={rfNodes}
               edges={rfEdges}
@@ -1616,6 +1649,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                 </svg>
               ) : null}
             </ReactFlow>
+            </NodeModelsContext.Provider>
             </NodeActionContext.Provider>
             </NodeUpdateContext.Provider>
             </NodeScaleContext.Provider>

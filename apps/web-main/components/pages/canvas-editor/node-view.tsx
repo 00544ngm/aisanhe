@@ -18,10 +18,12 @@ import {
   NodeUpdateContext,
   NodeScaleContext,
   NodeActionContext,
+  NodeModelsContext,
   NodeData,
   DEFAULT_MODEL_BY_KIND,
   MODEL_OPTIONS_BY_KIND,
 } from './types';
+import { CanvasModelPicker } from './model-picker';
 
 /* ---------- 附近悬浮：鼠标靠近节点就显现端口 ----------
    用户反馈「必须先把鼠标压到节点上端口才出来」，想要的是「鼠标到附近就行」。
@@ -54,11 +56,20 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
   // 官方是「点击节点 → 选中 → 下方出现 generator-composer」，不是双击
   const [expandedManual, setExpandedManual] = React.useState(false);
   const expanded = Boolean(selected) || expandedManual;
-  const [menuOpen, setMenuOpen] = React.useState(false);
   const [hovered, setHovered] = React.useState(false);
   const [cardExpanded, setCardExpanded] = React.useState(false);
   const defaultModel = DEFAULT_MODEL_BY_KIND[d.kind] || DEFAULT_MODEL_BY_KIND.image;
-  const modelOptions = MODEL_OPTIONS_BY_KIND[d.kind] || MODEL_OPTIONS_BY_KIND.image;
+  /* 模型选项：优先用 CanvasEditor 注入的真实目录（按节点类型过滤），
+     目录还没回来时才退回写死的默认项。 */
+  const catalog = React.useContext(NodeModelsContext);
+  const nodeKind = /audio/.test(String(d.kind)) ? 'audio' : /video/.test(String(d.kind)) ? 'video' : 'image';
+  const pickerOptions = React.useMemo(() => {
+    const fromCatalog = catalog
+      .filter((m) => m.kind === nodeKind)
+      .map((m) => ({ id: m.id, name: String(m.name || m.id).replace(/\s*[（(]\s*[a-z0-9][a-z0-9._-]{1,40}\s*[)）]\s*$/i, ''), price: m.price }));
+    if (fromCatalog.length) return fromCatalog;
+    return (MODEL_OPTIONS_BY_KIND[d.kind] || MODEL_OPTIONS_BY_KIND.image).map((name) => ({ id: name, name }));
+  }, [catalog, nodeKind, d.kind]);
   const [model, setModel] = React.useState(String(d.model || defaultModel));
   const [ratio, setRatio] = React.useState(String(d.ratio || '16:9'));
   const [duration, setDuration] = React.useState(String(d.duration || '15'));
@@ -311,32 +322,11 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
           ) : null}
 
           {/* 模型选择器 */}
-          <div className="fly-model-picker nodrag nopan nowheel">
-            <button
-              type="button" className="nodrag canvas-composer-chip canvas-composer-chip--model"
-              aria-haspopup="listbox" aria-expanded={menuOpen} title={model} data-node-model-btn="1"
-              onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v); }}
-            >
-              <svg className="lucide canvas-composer-chip__icon" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
-                <rect x={2} y={6} width={14} height={12} rx={2} />
-              </svg>
-              <span className="canvas-composer-chip__label" data-node-model="1">{model}</span>
-            </button>
-            {menuOpen ? (
-              <div className="canvas-model-menu" role="listbox" data-node-model-menu="1">
-                {modelOptions.map((o) => (
-                  <button
-                    key={o} type="button" role="option" aria-selected={o === model}
-                    className="canvas-model-menu__item" data-node-model-option={o}
-                    onClick={(e) => { e.stopPropagation(); setModel(o); push({ model: o }); setMenuOpen(false); }}
-                  >
-                    {o}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          <CanvasModelPicker
+            value={model}
+            options={pickerOptions}
+            onChange={(id) => { setModel(id); push({ model: id }); }}
+          />
 
           {/* 提示词编辑器（官方 .canvas-prompt-editor > .canvas-rich-prompt）
               官方是 contenteditable，本地保持受控 textarea（contenteditable 在 React 受控下
