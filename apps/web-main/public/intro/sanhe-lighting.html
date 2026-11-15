@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SANHE AI 点亮动画</title>
+<style>
+:root{
+  --bg:#FBFAF6;--ink:#0A0C0E;--muted:#6F6E69;--line:#DAD8D0;--card:#F3F1EA;
+  --font:"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+  color-scheme:light;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#0E0F11;--ink:#F4F2EC;--muted:#9A988F;--line:#2A2B2E;--card:#17181B;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#0E0F11;--ink:#F4F2EC;--muted:#9A988F;--line:#2A2B2E;--card:#17181B;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:300}
+.page{min-height:100%;padding:56px 24px;max-width:760px;margin:0 auto}
+.page h1{font-weight:300;font-size:28px;letter-spacing:.04em;margin:0 0 8px}
+.page p{color:var(--muted);margin:0 0 32px;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.mod{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:28px 22px;transition:border-color .25s}
+.mod:hover,.mod:focus-visible{border-color:var(--ink)}
+.mod b{display:block;font-weight:400;font-size:18px;margin-bottom:6px}
+.mod span{color:var(--muted);font-size:14px}
+.view{display:none}
+.view.on{display:block;animation:reveal .8s ease both}
+.back{all:unset;cursor:pointer;color:var(--muted);border-bottom:1px solid var(--line);display:inline-block}
+.back:hover{color:var(--ink)}
+.page.enter{animation:reveal .8s ease both}
+
+/* 黑暗中的点亮层 */
+.intro{position:fixed;inset:0;z-index:10;background:#050506;display:none;align-items:center;justify-content:center;pointer-events:none;
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.intro.run{display:flex;animation:out .7s ease 4.6s forwards}
+.intro svg{position:relative;width:min(92vw,1000px);height:auto;overflow:visible}
+.amb{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 50% 38% at 50% 50%,rgba(255,190,110,.26),rgba(255,190,110,.08) 55%,transparent 78%)}
+.run .amb{animation:amb 4.4s ease-in forwards}
+@keyframes amb{to{opacity:1}}
+.core,.glow{stroke-dasharray:1;stroke-dashoffset:1}
+.core{stroke:#FFF1D8}
+.glow{stroke:#FFC983;opacity:.8}
+.head{stroke:#FFFFFF;stroke-dasharray:.05 2;stroke-dashoffset:.05;opacity:0}
+.run .core,.run .glow{animation:draw var(--t) cubic-bezier(.4,.1,.5,.9) var(--d) forwards}
+.run .head{animation:head var(--t) cubic-bezier(.4,.1,.5,.9) var(--d) forwards}
+.run .logo{animation:pulse 1s ease-in-out 4.15s both}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes head{0%{opacity:1;stroke-dashoffset:.05}90%{opacity:1}100%{opacity:0;stroke-dashoffset:-.95}}
+@keyframes pulse{0%,100%{filter:none}50%{filter:drop-shadow(0 0 14px rgba(255,243,214,.55))}}
+@keyframes out{to{opacity:0;visibility:hidden}}
+@keyframes reveal{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .run .core,.run .glow{animation-duration:.01s}
+  .run .head{display:none}
+  .run .logo{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="amb"></div>
+  <svg viewBox="40 280 960 530" fill="none" stroke-width="17" stroke-linejoin="miter">
+    <defs>
+      <filter id="g1" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
+      <filter id="g2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+    </defs>
+    <g class="logo" id="logo"></g>
+  </svg>
+</div>
+
+<main class="page" id="page">
+  <section id="home">
+    <h1>工作台</h1>
+    <p>点击任意模块，查看进入时的点亮动画。</p>
+    <div class="grid">
+      <button class="mod" data-name="商品管理"><b>商品管理</b><span>店铺与 SKU</span></button>
+      <button class="mod" data-name="发布中心"><b>发布中心</b><span>发布状态与记录</span></button>
+      <button class="mod" data-name="成本核算"><b>成本核算</b><span>成本与利润</span></button>
+    </div>
+  </section>
+  <section id="view" class="view">
+    <h1 id="vt"></h1>
+    <p>这里是模块的界面内容。</p>
+    <button class="back" id="back">返回工作台</button>
+  </section>
+</main>
+
+<script>
+(function(){
+  // [路径, 开始秒, 持续秒]：光从 S 开始，沿笔画依次流向 E，再到 AI
+  var P=[
+    ["M188 338C172 318 122 308 96 330C70 352 92 376 132 388C176 400 202 420 188 452C174 480 118 486 72 450",.3,.9],
+    ["M240 478L320 314L388 478",1.1,.8],["M272 432Q310 410 346 416",1.8,.3],
+    ["M447 478V312L565 478V310",1.7,.75],
+    ["M650 308V480M650 383H770M770 308V480",2.3,.85],
+    ["M965 312H853V478H965M853 395H945",3.0,.75],
+    ["M392 783L490 586L576 783",3.5,.7],["M440 722Q482 704 522 706",4.0,.25],
+    ["M618 580V785",3.95,.35]
+  ];
+  var g=document.getElementById('logo'),h='';
+  function layer(cls,filter){
+    var s='<g'+(filter?' filter="url(#'+filter+')"':'')+'>';
+    P.forEach(function(p){
+      s+='<path class="'+cls+'" pathLength="1" d="'+p[0]+'" style="--d:'+p[1]+'s;--t:'+p[2]+'s"/>';
+    });
+    return s+'</g>';
+  }
+  g.innerHTML=h+layer('glow','g1')+layer('core')+layer('head','g2');
+
+  var intro=document.getElementById('intro'),page=document.getElementById('page'),
+      home=document.getElementById('home'),view=document.getElementById('view'),
+      vt=document.getElementById('vt'),busy=false;
+  function play(done){
+    if(busy)return;busy=true;
+    intro.classList.remove('run');void intro.offsetWidth;
+    intro.classList.add('run');
+    setTimeout(function(){done&&done()},4700);
+    setTimeout(function(){intro.classList.remove('run');busy=false},5400);
+  }
+  document.querySelectorAll('.mod').forEach(function(b){
+    b.addEventListener('click',function(){
+      play(function(){vt.textContent=b.dataset.name;home.style.display='none';view.classList.add('on')});
+    });
+  });
+  document.getElementById('back').addEventListener('click',function(){
+    view.classList.remove('on');home.style.display='block';
+  });
+  play();
+})();
+</script>
+</body>
+</html>
+
+<!-- 嵌入用：只跑点亮动画，不显示演示页和按钮，动画结束后背景透出画布 -->
+<style>
+  .page{display:none!important}
+  body{background:transparent!important}
+</style>

@@ -721,3 +721,15 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 }
 /* 原样式里 .dot 是虚线圈，不需要额外那层 svg 圆 */
 .generator-input-port__ring{display:none!important}
+
+/* ---------- 进空间前的点亮动画：全屏覆盖，结束交叉淡出 ---------- */
+.space-lighting{
+  position:fixed;
+  inset:0;
+  z-index:9998;
+  background:#050506;
+  opacity:1;
+  transition:opacity .6s ease;
+}
+.space-lighting.is-out{opacity:0;pointer-events:none}
+.space-lighting iframe{width:100%;height:100%;border:0;display:block;background:transparent}

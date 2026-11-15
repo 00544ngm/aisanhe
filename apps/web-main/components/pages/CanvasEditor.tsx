@@ -102,6 +102,16 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
     };
   }, []);
 
+  /* ---------------- 进空间前的点亮动画（全屏，结束交叉淡出） ---------------- */
+  const [lighting, setLighting] = React.useState(true);
+  const [lightingOut, setLightingOut] = React.useState(false);
+  React.useEffect(() => {
+    if (!lighting) return;
+    const t1 = setTimeout(() => setLightingOut(true), 5100);
+    const t2 = setTimeout(() => setLighting(false), 5750);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [lighting]);
+
   /* ---------------- 点击式连线：点一下端口起线，线跟鼠标，再点对面端口落下 ---------------- */
   const connectedRef = React.useRef(false);
   const onConnectRef = React.useRef<OnConnect | null>(null);
@@ -1584,6 +1594,12 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
               {gridVisible ? (
                 <Background className="canvas-dot-grid" gap={24} size={1} color="transparent" />
               ) : null}
+              {lighting && typeof document !== 'undefined' ? createPortal(
+                <div className={`space-lighting${lightingOut ? ' is-out' : ''}`} aria-hidden="true">
+                  <iframe src="/intro/sanhe-lighting.html" title="SANHE AI" />
+                </div>,
+                document.body,
+              ) : null}
               {pending && typeof document !== 'undefined' ? createPortal(
                 <svg className="wire-pending" aria-hidden="true">
                   <path
@@ -1659,8 +1675,6 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                   <div className="canvas-empty-headline">
                     {dropping ? (
                       <p className="canvas-empty-headline__sub">松开即可放入素材</p>
-                    ) : introPlaying && introEnabled ? (
-                      <CanvasIntroParticles config={{ color: 4, ...(introCfg || {}) }} />
                     ) : (
                       <>
                         <h2 className="canvas-empty-headline__title">SanHe AI — 空间已就绪</h2>
