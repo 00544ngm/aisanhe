@@ -411,16 +411,43 @@ export const CANVAS_CSS = `
 }
 
 /* 观感调整：输出端口原来是一整颗 28px 荧光粉球（inline background），
-   是整张画布上最抢眼的东西。命中区保持 28px，视觉收成 9px 小圆点，
-   hover 时再亮起来。 */
+   是整张画布上最抢眼的东西。命中区保持 28px，视觉收成小圆点并放到右侧垂直居中：
+   平时只有一点淡淡的影子，鼠标靠近节点或拖动连线时才亮起来。 */
 .canvas-fly-surface .react-flow__handle-right.canvas-out-port {
-  background: radial-gradient(circle, rgba(255, 87, 174, .45) 0 4.5px, transparent 4.5px) !important;
+  background: radial-gradient(circle, rgba(255, 87, 174, .22) 0 4px, transparent 4px) !important;
   border-color: transparent !important;
   transition: background .15s ease;
+  /* 关键：不显式给 auto 的话命中区是 none，鼠标按下去根本起不了线 */
+  pointer-events: auto !important;
+  cursor: crosshair;
 }
 .canvas-fly-surface .react-flow__node:hover .react-flow__handle-right.canvas-out-port,
-.canvas-fly-surface .react-flow__node.selected .react-flow__handle-right.canvas-out-port {
-  background: radial-gradient(circle, rgba(255, 87, 174, .85) 0 5px, transparent 5px) !important;
+.canvas-fly-surface .react-flow__node.selected .react-flow__handle-right.canvas-out-port,
+.canvas-fly-surface .react-flow__handle-right.canvas-out-port.connectingfrom,
+.canvas-fly-surface .react-flow__handle-right.canvas-out-port:hover {
+  background: radial-gradient(circle, rgba(255, 87, 174, .92) 0 5.5px, transparent 5.5px) !important;
+}
+
+/* ---------- 靠近就能连：端口命中区常驻，只是看不见 ----------
+   ⚠️ 不能用「透明热区盖在节点外面」的办法：那层热区会把相邻节点的端口和画布点击一起吞掉
+   （实测 elementFromPoint 命中的是热区而不是端口，反而连不上）。
+   正确做法是让 Handle 自己的命中区一直在（pointer-events:auto），只是视觉上透明：
+   鼠标靠近节点 → 端口显现；鼠标直接移到端口那 20px → 它自己 :hover 也显现。 */
+.canvas-fly-surface .generator-input-ports .react-flow__handle.generator-input-port {
+  pointer-events: auto !important;
+}
+.canvas-fly-surface .react-flow__node:hover .generator-input-ports .generator-input-port__pill,
+.canvas-fly-surface .react-flow__node:hover .generator-input-ports .generator-input-port__ring,
+.canvas-fly-surface .react-flow__node.selected .generator-input-ports .generator-input-port__pill,
+.canvas-fly-surface .react-flow__node.selected .generator-input-ports .generator-input-port__ring,
+.canvas-fly-surface .react-flow__handle.generator-input-port:hover .generator-input-port__pill,
+.canvas-fly-surface .react-flow__handle.generator-input-port:hover .generator-input-port__ring {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.canvas-fly-surface .react-flow__handle.generator-input-port.connectingfrom,
+.canvas-fly-surface .react-flow__handle.generator-input-port.connectingto {
+  pointer-events: auto !important;
 }
 
 /* 点阵网格：官方用一条 radial-gradient 实现（不是 React Flow 的 SVG pattern） */

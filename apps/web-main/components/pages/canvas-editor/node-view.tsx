@@ -65,6 +65,12 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
       data-canvas-node-card="1"
       data-node-kind={d.kind}
       className="wp-node-root"
+      /* hover 的判定放在节点根上，而不是只放在卡片上：
+         输入端口在卡片外侧 left:-24、输出口在 right 外侧，
+         鼠标先去到端口位置时如果还没「进卡片」，端口就是 pointer-events:none，连不上。
+         放根节点上 → 靠近整个节点（含端口外延）就显现，可以直接拖线，不用先点选。 */
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       style={{ position: 'relative', width: w }}
     >
       {/* ---------- 官方节点悬浮工具条（选中才出现） ----------
@@ -427,14 +433,14 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           </div>
         )}
 
-      {/* 右侧输出口：28px 命中区保留（React Flow 的 !important 尺寸），
-          视觉上收成 10px 小圆点，避免一整颗荧光粉球抢走视线 */}
+      {/* 右侧输出口：命中区保留 28px，视觉上收成小圆点并挪到节点右侧垂直居中。
+          平时几乎看不见，鼠标靠近节点才亮起来；拖动连线时也保持可点。 */}
       <Handle
         id="out-0"
         type="source"
         position={Position.Right}
         className="nodrag nopan canvas-out-port"
-        style={{ right: -6, top: 22, width: 10, height: 10, background: 'transparent', border: '0' }}
+        style={{ right: -6, top: '50%', width: 10, height: 10, background: 'transparent', border: '0' }}
       />
     </div>
   );
