@@ -1589,12 +1589,13 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                   <path
                     d={`M ${pending.sx},${pending.sy} C ${pending.sx + Math.max(40, Math.abs(cursorXY.x - pending.sx) / 2)},${pending.sy} ${cursorXY.x - Math.max(40, Math.abs(cursorXY.x - pending.sx) / 2)},${cursorXY.y} ${cursorXY.x},${cursorXY.y}`}
                     fill="none"
+                    strokeDasharray="6 6"
                     stroke={wireCfg.acc || '#e0409a'}
                     strokeWidth={2}
                     strokeLinecap="round"
                     style={{ filter: `drop-shadow(0 0 ${wireCfg.glow}px ${wireCfg.acc})` }}
                   />
-                  <circle cx={cursorXY.x} cy={cursorXY.y} r={4} fill={wireCfg.acc} />
+                  <circle cx={cursorXY.x} cy={cursorXY.y} r={5} fill="none" stroke={wireCfg.acc || '#e0409a'} strokeWidth={1.5} strokeDasharray="3 3" />
                 </svg>,
                 document.body,
               ) : null}
@@ -2055,10 +2056,11 @@ function WireConnectionLine(props: {
         stroke="var(--wire-acc, #e0409a)"
         strokeWidth={2}
         strokeLinecap="round"
+        strokeDasharray="6 6"
         opacity={0.95}
         style={{ filter: 'drop-shadow(0 0 var(--wire-glow, 18px) var(--wire-acc, #e0409a))' }}
       />
-      <circle cx={toX} cy={toY} r={3} fill="var(--wire-acc, #e0409a)" />
+      <circle cx={toX} cy={toY} r={5} fill="none" stroke="var(--wire-acc, #e0409a)" strokeWidth={1.5} strokeDasharray="3 3" />
     </g>
   );
 }

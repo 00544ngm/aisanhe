@@ -119,22 +119,25 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
 
       if (near || op > 0.01 || out.act > 0.01) {
         atRest = false;
-        op += ((inL ? 1 : 0) - op) * (inL ? wireCfg.fade : wireCfg.fade * 0.55);
+        // 迟滞：进入 -lz 才浮现，退到 -lz-90 以外才淡出；浮现后不会一抖就没
+        const stayL = inL || (op > 0.02 && mx > -wireCfg.lz - 90 && mx < 40 && my > -70 && my < H + 70);
+        op += ((stayL ? 1 : 0) - op) * (stayL ? wireCfg.fade : wireCfg.fade * 0.35);
         for (let i = 0; i < rows.length; i += 1) {
           const row = rows[i];
-          const baseTop = 20 + i * 74.67;
-          const off = inL ? clamp((my - baseTop) * wireCfg.mag, -26, 26) : 0;
-          // 显隐完全由「鼠标靠近左侧」驱动：不碰节点也会出现，离开才淡出
+          // 不做纵向磁吸位移，避免抖动
           row.style.opacity = String(op);
-          row.style.transform = `translate(0, ${off}px)`;
+          row.style.transform = 'translate(0, 0)';
           row.style.pointerEvents = op > 0.2 ? 'auto' : 'none';
         }
 
         if (dotRef.current) {
           const dot = dotRef.current;
-          out.act += ((inR ? 1 : 0) - out.act) * 0.2;
-          out.x += ((inR ? mx - (W + 4) : 0) - out.x) * wireCfg.follow;
-          out.y += ((inR ? my - H / 2 : 0) - out.y) * wireCfg.follow;
+          // 跟得紧但有限幅：只在端口附近一小段内滑动，不会飘到别处
+          const tx = inR ? clamp(mx - (W + 4), -70, 90) : 0;
+          const ty = inR ? clamp(my - H / 2, -90, 90) : 0;
+          out.act += ((inR ? 1 : 0) - out.act) * 0.25;
+          out.x += (tx - out.x) * 0.35;
+          out.y += (ty - out.y) * 0.35;
           const act = Math.max(0, Math.min(1, out.act));
           // 靠近就让圆点跟着鼠标走（还没按下去也跟）
           const showDot = act;
