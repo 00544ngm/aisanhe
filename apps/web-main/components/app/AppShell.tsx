@@ -280,7 +280,7 @@ export function AppSidebar({
         >
           <span aria-hidden="true" style={{ width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             {}
-            <img alt="" width={32} height={32} style={{ color: 'transparent', width: 32, height: 32, objectFit: 'contain', filter: 'var(--brand-logo-filter)', flexShrink: 0 }} src="/logo.png" />
+            <img alt="" className="app-brand-logo" width={32} height={32} style={{ color: 'transparent', width: 32, height: 32, objectFit: 'contain', filter: 'var(--brand-logo-filter)', flexShrink: 0 }} src="/logo.png" />
           </span>
           {!collapsed ? (
             <span aria-hidden="true" style={{ position: 'relative', width: 100, height: 32, display: 'inline-flex', alignItems: 'center', overflow: 'hidden' }}>
@@ -523,6 +523,7 @@ export function AppTopbar({
           <span aria-hidden="true" style={{ width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <img
               alt=""
+              className="app-brand-logo"
               width={32}
               height={32}
               style={{ color: 'transparent', width: 32, height: 32, objectFit: 'contain', filter: 'var(--brand-logo-filter)' }}

@@ -708,3 +708,22 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 .page-skeleton-row--title{width:220px}
 .page-skeleton-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
 .page-skeleton-cell{height:140px;border-radius:10px;background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.05) 70%);background-size:200% 100%;animation:mosaic-shimmer 1.2s linear infinite}
+
+/* ---------- 品牌 logo：每 20 秒轻轻自转一圈 ----------
+   只转图形本身，旁边的「SanHe AI」文字不动。
+   节奏不是匀速常驻：0~84% 完全静止，84~96% 用一根缓入缓出的曲线转完 360°，
+   看起来像"偶尔轻轻转一下"，比一直匀速转耐看，也不会在余光里抢注意力。 */
+@keyframes app-brand-logo-turn {
+  0%, 84% { transform: rotate(0deg); }
+  96% { transform: rotate(360deg); }
+  100% { transform: rotate(360deg); }
+}
+.app-brand-logo {
+  transform-origin: 50% 50%;
+  animation: app-brand-logo-turn 20s cubic-bezier(.45, 0, .15, 1) infinite;
+  will-change: transform;
+}
+/* 尊重系统的「减少动态效果」：这类常驻旋转属于会让人不适的那类 */
+@media (prefers-reduced-motion: reduce) {
+  .app-brand-logo { animation: none !important; }
+}
