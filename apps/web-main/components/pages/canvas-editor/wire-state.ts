@@ -1,0 +1,15 @@
+// 画布端口的实时指针状态（屏幕坐标），供节点组件逐帧读取。
+// 放在模块级是为了避免每帧通过 React state 触发重渲染。
+export const wirePointer = { cx: -99999, cy: -99999 };
+
+export const wireCfg = {
+  lz: 170,
+  rz: 220,
+  follow: 0.14,
+  mag: 0.25,
+  fade: 0.18,
+  ps: 20,
+  glow: 18,
+  acc: '#e0409a',
+  drag: 1,
+};

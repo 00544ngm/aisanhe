@@ -10,6 +10,7 @@
  */
 import React from 'react';
 import { Handle, Position, MarkerType } from '@xyflow/react';
+import { wireCfg, wirePointer } from './wire-state';
 import type { Node, Edge, NodeProps } from '@xyflow/react';
 import {
   CanvasNode,
@@ -40,6 +41,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
   const _scale = React.useContext(NodeScaleContext);
   const update = React.useContext(NodeUpdateContext);
   const onNodeAction = React.useContext(NodeActionContext);
+  const rootRef = React.useRef<HTMLDivElement>(null);
 
   const push = (patch: Record<string, unknown>) => {
     update?.(String(id), patch);
@@ -60,8 +62,77 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
   const w = d.w ?? 294;
   const hasPorts = m.ports.length > 0;
 
+  /**
+   * 端口动态跟随（取自《节点连接口效果调节台》）：
+   *   鼠标靠近节点左侧 → 输入口淡入并纵向吸向指针
+   *   鼠标靠近右侧     → 输出口发光并缓动追着指针跑
+   * 用 rAF 直接改 DOM，避免每帧 setState 触发整棵树重渲染。
+   */
+  React.useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    let raf = 0;
+    let op = 0;
+    const out = { x: 0, y: 0, act: 0 };
+    let rows: HTMLElement[] = [];
+    let handle: HTMLElement | null = null;
+    const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+    // 元素在首帧后才稳定，下一帧再取一次
+    const collect = () => {
+      rows = Array.from(el.querySelectorAll<HTMLElement>('[data-port-row]'));
+      handle = el.querySelector<HTMLElement>('.react-flow__handle-right');
+    };
+    const rafCollect = requestAnimationFrame(collect);
+
+    const tick = () => {
+      const r = el.getBoundingClientRect();
+      const W = r.width;
+      const H = r.height;
+      const mx = wirePointer.cx - r.left;
+      const my = wirePointer.cy - r.top;
+      const near = mx > -wireCfg.lz - 60 && mx < W + wireCfg.rz + 60 && my > -100 && my < H + 100;
+      const inL = mx > -wireCfg.lz && mx < 6 && my > -50 && my < H + 50;
+      const inR = mx > W - 6 && mx < W + wireCfg.rz && my > -50 && my < H + 50;
+
+      if (near || op > 0.01 || out.act > 0.01) {
+        op += ((inL ? 1 : 0) - op) * wireCfg.fade;
+        for (let i = 0; i < rows.length; i += 1) {
+          const row = rows[i];
+          const baseTop = 20 + i * 74.67;
+          const off = inL ? clamp((my - baseTop) * wireCfg.mag, -26, 26) : 0;
+          row.style.opacity = String(op);
+          row.style.transform = `translate(${(1 - op) * 14}px, ${off}px)`;
+          row.style.pointerEvents = op > 0.35 ? 'auto' : 'none';
+        }
+
+        if (handle) {
+          const homeX = W - 6;
+          const homeY = 22;
+          out.act += ((inR ? 1 : 0) - out.act) * 0.2;
+          out.x += ((inR ? mx - homeX : 0) - out.x) * wireCfg.follow;
+          out.y += ((inR ? my - homeY : 0) - out.y) * wireCfg.follow;
+          handle.style.transform = `translate(${out.x}px, ${out.y}px) scale(${1 + out.act * 0.35})`;
+          handle.style.boxShadow = out.act > 0.02
+            ? `0 0 ${(wireCfg.glow * out.act).toFixed(1)}px ${wireCfg.acc}, 0 0 ${(wireCfg.glow * 0.4 * out.act).toFixed(1)}px ${wireCfg.acc}`
+            : '';
+          handle.style.cursor = inR ? 'crosshair' : '';
+        }
+      }
+
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(rafCollect);
+    };
+  }, []);
+
   return (
     <div
+      ref={rootRef}
       data-canvas-node-card="1"
       data-node-kind={d.kind}
       className="wp-node-root"

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
@@ -20,6 +20,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { AdminSelect } from './AdminSelect';
 import { CanvasIntroParticles } from './CanvasIntroParticles';
+import { wireCfg, wirePointer } from './canvas-editor/wire-state';
 import type { ParticleConfig } from './particle-assets';
 import { CANVAS_CSS } from './canvas-editor/style';
 import {
@@ -70,11 +71,32 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
     fetch('/api/site/node-wire', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (alive && d?.config) setWireCfg((prev) => ({ ...prev, ...d.config }));
+        if (alive && d?.config) {
+          setWireCfg((prev) => ({ ...prev, ...d.config }));
+          Object.assign(wireCfg, d.config);
+        }
       })
       .catch(() => {});
     return () => {
       alive = false;
+    };
+  }, []);
+
+  // 端口效果需要屏幕坐标：全局记一次指针位置，节点组件逐帧读取。
+  React.useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      wirePointer.cx = e.clientX;
+      wirePointer.cy = e.clientY;
+    };
+    const onLeave = () => {
+      wirePointer.cx = -99999;
+      wirePointer.cy = -99999;
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerleave', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerleave', onLeave);
     };
   }, []);
 
