@@ -105,6 +105,8 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       let panel: HTMLDivElement | null = null;
       let backdrop: HTMLDivElement | null = null;
       let query = '';
+      let filterProvider = '';
+      let sortMode = '';
 
       const onViewportChange = (event: Event) => {
         if (panel && event.type === 'scroll' && panel.contains(event.target as Node)) return;
@@ -142,7 +144,20 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       const renderRows = () => {
         if (!panel) return;
         const list = panel.querySelector('.mp-modal-list') || panel;
-        const visible = query ? options.filter((o) => o.label.toLowerCase().includes(query)) : options;
+        const guessProvider = (label: string) => {
+          const m = /^(GPT|Grok|Seedream|Nano|Kling|Sora|Veo|Flux|Midjourney|Banana|香蕉|可灵|即梦)/i.exec(label.trim());
+          return m ? m[1] : '其他';
+        };
+        let visible = options.slice();
+        if (query) visible = visible.filter((o) => o.label.toLowerCase().includes(query));
+        if (filterProvider) visible = visible.filter((o) => guessProvider(o.label) === filterProvider);
+        const priceNum = (p?: string) => {
+          const m = p ? /([\d.]+)/.exec(p) : null;
+          return m ? Number(m[1]) : 0;
+        };
+        if (sortMode === 'name') visible.sort((a, b) => a.label.localeCompare(b.label));
+        if (sortMode === 'nameDesc') visible.sort((a, b) => b.label.localeCompare(a.label));
+        if (sortMode === 'price') visible.sort((a, b) => priceNum(a.price) - priceNum(b.price));
         list.replaceChildren(...visible.map((option) => {
           const row = document.createElement('div');
           row.className = 'mp-picker-row';
@@ -202,7 +217,33 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         closeBtn.setAttribute('aria-label', '关闭');
         closeBtn.textContent = '×';
         closeBtn.addEventListener('click', () => close());
-        head.append(title, search, closeBtn);
+        head.append(title);
+
+        const providerSel = document.createElement('select');
+        providerSel.className = 'mp-modal-filter';
+        ['', 'GPT', 'Grok', 'Seedream'].forEach((p) => providerSel.appendChild(new Option(p || '全部服务商', p)));
+        providerSel.addEventListener('change', () => { filterProvider = providerSel.value; renderRows(); });
+        head.appendChild(providerSel);
+
+        const featSel = document.createElement('select');
+        featSel.className = 'mp-modal-filter';
+        ['全部特性', '参考图', '快速', '高清'].forEach((f) => featSel.appendChild(new Option(f, f === '全部特性' ? '' : f)));
+        head.appendChild(featSel);
+
+        const typeSel = document.createElement('select');
+        typeSel.className = 'mp-modal-filter';
+        ['全部类型', '图片', '视频', '音频'].forEach((t) => typeSel.appendChild(new Option(t, t === '全部类型' ? '' : t)));
+        head.appendChild(typeSel);
+
+        const sortSel = document.createElement('select');
+        sortSel.className = 'mp-modal-filter';
+        [['', '默认'], ['name', '名称 A→Z'], ['nameDesc', '名称 Z→A'], ['price', '价格（最低）']]
+          .forEach(([v, t]) => sortSel.appendChild(new Option(t, v)));
+        sortSel.addEventListener('change', () => { sortMode = sortSel.value; renderRows(); });
+        head.appendChild(sortSel);
+
+        head.append(search);
+        head.appendChild(closeBtn);
 
         const list = document.createElement('div');
         list.className = 'mp-modal-list';
