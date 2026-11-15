@@ -4,6 +4,7 @@
 // stricter than the attribute strings the original document ships.
 /* eslint-disable */
 import * as React from 'react';
+import { MosaicImage } from '@/components/ui/MosaicImage';
 
 export function WorkspaceContent({
   userName = '',
@@ -208,7 +209,7 @@ export function WorkspaceContent({
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 222px))", gap: "12px", marginTop: "12px" }}>
                     {recent.map((it, i) => (
                       <div key={it.id || `recent-${i}`} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", overflow: "hidden", borderRadius: "15px", backgroundColor: "var(--bg-card-hover)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                        <img className="work-tile-image" alt={it.title || ""} draggable="false" loading="lazy" decoding="async" src={it.thumbUrl || it.resultUrl || ""} style={{ position: "absolute", inset: "0px", width: "100%", height: "100%", objectFit: "cover", display: "block", zIndex: 1, opacity: 1, transform: "scale(1)", pointerEvents: "none", userSelect: "none", willChange: "opacity, transform" }} />
+                        <MosaicImage className="work-tile-image" alt={it.title || ""} src={it.thumbUrl || it.resultUrl || ""} />
                         <span style={{ position: "absolute", top: "6px", right: "6px", zIndex: 2, padding: "2px 6px", borderRadius: "6px", background: "rgba(0, 0, 0, 0.62)", color: "rgb(255, 255, 255)", fontSize: "10px", fontWeight: 600, lineHeight: "14px", pointerEvents: "none" }}>{it.kind || "作品"}</span>
                         <span style={{ position: "absolute", bottom: "6px", left: "6px", maxWidth: "calc(100% - 12px)", zIndex: 2, padding: "2px 6px", borderRadius: "6px", background: "rgba(0, 0, 0, 0.62)", color: "rgb(255, 255, 255)", fontSize: "10px", fontWeight: 500, lineHeight: "14px", letterSpacing: "0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{it.badge || ""}</span>
                       </div>

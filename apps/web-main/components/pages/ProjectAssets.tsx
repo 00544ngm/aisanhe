@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { MosaicImage } from '@/components/ui/MosaicImage';
 
 /**
  * `/history` 项目素材弹层（**等价实现**）。
@@ -112,7 +113,7 @@ export function ProjectAssets() {
                 >
                   <div style={{ aspectRatio: '16/10', borderRadius: 8, overflow: 'hidden', background: 'var(--overlay-2,#1b222c)' }}>
                     {a.thumbUrl || a.resultUrl ? (
-                      <img src={a.thumbUrl || a.resultUrl || ''} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <MosaicImage alt="" src={a.thumbUrl || a.resultUrl || ''} />
                     ) : null}
                   </div>
                   <span style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.model || a.id}</span>

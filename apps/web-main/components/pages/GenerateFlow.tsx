@@ -2,6 +2,60 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+
+/* ---------- 同段切 tab 的缓冲 ----------
+   Next 的 loading.tsx 只在「跨路由段」时触发；在 /generate 内部切 video / image / audio
+   只是改 ?type=，属于同段导航，什么都不会显示。这里自己补一个 150ms 延迟骨架：
+   150ms 内切完就整个不显示，超过才淡入，避免每次切 tab 都闪一下。 */
+let tabPendingEl: HTMLDivElement | null = null;
+let tabPendingTimer = 0;
+let tabPendingWatch = 0;
+
+function hideTabPending() {
+  window.clearTimeout(tabPendingTimer);
+  window.clearInterval(tabPendingWatch);
+  const el = tabPendingEl;
+  tabPendingEl = null;
+  if (!el) return;
+  el.style.opacity = '0';
+  window.setTimeout(() => el.remove(), 180);
+}
+
+function showTabPending() {
+  if (tabPendingEl) return;
+  const main = document.querySelector<HTMLElement>('main.app-shell-main');
+  if (!main) return;
+  const rect = main.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.style.cssText = [
+    'position:fixed',
+    `left:${Math.round(rect.left)}px`,
+    `top:${Math.round(rect.top)}px`,
+    `width:${Math.round(rect.width)}px`,
+    `height:${Math.round(rect.height)}px`,
+    'z-index:60',
+    'opacity:0',
+    'transition:opacity .15s ease',
+    'background:var(--bg-primary,#0b0e12)',
+    'overflow:hidden',
+    'pointer-events:none',
+  ].join(';');
+  el.innerHTML =
+    '<div class="page-skeleton"><div class="page-skeleton-row page-skeleton-row--title"></div>'
+    + '<div class="page-skeleton-grid">'
+    + Array.from({ length: 6 }).map(() => '<div class="page-skeleton-cell"></div>').join('')
+    + '</div></div>';
+  document.body.appendChild(el);
+  tabPendingEl = el;
+  tabPendingTimer = window.setTimeout(() => {
+    if (tabPendingEl) tabPendingEl.style.opacity = '1';
+  }, 150);
+  const startSearch = window.location.search;
+  tabPendingWatch = window.setInterval(() => {
+    if (window.location.search !== startSearch) hideTabPending();
+  }, 60);
+  window.setTimeout(hideTabPending, 3000);
+}
 import { createPortal } from 'react-dom';
 import { UpscalePanel } from '@/components/pages/UpscalePanel';
 
@@ -365,6 +419,7 @@ export function GenerateFlow({
         if (!media) return;
         const cur = new URLSearchParams(window.location.search).get('type') || 'video';
         if (media === cur) return;
+        showTabPending();
         event.preventDefault();
         // tool/intent 只对视频有意义，切走时清掉
         syncPriceSafe();

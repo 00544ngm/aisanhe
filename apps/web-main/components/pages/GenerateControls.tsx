@@ -149,6 +149,16 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       };
       const renderRows = () => {
         if (!panel) return;
+        // 目录里的 capabilities 是 text-to-image / images-to-image / mixed-to-video 这类技术标签，
+        // 悬停时翻成中文看一眼就懂
+        const tagLabel = (raw: string) => {
+          const s = String(raw).toLowerCase();
+          if (/images?-to-image|image-to-image/.test(s)) return '图生图';
+          if (/text-to-image/.test(s)) return '文生图';
+          if (/to-video|video/.test(s)) return '视频';
+          if (/audio|tts|music|voice/.test(s)) return '音频';
+          return String(raw);
+        };
         const list = panel.querySelector('.mp-modal-list') || panel;
         const guessProvider = (label: string) => {
           const m = /^(GPT|Grok|Seedream|Nano|Kling|Sora|Veo|Flux|Midjourney|Banana|香蕉|可灵|即梦)/i.exec(label.trim());
@@ -200,7 +210,9 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
           check.textContent = option.value === current ? '✓' : '';
           row.append(price, name, check);
           row.addEventListener('mouseenter', () => {
-            if (name.scrollWidth > name.clientWidth) showTip(row, option.label);
+            const extra = (option.tags ?? []).slice(0, 3).map(tagLabel).filter(Boolean).join(' / ');
+            if (extra) showTip(row, `${option.label} · ${extra}`);
+            else if (name.scrollWidth > name.clientWidth) showTip(row, option.label);
           });
           row.addEventListener('mouseleave', hideTip);
           row.addEventListener('click', () => {
@@ -288,6 +300,12 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         if (selectedRow) selectedRow.scrollIntoView({ block: 'nearest' });
         // ↑↓ / Home / End 在面板内移动焦点，Enter 交给行自己的处理
         panel.addEventListener('keydown', (event) => {
+          // 打开后按 / 直接回到搜索框
+          if (event.key === '/' && document.activeElement !== search) {
+            event.preventDefault();
+            search.focus();
+            return;
+          }
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return;
           const rows = [...list.querySelectorAll<HTMLElement>('.mp-picker-row')];
           if (!rows.length) return;
