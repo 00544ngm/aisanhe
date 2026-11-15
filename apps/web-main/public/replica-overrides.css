@@ -624,3 +624,47 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 .mp-tag{font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid currentColor;opacity:.55;white-space:nowrap}
 .mp-check{justify-self:end;font-weight:700}
 .mp-empty{padding:24px;text-align:center;opacity:.6;font-size:13px}
+
+/* ---------- 模型选择：把下拉面板改成居中弹窗 ---------- */
+.mp-picker-panel{
+  left:50%!important;
+  top:50%!important;
+  transform:translate(-50%,-50%);
+  width:min(880px,92vw);
+  max-height:76vh;
+  padding:12px;
+  border-radius:14px;
+  z-index:99999;
+  box-shadow:0 24px 70px rgba(0,0,0,.55), 0 0 0 100vmax rgba(0,0,0,.45);
+}
+.mp-picker-row{
+  padding:11px 12px;
+  border-radius:10px;
+  font-size:13px;
+}
+.mp-picker-price{
+  order:2;
+  min-width:auto;
+  margin-left:auto;
+  padding:2px 8px;
+  border-radius:6px;
+  font-size:12px;
+  background:color-mix(in srgb,var(--accent-pink) 14%,transparent);
+}
+.mp-picker-name{
+  order:1;
+  font-weight:600;
+}
+.mp-picker-check{
+  order:3;
+  min-width:16px;
+  text-align:center;
+}
+.mp-picker-panel::before{
+  content:'模型';
+  display:block;
+  padding:4px 6px 10px;
+  font-size:15px;
+  font-weight:650;
+  color:var(--text-primary);
+}
