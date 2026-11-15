@@ -73,7 +73,9 @@ export function MosaicImage({
     let dead = false;
     const draw = () => {
       if (dead) return;
-      const blocks = 6 + (Math.pow(2, step) - 1) * 6;
+      // blocks 其实是「每块的像素宽」：small 宽 = w / blocks，放大回原尺寸后每块正好占 blocks 像素，
+      // 所以 blocks 越大越糊。要的是从粗到细，这里必须递减（曾经写成递增，观感越画越糊）。
+      const blocks = Math.max(3, Math.round(96 / Math.pow(2, step)));
       const sw = Math.max(1, Math.round(w / blocks));
       const sh = Math.max(1, Math.round(h / blocks));
       small.width = sw;
