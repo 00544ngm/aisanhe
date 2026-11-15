@@ -1675,6 +1675,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                   <div className="canvas-empty-headline">
                     {dropping ? (
                       <p className="canvas-empty-headline__sub">松开即可放入素材</p>
+                    ) : !lighting && introPlaying && introEnabled ? (
+                      <CanvasIntroParticles config={{ color: 4, ...(introCfg || {}) }} />
                     ) : (
                       <>
                         <h2 className="canvas-empty-headline__title">SanHe AI — 空间已就绪</h2>
