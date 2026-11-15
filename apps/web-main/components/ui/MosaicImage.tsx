@@ -69,8 +69,11 @@ export function MosaicImage({
   };
 
   return (
-    <span className={`mosaic-frame${className ? ` ${className}` : ''}`} style={style}>
-      {!ready ? <span className="mosaic-skeleton" aria-hidden="true" /> : null}
+    <span
+      className={`mosaic-frame${className ? ` ${className}` : ''}`}
+      style={{ position: 'relative', display: 'block', width: '100%', height: '100%', overflow: 'hidden', borderRadius: 'inherit', ...style }}
+    >
+      {!ready ? <span className="mosaic-skeleton" aria-hidden="true" style={{ position: 'absolute', inset: 0 }} /> : null}
       <img
         ref={imgRef}
         src={src}
@@ -79,8 +82,12 @@ export function MosaicImage({
         onError={() => setReady(true)}
         style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
       />
-      {loaded && !ready ? <canvas ref={canvasRef} className="mosaic-canvas" aria-hidden="true" /> : null}
-      {ready ? <img src={src} alt={alt} className="mosaic-real" /> : null}
+      {loaded && !ready ? (
+        <canvas ref={canvasRef} className="mosaic-canvas" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      ) : null}
+      {ready ? (
+        <img src={src} alt={alt} className="mosaic-real" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      ) : null}
     </span>
   );
 }
