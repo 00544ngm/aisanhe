@@ -442,6 +442,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
                       type="target"
                       position={Position.Left}
                       className={`nodrag nopan generator-input-port${k === 0 ? ' generator-input-port--primary' : ''}`}
+                      data-port-index={i}
                       aria-label={k === 0 ? (port.max != null ? `${port.name} ${used}/${port.max}` : port.name) : undefined}
                       title={k === 0 && port.name === '图片' ? '添加参考素材' : undefined}
                       data-labels={k === 0 && (expanded || hovered) ? '' : undefined}

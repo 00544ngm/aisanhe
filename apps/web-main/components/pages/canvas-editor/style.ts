@@ -463,6 +463,32 @@ export const CANVAS_CSS = `
   background: radial-gradient(circle, rgba(255, 87, 174, .92) 0 5.5px, transparent 5.5px) !important;
 }
 
+/* ---------- 端口标签的漂浮感 ----------
+   只让「标签」动，ring（真正的连接点）保持不动 —— 否则观感上会觉得连接位置在跑。
+   显现阶段：从轻微模糊浮上来；出现之后：极缓慢的上下漂浮，各端口依次错开，
+   整组看起来像悬在节点旁边，而不是啪一下贴上去。 */
+@keyframes canvas-port-float {
+  0%, 100% { transform: translateY(-50%); }
+  50% { transform: translateY(calc(-50% - 2.5px)); }
+}
+.canvas-fly-surface .generator-input-port__pill {
+  filter: blur(1.6px);
+  transition: opacity .22s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .22s, filter .28s ease, background-color .2s ease, color .2s ease;
+}
+.canvas-fly-surface .react-flow__node:hover .generator-input-port__pill,
+.canvas-fly-surface .react-flow__node.selected .generator-input-port__pill,
+.canvas-fly-surface .react-flow__node[data-near] .generator-input-port__pill,
+.canvas-fly-surface .react-flow__handle.generator-input-port:hover .generator-input-port__pill {
+  filter: blur(0);
+  animation: canvas-port-float 3.4s ease-in-out infinite;
+}
+.canvas-fly-surface .react-flow__node [data-port-index="1"] .generator-input-port__pill { animation-delay: .5s; }
+.canvas-fly-surface .react-flow__node [data-port-index="2"] .generator-input-port__pill { animation-delay: 1s; }
+.canvas-fly-surface .react-flow__node [data-port-index="3"] .generator-input-port__pill { animation-delay: 1.5s; }
+@media (prefers-reduced-motion: reduce) {
+  .canvas-fly-surface .generator-input-port__pill { animation: none !important; filter: none; }
+}
+
 /* 点阵网格：官方用一条 radial-gradient 实现（不是 React Flow 的 SVG pattern） */
 /* 官方用 className 把 React Flow 的 SVG pattern 换成纯 CSS 点阵。
    ⚠️ 一旦不用 SVG pattern，React Flow 就不会再设 background-size，
