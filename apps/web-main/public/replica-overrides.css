@@ -587,17 +587,18 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   display:block;
 }
 
-/* ---------- 节点连线端口：输出口尺寸/发光跟随管理台参数 ---------- */
+/* ---------- 节点连线端口：静止是细边「+」圈，靠近才填色发光（尺寸由脚本逐帧控制） ---------- */
 .react-flow__handle-right{
-  width:var(--wire-port,20px);
-  height:var(--wire-port,20px);
-  transition:box-shadow .18s ease, transform .18s ease;
+  border-radius:999px;
+  transition:box-shadow .18s ease, background .18s ease, border-color .18s ease;
+  display:flex;align-items:center;justify-content:center;
 }
-.react-flow__handle-right:hover,
-.react-flow__handle.connectingfrom,
-.react-flow__handle.connectingto{
-  transform:scale(1.18);
-  box-shadow:
-    0 0 var(--wire-glow,18px) var(--wire-acc,#e0409a),
-    0 0 calc(var(--wire-glow,18px) * .4) var(--wire-acc,#e0409a);
+.react-flow__handle-right::after{
+  content:'+';
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;line-height:1;font-weight:600;
+  color:var(--wire-acc,#e0409a);
+  pointer-events:none;
 }
+.react-flow__handle-right[data-active='1']::after{display:none}

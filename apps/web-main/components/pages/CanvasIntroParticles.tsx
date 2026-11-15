@@ -338,8 +338,9 @@ export function CanvasIntroParticles({
       my = -9999;
     };
 
-    shell.addEventListener('pointermove', onMove);
-    shell.addEventListener('pointerleave', onLeave);
+    // 监听整个页面：鼠标在画布任何位置移动都能推开粒子，而不是只能悬在那一条上
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerleave', onLeave);
 
     const ro = new ResizeObserver(resize);
     ro.observe(shell);
@@ -352,6 +353,8 @@ export function CanvasIntroParticles({
       ro.disconnect();
       shell.removeEventListener('pointermove', onMove);
       shell.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerleave', onLeave);
     };
   }, [cfg, onReady]);
 

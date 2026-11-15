@@ -79,9 +79,26 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
     const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
     // 元素在首帧后才稳定，下一帧再取一次
+    let atRest = false;
+
+    /** 静止态：小细边「+」圈，不是实心大圆点 */
+    const applyRest = () => {
+      if (!handle) return;
+      handle.style.width = '13px';
+      handle.style.height = '13px';
+      handle.style.borderRadius = '999px';
+      handle.style.background = 'transparent';
+      handle.style.border = `1.5px solid ${wireCfg.acc}`;
+      handle.style.opacity = '0.55';
+      handle.style.boxShadow = '';
+      handle.style.transform = 'translate(0,0)';
+      handle.dataset.active = '0';
+    };
+
     const collect = () => {
       rows = Array.from(el.querySelectorAll<HTMLElement>('[data-port-row]'));
       handle = el.querySelector<HTMLElement>('.react-flow__handle-right');
+      applyRest();
     };
     const rafCollect = requestAnimationFrame(collect);
 
@@ -96,6 +113,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
       const inR = mx > W - 6 && mx < W + wireCfg.rz && my > -50 && my < H + 50;
 
       if (near || op > 0.01 || out.act > 0.01) {
+        atRest = false;
         op += ((inL ? 1 : 0) - op) * wireCfg.fade;
         for (let i = 0; i < rows.length; i += 1) {
           const row = rows[i];
@@ -112,12 +130,33 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           out.act += ((inR ? 1 : 0) - out.act) * 0.2;
           out.x += ((inR ? mx - homeX : 0) - out.x) * wireCfg.follow;
           out.y += ((inR ? my - homeY : 0) - out.y) * wireCfg.follow;
-          handle.style.transform = `translate(${out.x}px, ${out.y}px) scale(${1 + out.act * 0.35})`;
-          handle.style.boxShadow = out.act > 0.02
-            ? `0 0 ${(wireCfg.glow * out.act).toFixed(1)}px ${wireCfg.acc}, 0 0 ${(wireCfg.glow * 0.4 * out.act).toFixed(1)}px ${wireCfg.acc}`
+          const act = Math.max(0, Math.min(1, out.act));
+          const size = 13 + (wireCfg.ps - 13) * act;
+          handle.style.width = `${size.toFixed(1)}px`;
+          handle.style.height = `${size.toFixed(1)}px`;
+          handle.style.borderRadius = '999px';
+          handle.style.opacity = String(0.55 + 0.45 * act);
+          handle.style.background = act > 0.25 ? wireCfg.acc : 'transparent';
+          handle.style.border = act > 0.25 ? '0' : `1.5px solid ${wireCfg.acc}`;
+          handle.style.transform = `translate(${out.x.toFixed(2)}px, ${out.y.toFixed(2)}px)`;
+          handle.style.boxShadow = act > 0.05
+            ? `0 0 ${(wireCfg.glow * act).toFixed(1)}px ${wireCfg.acc}, 0 0 ${(wireCfg.glow * 0.4 * act).toFixed(1)}px ${wireCfg.acc}`
             : '';
           handle.style.cursor = inR ? 'crosshair' : '';
+          handle.dataset.active = act > 0.25 ? '1' : '0';
         }
+      } else if (!atRest) {
+        atRest = true;
+        op = 0;
+        out.act = 0;
+        out.x = 0;
+        out.y = 0;
+        for (const row of rows) {
+          row.style.opacity = '0';
+          row.style.transform = 'translate(14px, 0)';
+          row.style.pointerEvents = 'none';
+        }
+        applyRest();
       }
 
       raf = requestAnimationFrame(tick);
