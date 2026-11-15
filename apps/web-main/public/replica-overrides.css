@@ -598,7 +598,7 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   position:absolute;inset:0;
   display:flex;align-items:center;justify-content:center;
   font-size:11px;line-height:1;font-weight:600;
-  color:var(--wire-acc,#e0409a);
+  color:#fff;
   pointer-events:none;
 }
 .react-flow__handle-right[data-active='1']::after{display:none}
@@ -617,6 +617,22 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   z-index:6;
   transform:translate(-50%,-50%);
   will-change:transform,opacity;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+/* 实例里那个圆点中间有个「+」 */
+.wire-follow-dot::after{
+  content:'+';
+  font-size:12px;
+  line-height:1;
+  font-weight:700;
+  color:#fff;
+  pointer-events:none;
+}
+/* 静止的「+」圈：比原来大一点，带一圈淡光晕，别再是根细线 */
+.react-flow__handle-right{
+  box-shadow:0 0 6px color-mix(in srgb, var(--wire-acc,#e0409a) 55%, transparent);
 }
 /* 左侧端口平时也留着，只是压暗；靠近才提亮并磁吸 */
 .generator-input-row{opacity:.35;transition:opacity .12s linear}

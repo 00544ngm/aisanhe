@@ -87,13 +87,13 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
     /** 静止态：端口钉在节点右侧中线，是个细边「+」圈；跟随圆点隐藏 */
     const applyRest = () => {
       if (!handle) return;
-      handle.style.width = '13px';
-      handle.style.height = '13px';
+      handle.style.width = '18px';
+      handle.style.height = '18px';
       handle.style.borderRadius = '999px';
-      handle.style.background = 'transparent';
-      handle.style.border = `1.5px solid ${wireCfg.acc}`;
-      handle.style.opacity = '0.55';
-      handle.style.boxShadow = '';
+      handle.style.background = wireCfg.acc;
+      handle.style.border = '0';
+      handle.style.opacity = '0.9';
+      handle.style.boxShadow = `0 0 12px ${wireCfg.acc}`;
       handle.style.top = '50%';
       handle.style.transform = 'translate(0, -50%)';
       handle.dataset.active = '0';
@@ -148,8 +148,8 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
         if (handle) {
           // 真实 Handle 钉死不动：它就是连线的出发点
           handle.style.cursor = inR ? 'crosshair' : '';
-          handle.style.background = inR ? wireCfg.acc : 'transparent';
-          handle.style.opacity = inR ? '0' : '0.55';
+          handle.style.background = wireCfg.acc;
+          handle.style.opacity = inR ? '0' : '0.9';
           handle.dataset.active = inR ? '1' : '0';
         }
       } else if (!atRest) {
@@ -552,8 +552,8 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
         style={{
           right: -6,
           top: '50%',
-          width: 13,
-          height: 13,
+          width: 18,
+          height: 18,
           transform: 'translate(0, -50%)',
           background: 'transparent',
           border: `1.5px solid ${m.color}`,
