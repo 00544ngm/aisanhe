@@ -123,13 +123,15 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
 
       if (near || op > 0.01 || out.act > 0.01) {
         atRest = false;
-        op += ((inL ? 1 : 0) - op) * wireCfg.fade;
+        op += ((inL ? 1 : 0) - op) * (inL ? wireCfg.fade : wireCfg.fade * 0.55);
         for (let i = 0; i < rows.length; i += 1) {
           const row = rows[i];
           const baseTop = 20 + i * 74.67;
           const off = inL ? clamp((my - baseTop) * wireCfg.mag, -26, 26) : 0;
-          // 显隐交给节点的 hover 状态（CSS data-revealed），这里只管磁吸位移
+          // 显隐完全由「鼠标靠近左侧」驱动：不碰节点也会出现，离开才淡出
+          row.style.opacity = String(op);
           row.style.transform = `translate(0, ${off}px)`;
+          row.style.pointerEvents = op > 0.2 ? 'auto' : 'none';
         }
 
         if (dotRef.current) {
@@ -138,11 +140,10 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           out.x += ((inR ? mx - (W + 4) : 0) - out.x) * wireCfg.follow;
           out.y += ((inR ? my - H / 2 : 0) - out.y) * wireCfg.follow;
           const act = Math.max(0, Math.min(1, out.act));
-          // 只有在「已经按住拖拽」时才让圆点跟着鼠标跑；
-          // 平时它必须钉在端口上，否则用户按不到、连不出线。
-          const showDot = wireDragging.live ? act : 0;
+          // 靠近就让圆点跟着鼠标走（还没按下去也跟）
+          const showDot = act;
           dot.style.opacity = String(showDot);
-          dot.style.transform = `translate(calc(-50% + ${(wireDragging.live ? out.x : 0).toFixed(1)}px), calc(-50% + ${(wireDragging.live ? out.y : 0).toFixed(1)}px))`;
+          dot.style.transform = `translate(calc(-50% + ${out.x.toFixed(1)}px), calc(-50% + ${out.y.toFixed(1)}px))`;
           dot.style.boxShadow = showDot > 0.05
             ? `0 0 ${(wireCfg.glow * showDot).toFixed(1)}px ${wireCfg.acc}, 0 0 ${(wireCfg.glow * 0.4 * showDot).toFixed(1)}px ${wireCfg.acc}`
             : 'none';
@@ -166,6 +167,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
         out.y = 0;
         for (const row of rows) {
           row.style.transform = 'translate(0, 0)';
+          row.style.opacity = '0';
         }
         applyRest();
       }
@@ -547,7 +549,24 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
 
       {/* 右侧输出口：真实 Handle 钉死在节点中线（连线的出发点），
           跟随鼠标的是一个独立圆点图层，不参与 React Flow 的锚点计算。 */}
-      <div ref={dotRef} className="wire-follow-dot" aria-hidden="true" />
+      <div
+        ref={dotRef}
+        className="wire-follow-dot"
+        aria-hidden="true"
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const r = dotRef.current?.getBoundingClientRect();
+          window.dispatchEvent(new CustomEvent('wire-drag-start', {
+            detail: {
+              nodeId: String(id),
+              handleId: 'out-0',
+              x: r ? r.left + r.width / 2 : e.clientX,
+              y: r ? r.top + r.height / 2 : e.clientY,
+            },
+          }));
+        }}
+      />
       <Handle
         id="out-0"
         type="source"

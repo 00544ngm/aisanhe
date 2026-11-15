@@ -153,6 +153,19 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
   }, []);
 
   React.useEffect(() => {
+    // 从「跟随圆点」上按下 → 直接进入连线，线从圆点当前的位置开始
+    const onStart = (e: Event) => {
+      const d = (e as CustomEvent).detail as { nodeId: string; handleId: string; x: number; y: number };
+      if (!d?.nodeId) return;
+      setPending({ nodeId: d.nodeId, handleId: d.handleId, type: 'source', sx: d.x, sy: d.y, at: Date.now() });
+      setCursorXY({ x: d.x, y: d.y });
+      wireDragging.live = true;
+    };
+    window.addEventListener('wire-drag-start', onStart as EventListener);
+    return () => window.removeEventListener('wire-drag-start', onStart as EventListener);
+  }, []);
+
+  React.useEffect(() => {
     if (!pending) return;
     const onMove = (e: PointerEvent) => setCursorXY({ x: e.clientX, y: e.clientY });
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPending(null); };
@@ -166,31 +179,53 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
 
   React.useEffect(() => {
     if (!pending) return;
-    const onClick = (e: MouseEvent) => {
-      // 起线的那一次点击本身不能算落点，否则刚出现就被自己取消了
-      if (Date.now() - pending.at < 300) return;
-      const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-      const h = el?.closest('.react-flow__handle') as HTMLElement | null;
-      if (!h) { setPending(null); return; }
-      e.stopPropagation();
-      e.preventDefault();
+    const complete = (clientX: number, clientY: number) => {
+      const h = (document.elementFromPoint(clientX, clientY) as HTMLElement | null)
+        ?.closest('.react-flow__handle') as HTMLElement | null;
+      if (!h) return false;
       const nodeId = h.getAttribute('data-nodeid')
         || (h.closest('.react-flow__node') as HTMLElement | null)?.getAttribute('data-id')
         || '';
       const handleId = h.getAttribute('data-handleid') || '';
       const isSource = h.getAttribute('data-handlepos') === 'right';
-      if (!nodeId) { setPending(null); return; }
+      if (!nodeId) return false;
       if (pending.type === 'source') {
-        if (isSource) { setPending(null); return; }
+        if (isSource) { setPending(null); return true; }
         onConnectRef.current?.({ source: pending.nodeId, sourceHandle: pending.handleId, target: nodeId, targetHandle: handleId } as Connection);
       } else {
-        if (!isSource) { setPending(null); return; }
+        if (!isSource) { setPending(null); return true; }
         onConnectRef.current?.({ source: nodeId, sourceHandle: handleId, target: pending.nodeId, targetHandle: pending.handleId } as Connection);
       }
       setPending(null);
+      return true;
     };
+
+    // 松手就落在端口上 → 直接连上（按住拖的语义）
+    const onUp = (e: PointerEvent) => {
+      if (Date.now() - pending.at < 300) return;
+      if (complete(e.clientX, e.clientY)) {
+        e.stopPropagation();
+        e.preventDefault();
+        wireDragging.live = false;
+      }
+    };
+    // 点一下（起线后再点目标）→ 同样落点
+    const onClick = (e: MouseEvent) => {
+      if (Date.now() - pending.at < 300) return;
+      if (complete(e.clientX, e.clientY)) {
+        e.stopPropagation();
+        e.preventDefault();
+        return;
+      }
+      // 点在空白处：取消
+      setPending(null);
+    };
+    document.addEventListener('pointerup', onUp, true);
     document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
+    return () => {
+      document.removeEventListener('pointerup', onUp, true);
+      document.removeEventListener('click', onClick, true);
+    };
   }, [pending]);
 
   React.useEffect(() => {
