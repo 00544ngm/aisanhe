@@ -113,7 +113,17 @@ export function createGenerateRouter(ctx) {
 
     if (projectId) {
       const project = (await q('SELECT id FROM projects WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL', [projectId, user.id])).rows[0];
-      if (!project) return { status: 404, body: { error: '项目不存在' } };
+      // 本地/历史可能带着已不存在的项目 ID：不硬失败，补建一个占位项目，
+      // 这样既不会 404 掉整次生成，也不会让后续写入撞外键。
+      if (!project) {
+        try {
+          await q(
+            `INSERT INTO projects (id, user_id, name, created_at, updated_at)
+             VALUES ($1, $2, $3, now(), now()) ON CONFLICT (id) DO NOTHING`,
+            [projectId, user.id, '未命名项目'],
+          );
+        } catch { /* 建不出来也不能挡住生成 */ }
+      }
     }
 
     const idem = idempotencyKey || null;
