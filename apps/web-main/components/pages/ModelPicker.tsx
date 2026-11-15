@@ -27,6 +27,14 @@ const DEFAULT_MODELS: ModelOption[] = [
 
 const FILTERS = ['全部服务商', '特性', '适用于', '默认'];
 
+/**
+ * 模型选择器：（历史组件，当前未接线）
+ *
+ * ⚠️ 生成页实际生效的是 GenerateControls.tsx 里的 makePicker()（原生 DOM 版：
+ *    搜索 / 服务商 / 特性 / 类型 / 排序 / 键盘上下 / 焦点归还）。
+ *    本文件 + replica-overrides.css 里的 .mp-overlay/.mp-dialog 那套样式目前没有任何引用，
+ *    保留只作样式参考；要做新页面时优先复用 makePicker，别再起第三套。
+ */
 export function ModelPicker({
   initial = 'Grok Imagine',
   models = DEFAULT_MODELS,

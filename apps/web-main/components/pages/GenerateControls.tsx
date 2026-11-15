@@ -100,12 +100,14 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       button.append(valueEl, caret);
       host.replaceChildren(button);
 
-      let options: Array<{ label: string; value: string; price?: string }> = [];
+      let options: Array<{ label: string; value: string; price?: string; tags?: string[]; kind?: string }> = [];
       let current = '';
       let panel: HTMLDivElement | null = null;
       let backdrop: HTMLDivElement | null = null;
       let query = '';
       let filterProvider = '';
+      let filterFeat = '';
+      let filterKind = '';
       let sortMode = '';
 
       const onViewportChange = (event: Event) => {
@@ -130,16 +132,20 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         tip.style.top = `${Math.max(8, top)}px`;
         tip.style.left = `${Math.max(8, Math.min(rowRect.left, window.innerWidth - tipRect.width - 8))}px`;
       };
-      const close = () => {
+      const close = (restoreFocus = false) => {
         hideTip();
+        const hadFocus = Boolean(panel && panel.contains(document.activeElement));
         if (panel) panel.remove();
         if (backdrop) backdrop.remove();
         panel = null;
         backdrop = null;
         query = '';
+        filterFeat = '';
+        filterKind = '';
         button.setAttribute('aria-expanded', 'false');
         window.removeEventListener('scroll', onViewportChange, true);
         window.removeEventListener('resize', onViewportChange);
+        if (restoreFocus || hadFocus) button.focus({ preventScroll: true });
       };
       const renderRows = () => {
         if (!panel) return;
@@ -148,9 +154,21 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
           const m = /^(GPT|Grok|Seedream|Nano|Kling|Sora|Veo|Flux|Midjourney|Banana|香蕉|可灵|即梦)/i.exec(label.trim());
           return m ? m[1] : '其他';
         };
+        // 特性筛选：目录里 capabilities 是 text-to-image / images-to-image / mixed-to-video 这类技术标签，
+        // 名称里还带着 Fast / Turbo / Pro 之类的版本词，两边一起匹配才对得上用户看到的「参考图 / 快速 / 高清」
+        const featMatch = (tags?: string[], label = '') => {
+          if (!filterFeat) return true;
+          const text = `${(tags ?? []).join(' ')} ${label}`.toLowerCase();
+          if (filterFeat === '参考图') return /to-image|image-to|images-to|reference|refer|参考|图生/.test(text);
+          if (filterFeat === '快速') return /fast|turbo|lite|flash|快速/.test(text);
+          if (filterFeat === '高清') return /4k|2k|\bhd\b|pro|upscale|超分|高清/.test(text);
+          return text.includes(filterFeat.toLowerCase());
+        };
         let visible = options.slice();
         if (query) visible = visible.filter((o) => o.label.toLowerCase().includes(query));
         if (filterProvider) visible = visible.filter((o) => guessProvider(o.label) === filterProvider);
+        if (filterFeat) visible = visible.filter((o) => featMatch(o.tags, o.label));
+        if (filterKind) visible = visible.filter((o) => (o.kind || '') === filterKind);
         const priceNum = (p?: string) => {
           const m = p ? /([\d.]+)/.exec(p) : null;
           return m ? Number(m[1]) : 0;
@@ -162,7 +180,14 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
           const row = document.createElement('div');
           row.className = 'mp-picker-row';
           row.setAttribute('role', 'option');
+          row.tabIndex = -1;
           row.setAttribute('aria-selected', String(option.value === current));
+          row.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              row.click();
+            }
+          });
           const price = document.createElement('span');
           price.className = 'mp-picker-price';
           price.textContent = option.price || '';
@@ -228,11 +253,16 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         const featSel = document.createElement('select');
         featSel.className = 'mp-modal-filter';
         ['全部特性', '参考图', '快速', '高清'].forEach((f) => featSel.appendChild(new Option(f, f === '全部特性' ? '' : f)));
+        featSel.addEventListener('change', () => { filterFeat = featSel.value; renderRows(); });
         head.appendChild(featSel);
 
         const typeSel = document.createElement('select');
         typeSel.className = 'mp-modal-filter';
         ['全部类型', '图片', '视频', '音频'].forEach((t) => typeSel.appendChild(new Option(t, t === '全部类型' ? '' : t)));
+        typeSel.addEventListener('change', () => {
+          filterKind = typeSel.value === '图片' ? 'image' : typeSel.value === '视频' ? 'video' : typeSel.value === '音频' ? 'audio' : '';
+          renderRows();
+        });
         head.appendChild(typeSel);
 
         const sortSel = document.createElement('select');
@@ -253,6 +283,22 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         document.body.appendChild(panel);
         button.setAttribute('aria-expanded', 'true');
         window.addEventListener('resize', onViewportChange);
+        // 打开时把当前选中项滚进可视区：模型多的时候不至于看不见自己选的是哪个
+        const selectedRow = list.querySelector<HTMLElement>('.mp-picker-row[aria-selected="true"]');
+        if (selectedRow) selectedRow.scrollIntoView({ block: 'nearest' });
+        // ↑↓ / Home / End 在面板内移动焦点，Enter 交给行自己的处理
+        panel.addEventListener('keydown', (event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return;
+          const rows = [...list.querySelectorAll<HTMLElement>('.mp-picker-row')];
+          if (!rows.length) return;
+          event.preventDefault();
+          const at = rows.indexOf(document.activeElement as HTMLElement);
+          const next = event.key === 'Home' ? 0
+            : event.key === 'End' ? rows.length - 1
+              : at < 0 ? (event.key === 'ArrowDown' ? 0 : rows.length - 1)
+                : Math.min(rows.length - 1, Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1)));
+          rows[next]?.focus();
+        });
         search.focus();
       };
       button.addEventListener('click', (event) => { event.preventDefault(); open(); });
@@ -262,12 +308,12 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         if (panel.contains(target) || button.contains(target)) return;
         close();
       };
-      const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
+      const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(true); };
       document.addEventListener('mousedown', onDocDown, true);
       document.addEventListener('keydown', onKey);
       return {
         element: button,
-        setOptions: (next: Array<{ label: string; value: string; price?: string }>, value: string) => {
+        setOptions: (next: Array<{ label: string; value: string; price?: string; tags?: string[]; kind?: string }>, value: string) => {
           const signature = JSON.stringify(next);
           if (button.dataset.signature !== signature) {
             options = next;
@@ -320,13 +366,22 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
     const syncLabels = () => {
       const model = currentModel();
       modelPicker.setOptions(modelsForTab()
-        .map((item) => ({
-          // 去掉目录里的内部 id（wp_xxx / image-3 之类），界面上只留可读名称
-          label: String(item.name || item.id).replace(/\s*[（(]\s*[a-z0-9][a-z0-9._-]{1,40}\s*[)）]\s*$/i, ''),
-          price: `${item.priceCredits ?? 0} 元宝`,
-          value: item.id,
-          credits: Number(item.priceCredits ?? 0),
-        }))
+        .map((item) => {
+          const caps = (item.capabilities ?? []).join(' ');
+          const kind = /audio|music|voice|speech|tts/i.test(caps)
+            ? 'audio'
+            : /video/i.test(caps)
+              ? 'video'
+              : 'image';          return {
+            // 去掉目录里的内部 id（wp_xxx / image-3 之类），界面上只留可读名称
+            label: String(item.name || item.id).replace(/\s*[（(]\s*[a-z0-9][a-z0-9._-]{1,40}\s*[)）]\s*$/i, ''),
+            price: `${item.priceCredits ?? 0} 元宝`,
+            value: item.id,
+            tags: item.capabilities ?? [],
+            kind,
+            credits: Number(item.priceCredits ?? 0),
+          };
+        })
         .sort((a, b) => a.credits - b.credits)
         .map(({ credits: _credits, ...option }) => option), model.id);
       window.__currentModelId = model.id;
