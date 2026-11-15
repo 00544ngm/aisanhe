@@ -43,6 +43,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
   const update = React.useContext(NodeUpdateContext);
   const onNodeAction = React.useContext(NodeActionContext);
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const dotRef = React.useRef<HTMLDivElement>(null);
   const { screenToFlowPosition } = useReactFlow();
 
   const push = (patch: Record<string, unknown>) => {
@@ -83,7 +84,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
     // 元素在首帧后才稳定，下一帧再取一次
     let atRest = false;
 
-    /** 静止态：小细边「+」圈，不是实心大圆点 */
+    /** 静止态：端口钉在节点右侧中线，是个细边「+」圈；跟随圆点隐藏 */
     const applyRest = () => {
       if (!handle) return;
       handle.style.width = '13px';
@@ -94,9 +95,13 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
       handle.style.opacity = '0.55';
       handle.style.boxShadow = '';
       handle.style.top = '50%';
-      handle.style.transform = 'translate(0, calc(-50% + 0px))';
+      handle.style.transform = 'translate(0, -50%)';
       handle.dataset.active = '0';
-      wireOutFlow.live = false;
+      if (dotRef.current) {
+        dotRef.current.style.opacity = '0';
+        dotRef.current.style.boxShadow = 'none';
+        dotRef.current.style.transform = 'translate(-50%, -50%)';
+      }
     };
 
     const collect = () => {
@@ -128,34 +133,24 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           row.style.pointerEvents = op > 0.35 ? 'auto' : 'none';
         }
 
-        if (handle) {
-          const homeX = W - 6;
-          const homeY = H / 2;
+        if (dotRef.current) {
+          const dot = dotRef.current;
           out.act += ((inR ? 1 : 0) - out.act) * 0.2;
-          out.x += ((inR ? mx - homeX : 0) - out.x) * wireCfg.follow;
-          out.y += ((inR ? my - homeY : 0) - out.y) * wireCfg.follow;
+          out.x += ((inR ? mx - (W + 4) : 0) - out.x) * wireCfg.follow;
+          out.y += ((inR ? my - H / 2 : 0) - out.y) * wireCfg.follow;
           const act = Math.max(0, Math.min(1, out.act));
-          const size = 13 + (wireCfg.ps - 13) * act;
-          handle.style.width = `${size.toFixed(1)}px`;
-          handle.style.height = `${size.toFixed(1)}px`;
-          handle.style.borderRadius = '999px';
-          handle.style.opacity = String(0.55 + 0.45 * act);
-          handle.style.background = act > 0.25 ? wireCfg.acc : 'transparent';
-          handle.style.border = act > 0.25 ? '0' : `1.5px solid ${wireCfg.acc}`;
-          handle.style.top = '50%';
-          handle.style.transform = `translate(${out.x.toFixed(2)}px, calc(-50% + ${out.y.toFixed(2)}px))`;
-          handle.style.boxShadow = act > 0.05
+          dot.style.opacity = String(act);
+          dot.style.transform = `translate(calc(-50% + ${out.x.toFixed(1)}px), calc(-50% + ${out.y.toFixed(1)}px))`;
+          dot.style.boxShadow = act > 0.05
             ? `0 0 ${(wireCfg.glow * act).toFixed(1)}px ${wireCfg.acc}, 0 0 ${(wireCfg.glow * 0.4 * act).toFixed(1)}px ${wireCfg.acc}`
-            : '';
+            : 'none';
+        }
+        if (handle) {
+          // 真实 Handle 钉死不动：它就是连线的出发点
           handle.style.cursor = inR ? 'crosshair' : '';
-          handle.dataset.active = act > 0.25 ? '1' : '0';
-
-          // 把圆点当前的中心换算成流坐标，供连线组件使用（线要落在圆点上）
-          const hr = handle.getBoundingClientRect();
-          const p = screenToFlowPosition({ x: hr.left + hr.width / 2, y: hr.top + hr.height / 2 });
-          wireOutFlow.x = p.x;
-          wireOutFlow.y = p.y;
-          wireOutFlow.live = true;
+          handle.style.background = inR ? wireCfg.acc : 'transparent';
+          handle.style.opacity = inR ? '0' : '0.55';
+          handle.dataset.active = inR ? '1' : '0';
         }
       } else if (!atRest) {
         atRest = true;
@@ -164,9 +159,9 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
         out.x = 0;
         out.y = 0;
         for (const row of rows) {
-          row.style.opacity = '0';
-          row.style.transform = 'translate(14px, 0)';
-          row.style.pointerEvents = 'none';
+          row.style.opacity = '0.35';
+          row.style.transform = 'translate(0, 0)';
+          row.style.pointerEvents = 'auto';
         }
         applyRest();
       }
@@ -546,13 +541,23 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           </div>
         )}
 
-      {/* 右侧输出口 */}
+      {/* 右侧输出口：真实 Handle 钉死在节点中线（连线的出发点），
+          跟随鼠标的是一个独立圆点图层，不参与 React Flow 的锚点计算。 */}
+      <div ref={dotRef} className="wire-follow-dot" aria-hidden="true" />
       <Handle
         id="out-0"
         type="source"
         position={Position.Right}
         className="nodrag nopan"
-        style={{ right: -6, top: 22, width: 10, height: 10, background: m.color, border: '2px solid #12161c' }}
+        style={{
+          right: -6,
+          top: '50%',
+          width: 13,
+          height: 13,
+          transform: 'translate(0, -50%)',
+          background: 'transparent',
+          border: `1.5px solid ${m.color}`,
+        }}
       />
     </div>
   );

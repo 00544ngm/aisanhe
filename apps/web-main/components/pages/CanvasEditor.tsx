@@ -20,7 +20,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { AdminSelect } from './AdminSelect';
 import { CanvasIntroParticles } from './CanvasIntroParticles';
-import { wireCfg, wireOutFlow, wirePointer } from './canvas-editor/wire-state';
+import { wireCfg, wirePointer } from './canvas-editor/wire-state';
 import type { ParticleConfig } from './particle-assets';
 import { CANVAS_CSS } from './canvas-editor/style';
 import {
@@ -1863,10 +1863,7 @@ export function CanvasEditor(props: Props) {
 function WireConnectionLine(props: {
   fromX: number; fromY: number; toX: number; toY: number;
 }) {
-  const { fromX, fromY } = props;
-  // 终点用「跟随圆点」的实时位置，保证线头贴着圆点，而不是飘在鼠标上
-  const toX = wireOutFlow.live ? wireOutFlow.x : props.toX;
-  const toY = wireOutFlow.live ? wireOutFlow.y : props.toY;
+  const { fromX, fromY, toX, toY } = props;
   const bend = Math.max(40, Math.abs(toX - fromX) * 0.5);
   const d = `M ${fromX},${fromY} C ${fromX + bend},${fromY} ${toX - bend},${toY} ${toX},${toY}`;
   return (

@@ -602,3 +602,21 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   pointer-events:none;
 }
 .react-flow__handle-right[data-active='1']::after{display:none}
+
+/* ---------- 跟随圆点（纯视觉层，不参与 React Flow 锚点） ---------- */
+.wire-follow-dot{
+  position:absolute;
+  right:-6px;
+  top:50%;
+  width:var(--wire-port,20px);
+  height:var(--wire-port,20px);
+  border-radius:999px;
+  background:var(--wire-acc,#e0409a);
+  opacity:0;
+  pointer-events:none;
+  z-index:6;
+  transform:translate(-50%,-50%);
+  will-change:transform,opacity;
+}
+/* 左侧端口平时也留着，只是压暗；靠近才提亮并磁吸 */
+.generator-input-row{opacity:.35;transition:opacity .12s linear}
