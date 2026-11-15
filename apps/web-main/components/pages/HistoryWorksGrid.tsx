@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { showToast } from '@/components/app/Toast';
+import { askConfirm } from '@/lib/dialog';
 
 type Gen = {
   id: string;
@@ -25,6 +27,33 @@ const fmtTime = (iso?: string) => (iso ? String(iso).replace('T', ' ').slice(0, 
  */
 export function HistoryWorksGrid({ works }: { works: Gen[] }) {
   const [active, setActive] = React.useState<Gen | null>(null);
+  const [removed, setRemoved] = React.useState<string[]>([]);
+  const [removing, setRemoving] = React.useState(false);
+  const list = works.filter((g) => !removed.includes(g.id));
+
+  // 预览里直接删：DELETE /api/user/history（软删 → 我的资产 / 废纸篓可恢复）
+  const removeActive = async () => {
+    if (!active || removing) return;
+    if (!(await askConfirm('把这个作品移入废纸篓？可在「我的资产 → 废纸篓」恢复。'))) return;
+    setRemoving(true);
+    const id = active.id;
+    try {
+      const res = await fetch('/api/user/history', {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ generationIds: [id] }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      setRemoved((current) => [...current, id]);
+      setActive(null);
+      showToast('已移入废纸篓');
+    } catch (e) {
+      showToast(`删除失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   React.useEffect(() => {
     if (!active) return;
@@ -35,15 +64,15 @@ export function HistoryWorksGrid({ works }: { works: Gen[] }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [active]);
 
-  if (!works.length) return null;
+  if (!list.length) return null;
 
   return (
     <section aria-label="最近作品" style={{ marginTop: 22 }}>
       <h2 style={{ fontSize: 15, fontWeight: 500, margin: '0 0 12px', color: 'var(--text-primary, #111)' }}>
-        最近作品（{works.length}）
+        最近作品（{list.length}）
       </h2>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12 }}>
-        {works.map((g) => {
+        {list.map((g) => {
           const isVideo =
             String(g.outputType || '').includes('video') || /\.(mp4|mov|webm)$/i.test(g.resultUrl || '');
           return (
@@ -156,6 +185,16 @@ export function HistoryWorksGrid({ works }: { works: Gen[] }) {
               <span style={{ flex: 1, minWidth: 160, fontSize: 12, color: 'var(--text-secondary, #6b7280)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {active.prompt || active.model || active.id}
               </span>
+              <button
+                type="button"
+                onClick={() => void removeActive()}
+                disabled={removing}
+                aria-label="删除"
+                title="移入废纸篓"
+                style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid #8a3a3a', background: 'transparent', color: '#c62828', fontSize: 12, cursor: removing ? 'not-allowed' : 'pointer', opacity: removing ? 0.6 : 1 }}
+              >
+                {removing ? '删除中…' : '删除'}
+              </button>
               {active.resultUrl ? (
                 <>
                   <a

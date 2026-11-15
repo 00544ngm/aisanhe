@@ -538,17 +538,51 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
         : null}
 
       {preview && typeof document !== 'undefined'
-        ? createPortal(<PreviewLayer item={preview} onClose={() => setPreview(null)} />, document.body)
+        ? createPortal(
+            <PreviewLayer
+              item={preview}
+              onClose={() => setPreview(null)}
+              onDeleted={(id) => {
+                setItems((current) => current.filter((g) => g.id !== id));
+                setTotal((current) => Math.max(0, current - 1));
+              }}
+            />,
+            document.body,
+          )
         : null}
     </div>
   );
 }
 
 /** 点击作品后的站内预览：图片/视频/音频都在当前页放大查看，不再新开一个裸文件标签页。 */
-function PreviewLayer({ item, onClose }: { item: Gen; onClose: () => void }) {
+function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => void; onDeleted?: (id: string) => void }) {
   const media = item.resultUrl || item.thumbUrl || '';
   const isVideo = String(item.type) === 'video' || /\.(mp4|webm|mov)$/i.test(media);
   const isAudio = String(item.type) === 'audio';
+  const [removing, setRemoving] = React.useState(false);
+
+  // 预览里直接删：和批量删除走同一个接口（软删 → 我的资产 / 废纸篓可恢复）
+  const removeOne = async () => {
+    if (removing) return;
+    if (!(await askConfirm('把这个作品移入废纸篓？可在「我的资产 → 废纸篓」恢复。'))) return;
+    setRemoving(true);
+    try {
+      const res = await fetch('/api/user/history', {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ generationIds: [item.id] }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      showToast('已移入废纸篓');
+      onClose();
+      onDeleted?.(item.id);
+    } catch (e) {
+      showToast(`删除失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -601,6 +635,16 @@ function PreviewLayer({ item, onClose }: { item: Gen; onClose: () => void }) {
           <span style={{ fontSize: 12.5, color: 'var(--text-secondary, #9ca3af)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
             {item.model || '作品'} · {formatTime(item.createdAt)}
           </span>
+          <button
+            type="button"
+            onClick={() => void removeOne()}
+            disabled={removing}
+            aria-label="删除"
+            title="移入废纸篓"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: '#ff8787', background: 'transparent', border: '1px solid #8a3a3a', cursor: removing ? 'not-allowed' : 'pointer', opacity: removing ? 0.6 : 1 }}
+          >
+            {removing ? '删除中…' : '删除'}
+          </button>
           {media && !isVideo && !isAudio ? (
             <button
               type="button"
