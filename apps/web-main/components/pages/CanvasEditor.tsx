@@ -20,7 +20,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { AdminSelect } from './AdminSelect';
 import { CanvasIntroParticles } from './CanvasIntroParticles';
-import { wireCfg, wirePointer } from './canvas-editor/wire-state';
+import { wireCfg, wireDragging, wirePointer } from './canvas-editor/wire-state';
 import type { ParticleConfig } from './particle-assets';
 import { CANVAS_CSS } from './canvas-editor/style';
 import {
@@ -1386,6 +1386,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
               nodes={rfNodes}
               edges={rfEdges}
               connectionLineComponent={WireConnectionLine}
+              onConnectStart={() => { wireDragging.live = true; }}
+              onConnectEnd={() => { wireDragging.live = false; }}
               style={{
                 background: '#0b0e12',
                 ['--wire-acc' as string]: wireCfg.acc,

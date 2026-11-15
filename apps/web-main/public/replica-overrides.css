@@ -634,5 +634,4 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 .react-flow__handle-right{
   box-shadow:0 0 6px color-mix(in srgb, var(--wire-acc,#e0409a) 55%, transparent);
 }
-/* 左侧端口平时也留着，只是压暗；靠近才提亮并磁吸 */
-.generator-input-row{opacity:.35;transition:opacity .12s linear}
+/* 左侧端口的显隐仍交给节点 hover（data-revealed），这里不再强制压暗 */

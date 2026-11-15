@@ -10,7 +10,7 @@
  */
 import React from 'react';
 import { Handle, Position, MarkerType } from '@xyflow/react';
-import { wireCfg, wireOutFlow, wirePointer } from './wire-state';
+import { wireCfg, wireDragging, wirePointer } from './wire-state';
 import { useReactFlow } from '@xyflow/react';
 import type { Node, Edge, NodeProps } from '@xyflow/react';
 import {
@@ -90,10 +90,10 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
       handle.style.width = '18px';
       handle.style.height = '18px';
       handle.style.borderRadius = '999px';
-      handle.style.background = wireCfg.acc;
-      handle.style.border = '0';
+      handle.style.background = 'rgba(12,15,18,.55)';
+      handle.style.border = `1.5px solid ${wireCfg.acc}`;
       handle.style.opacity = '0.9';
-      handle.style.boxShadow = `0 0 12px ${wireCfg.acc}`;
+      handle.style.boxShadow = `0 0 6px ${wireCfg.acc}`;
       handle.style.top = '50%';
       handle.style.transform = 'translate(0, -50%)';
       handle.dataset.active = '0';
@@ -128,9 +128,8 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           const row = rows[i];
           const baseTop = 20 + i * 74.67;
           const off = inL ? clamp((my - baseTop) * wireCfg.mag, -26, 26) : 0;
-          row.style.opacity = String(op);
-          row.style.transform = `translate(${(1 - op) * 14}px, ${off}px)`;
-          row.style.pointerEvents = op > 0.35 ? 'auto' : 'none';
+          // 显隐交给节点的 hover 状态（CSS data-revealed），这里只管磁吸位移
+          row.style.transform = `translate(0, ${off}px)`;
         }
 
         if (dotRef.current) {
@@ -139,17 +138,24 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           out.x += ((inR ? mx - (W + 4) : 0) - out.x) * wireCfg.follow;
           out.y += ((inR ? my - H / 2 : 0) - out.y) * wireCfg.follow;
           const act = Math.max(0, Math.min(1, out.act));
-          dot.style.opacity = String(act);
-          dot.style.transform = `translate(calc(-50% + ${out.x.toFixed(1)}px), calc(-50% + ${out.y.toFixed(1)}px))`;
-          dot.style.boxShadow = act > 0.05
-            ? `0 0 ${(wireCfg.glow * act).toFixed(1)}px ${wireCfg.acc}, 0 0 ${(wireCfg.glow * 0.4 * act).toFixed(1)}px ${wireCfg.acc}`
+          // 只有在「已经按住拖拽」时才让圆点跟着鼠标跑；
+          // 平时它必须钉在端口上，否则用户按不到、连不出线。
+          const showDot = wireDragging.live ? act : 0;
+          dot.style.opacity = String(showDot);
+          dot.style.transform = `translate(calc(-50% + ${(wireDragging.live ? out.x : 0).toFixed(1)}px), calc(-50% + ${(wireDragging.live ? out.y : 0).toFixed(1)}px))`;
+          dot.style.boxShadow = showDot > 0.05
+            ? `0 0 ${(wireCfg.glow * showDot).toFixed(1)}px ${wireCfg.acc}, 0 0 ${(wireCfg.glow * 0.4 * showDot).toFixed(1)}px ${wireCfg.acc}`
             : 'none';
         }
         if (handle) {
-          // 真实 Handle 钉死不动：它就是连线的出发点
-          handle.style.cursor = inR ? 'crosshair' : '';
-          handle.style.background = wireCfg.acc;
-          handle.style.opacity = inR ? '0' : '0.9';
+          // 端口始终可见、可拖：它是唯一能起连线的元素
+          handle.style.cursor = 'crosshair';
+          handle.style.background = inR ? wireCfg.acc : 'rgba(12,15,18,.55)';
+          handle.style.opacity = '0.9';
+          handle.style.boxShadow = inR
+            ? `0 0 ${wireCfg.glow}px ${wireCfg.acc}, 0 0 ${wireCfg.glow * 0.4}px ${wireCfg.acc}`
+            : `0 0 10px ${wireCfg.acc}`;
+          handle.style.transform = `translate(0, -50%) scale(${inR ? 1.15 : 1})`;
           handle.dataset.active = inR ? '1' : '0';
         }
       } else if (!atRest) {
@@ -159,9 +165,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
         out.x = 0;
         out.y = 0;
         for (const row of rows) {
-          row.style.opacity = '0.35';
           row.style.transform = 'translate(0, 0)';
-          row.style.pointerEvents = 'auto';
         }
         applyRest();
       }

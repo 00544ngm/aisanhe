@@ -2,6 +2,9 @@
 // 放在模块级是为了避免每帧通过 React state 触发重渲染。
 export const wirePointer = { cx: -99999, cy: -99999 };
 
+/** 是否正在拖拽连线（由画布的 onConnectStart/onConnectEnd 维护）。 */
+export const wireDragging = { live: false };
+
 /** 输出口圆点的实时位置（流坐标），拖拽连线时线要画到这儿，而不是画到鼠标。 */
 export const wireOutFlow = { x: 0, y: 0, live: false };
 
