@@ -711,3 +711,15 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 .mp-modal-filter:hover{border-color:rgba(255,255,255,.28)}
 .mp-modal-head{flex-wrap:nowrap;overflow:hidden}
 .mp-modal-head .mp-modal-search{min-width:120px}
+
+/* ---------- 图片马赛克显现 ---------- */
+.mosaic-frame{position:relative;display:block;overflow:hidden;background:rgba(255,255,255,.04)}
+.mosaic-frame>.mosaic-skeleton{
+  position:absolute;inset:0;
+  background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.05) 70%);
+  background-size:200% 100%;
+  animation:mosaic-shimmer 1.2s linear infinite;
+}
+@keyframes mosaic-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.mosaic-canvas,.mosaic-real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.mosaic-canvas{image-rendering:pixelated}
