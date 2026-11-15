@@ -29,6 +29,9 @@ export function MosaicImage({
   React.useEffect(() => {
     setReady(false);
     setLoaded(false);
+    // 兜底：图片迟迟不 onLoad（缓存/失败）也要在 2.5s 后显示出来
+    const t = window.setTimeout(() => setReady(true), 2500);
+    return () => window.clearTimeout(t);
   }, [src]);
 
   const handleLoad = () => {
@@ -74,7 +77,7 @@ export function MosaicImage({
         alt={alt}
         onLoad={handleLoad}
         onError={() => setReady(true)}
-        style={{ display: 'none' }}
+        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
       />
       {loaded && !ready ? <canvas ref={canvasRef} className="mosaic-canvas" aria-hidden="true" /> : null}
       {ready ? <img src={src} alt={alt} className="mosaic-real" /> : null}
