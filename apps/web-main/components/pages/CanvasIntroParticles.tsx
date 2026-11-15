@@ -65,6 +65,7 @@ export function CanvasIntroParticles({
     let mx = -9999;
     let my = -9999;
     let started = 0;
+    let cycleEnd = 0;
     let raf = 0;
     let dead = false;
 
@@ -258,6 +259,7 @@ export function CanvasIntroParticles({
 
       out.sort((a, b) => a.b - b.b);
       particles = out;
+      cycleEnd = out.reduce((mx, p) => Math.max(mx, p.d), 0) + 1400;
       started = performance.now();
       if (!play) onReady?.();
     };
@@ -279,7 +281,15 @@ export function CanvasIntroParticles({
 
     const frame = (t: number) => {
       if (dead) return;
-      ctx.clearRect(0, 0, W, H);
+      if (P.loop && cycleEnd > 0 && t - started > cycleEnd) {
+        regen(true);
+      }
+      if (P.bg === 1) {
+        ctx.fillStyle = '#F9F8F4';
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        ctx.clearRect(0, 0, W, H);
+      }
       ctx.globalAlpha = P.alpha;
       let last = -1;
       const sz = P.size;

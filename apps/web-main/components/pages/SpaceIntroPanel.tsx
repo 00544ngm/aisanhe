@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { PARTICLE_DEFAULTS, PARTICLE_PRESETS, type ParticleConfig } from './particle-assets';
+import { CanvasIntroParticles } from './CanvasIntroParticles';
 
 /**
  * 管理台 → 空间动画
@@ -71,6 +72,18 @@ export function SpaceIntroPanel() {
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [msg, setMsg] = React.useState('');
+  const [previewCfg, setPreviewCfg] = React.useState<ParticleConfig>(cfg);
+  const [replay, setReplay] = React.useState(0);
+
+  // 预览防抖：拖滑杆时不要每帧重建 9000 个粒子
+  React.useEffect(() => {
+    const t = setTimeout(() => setPreviewCfg(cfg), 500);
+    return () => clearTimeout(t);
+  }, [cfg]);
+
+  const setLine = (i: 0 | 1 | 2, patch: Record<string, unknown>) => {
+    setCfg((c) => ({ ...c, ...patch } as ParticleConfig));
+  };
 
   React.useEffect(() => {
     void (async () => {
@@ -153,27 +166,107 @@ export function SpaceIntroPanel() {
       {msg ? <div style={{ fontSize: 13, color: '#ff9ad0' }}>{msg}</div> : null}
 
       <section style={{ border: '1px solid var(--border, #2a3340)', borderRadius: 12, padding: 16 }}>
-        <h3 style={{ margin: '0 0 12px', fontSize: 14 }}>文案</h3>
-        <div style={{ display: 'grid', gap: 10 }}>
-          <label style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>字标下方文字（留空则不显示）</span>
-            <input
-              value={cfg.t0}
-              onChange={(e) => setCfg({ ...cfg, t0: e.target.value })}
-              placeholder="AI"
-              style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border, #2a3340)', background: 'transparent', color: 'inherit' }}
-            />
-          </label>
-          <label style={{ display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>文字相对字标的位置</span>
+        <h3 style={{ margin: '0 0 12px', fontSize: 14 }}>文案（最多三行，每行单独调）</h3>
+        <div style={{ display: 'grid', gap: 12 }}>
+          {([0, 1, 2] as const).map((i) => {
+            const t = String((cfg as unknown as Record<string, unknown>)[`t${i}`] ?? '');
+            const s = Number((cfg as unknown as Record<string, unknown>)[`s${i}`] ?? 0);
+            const l = Number((cfg as unknown as Record<string, unknown>)[`l${i}`] ?? 0);
+            const wKey = `w${i}`;
+            const w = String((cfg as unknown as Record<string, unknown>)[wKey] ?? '400');
+            const g = Number((cfg as unknown as Record<string, unknown>)[`g${i}`] ?? 0);
+            return (
+              <div key={i} style={{ display: 'grid', gap: 6, paddingBottom: 10, borderBottom: '1px dashed var(--border, #2a3340)' }}>
+                <label style={{ display: 'grid', gridTemplateColumns: '90px 1fr', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>第 {i + 1} 行</span>
+                  <input
+                    value={t}
+                    placeholder={i === 0 ? 'AI' : '留空则不显示'}
+                    onChange={(e) => setLine(i, { [`t${i}`]: e.target.value })}
+                    style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border, #2a3340)', background: 'transparent', color: 'inherit' }}
+                  />
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr 56px 1fr 56px', gap: 8, alignItems: 'center' }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>字号 / 字距</span>
+                  <input type="range" min={12} max={96} step={1} value={s} onChange={(e) => setLine(i, { [`s${i}`]: Number(e.target.value) })} />
+                  <span style={{ fontSize: 12, textAlign: 'right' }}>{s}</span>
+                  <input type="range" min={0} max={1} step={0.02} value={l} onChange={(e) => setLine(i, { [`l${i}`]: Number(e.target.value) })} />
+                  <span style={{ fontSize: 12, textAlign: 'right' }}>{l}</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr 56px 1fr 56px', gap: 8, alignItems: 'center' }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>行距 / 字重</span>
+                  <input type="range" min={0} max={40} step={2} value={g} onChange={(e) => setLine(i, { [`g${i}`]: Number(e.target.value) })} />
+                  <span style={{ fontSize: 12, textAlign: 'right' }}>{g}</span>
+                  <select
+                    value={w}
+                    onChange={(e) => setLine(i, { [`w${i}`]: e.target.value })}
+                    style={{ gridColumn: '4 / 6', padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border, #2a3340)', background: 'transparent', color: 'inherit' }}
+                  >
+                    <option value="300">细 300</option>
+                    <option value="400">常规 400</option>
+                    <option value="600">中粗 600</option>
+                    <option value="700">粗 700</option>
+                  </select>
+                </div>
+              </div>
+            );
+          })}
+          <label style={{ display: 'grid', gridTemplateColumns: '90px 1fr', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>文字位置</span>
             <select
               value={cfg.tpos}
               onChange={(e) => setCfg({ ...cfg, tpos: e.target.value as ParticleConfig['tpos'] })}
-              style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border, #2a3340)', background: 'transparent', color: 'inherit' }}
+              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border, #2a3340)', background: 'transparent', color: 'inherit' }}
             >
               {TPOS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
           </label>
+        </div>
+      </section>
+
+      <section style={{ border: '1px solid var(--border, #2a3340)', borderRadius: 12, padding: 16 }}>
+        <h3 style={{ margin: '0 0 12px', fontSize: 14 }}>显示</h3>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {([
+            ['渐变方向', cfg.dir === 0 ? '横向' : '纵向', () => setCfg({ ...cfg, dir: cfg.dir === 0 ? 1 : 0 })],
+            ['背景', cfg.bg === 0 ? '深色' : '浅色', () => setCfg({ ...cfg, bg: cfg.bg === 0 ? 1 : 0 })],
+            ['鼠标', cfg.mode === 1 ? '推开' : '吸引', () => setCfg({ ...cfg, mode: cfg.mode === 1 ? -1 : 1 })],
+            ['循环播放', cfg.loop === 1 ? '开' : '关', () => setCfg({ ...cfg, loop: cfg.loop === 1 ? 0 : 1 })],
+          ] as Array<[string, string, () => void]>).map(([label, value, onClick]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={onClick}
+              style={{
+                padding: '6px 14px', borderRadius: 999, cursor: 'pointer', fontSize: 12,
+                border: '1px solid var(--border, #2a3340)', background: 'transparent', color: 'inherit',
+              }}
+            >
+              {label}：<strong>{value}</strong>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section style={{ border: '1px solid var(--border, #2a3340)', borderRadius: 12, padding: 16 }}>
+        <h3 style={{ margin: '0 0 12px', fontSize: 14 }}>预览</h3>
+        <div style={{ height: 240, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border, #2a3340)', background: '#0b0e12' }}>
+          <CanvasIntroParticles key={replay} config={previewCfg} />
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => setReplay((v) => v + 1)} style={{ padding: '6px 14px', borderRadius: 8, cursor: 'pointer' }}>
+            播放入场
+          </button>
+          <button
+            type="button"
+            onClick={() => setMsg(JSON.stringify(cfg, null, 1))}
+            style={{ padding: '6px 14px', borderRadius: 8, cursor: 'pointer' }}
+          >
+            导出参数 JSON
+          </button>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)', alignSelf: 'center' }}>
+            预览是实时生效的（拖动滑杆半秒后重播）
+          </span>
         </div>
       </section>
 
