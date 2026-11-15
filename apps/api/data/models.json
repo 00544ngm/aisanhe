@@ -2,7 +2,7 @@
   "models": [
     {
       "id": "wp_6b4279201440",
-      "name": "GPT Image 2 Pro (wp_6b4279201440)",
+      "name": "GPT Image 2 Pro",
       "outputTypes": [
         "imageUrl"
       ],
@@ -66,7 +66,7 @@
     },
     {
       "id": "wp_5c591fc484bd",
-      "name": "MiniMax H3 Max Turbo 8毛 (wp_5c591fc484bd)",
+      "name": "MiniMax H3 Max Turbo",
       "outputTypes": [
         "videoUrl"
       ],
@@ -184,7 +184,7 @@
     },
     {
       "id": "wp_189eb4eceacf",
-      "name": "MiniMax H3 Fast 5毛 (wp_189eb4eceacf)",
+      "name": "MiniMax H3 Fast",
       "outputTypes": [
         "videoUrl"
       ],
@@ -383,7 +383,7 @@
     },
     {
       "id": "video-8",
-      "name": "搞活动SD2.0满血933按条计费3.4-6.8r (video-8)",
+      "name": "SD2.0 933",
       "outputTypes": [
         "videoUrl"
       ],
@@ -835,7 +835,7 @@
     },
     {
       "id": "wp_f627a8a75831",
-      "name": "搞活动sd2.0fast按条计算2.8-3.6r (wp_f627a8a75831)",
+      "name": "sd2.0fast",
       "outputTypes": [
         "videoUrl"
       ],
@@ -1190,7 +1190,7 @@
     },
     {
       "id": "wp_f31fb9623492",
-      "name": "搞活动sd2.0mini按条计算2.3-2.9r (wp_f31fb9623492)",
+      "name": "sd2.0mini",
       "outputTypes": [
         "videoUrl"
       ],
@@ -1545,7 +1545,7 @@
     },
     {
       "id": "wp_5bd2f79e1d8e",
-      "name": "搞活动sd2.5满血 按条计算17-23r (wp_5bd2f79e1d8e)",
+      "name": "sd2.5",
       "outputTypes": [
         "videoUrl"
       ],
@@ -2365,7 +2365,7 @@
     },
     {
       "id": "image-2",
-      "name": "GPT Image 2 单图生图 (image-2)",
+      "name": "GPT Image 2 单图生图",
       "outputTypes": [
         "imageUrl"
       ],
@@ -2465,7 +2465,7 @@
     },
     {
       "id": "image-3",
-      "name": "GPT Image 2 多图生图 (image-3)",
+      "name": "GPT Image 2 多图生图",
       "outputTypes": [
         "imageUrl"
       ],
@@ -2619,7 +2619,7 @@
     },
     {
       "id": "image-4",
-      "name": "香蕉 2-多图参考 (image-4)",
+      "name": "香蕉 2-多图参考",
       "outputTypes": [
         "imageUrl"
       ],
@@ -2784,7 +2784,7 @@
     },
     {
       "id": "image-8",
-      "name": "香蕉2 Lite-1K-图生 (image-8)",
+      "name": "香蕉2 Lite-1K-图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -2936,7 +2936,7 @@
     },
     {
       "id": "wp_4141ec27fca9",
-      "name": "GROK 1.5生视频 1.7r (wp_4141ec27fca9)",
+      "name": "GROK 1.5生视频",
       "outputTypes": [
         "videoUrl"
       ],
@@ -3033,7 +3033,7 @@
     },
     {
       "id": "wp_a4f5de6f0c3a",
-      "name": "官方特价minimax h3 2k画质 1.9r (wp_a4f5de6f0c3a)",
+      "name": "minimax h3 2k画质",
       "outputTypes": [
         "videoUrl"
       ],
@@ -3180,7 +3180,7 @@
     },
     {
       "id": "wp_ed5c0e398d99",
-      "name": "Wan3线路1 0.167-0.567/s (wp_ed5c0e398d99)",
+      "name": "Wan3",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4056,7 +4056,7 @@
     },
     {
       "id": "wp_d14a7dee4701",
-      "name": "新sd2.0满血按条计算720p 3元 (wp_d14a7dee4701)",
+      "name": "新sd2.0 720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4289,7 +4289,7 @@
     },
     {
       "id": "w3-tiao",
-      "name": "wan3 按条计算720/1080同价 5.2元 (w3-tiao)",
+      "name": "wan3 (2)",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4909,7 +4909,7 @@
     },
     {
       "id": "wp_a19373bb2812",
-      "name": "快速渠道wan3 按条计算720/1080同价 5.8元 (wp_a19373bb2812)",
+      "name": "wan3 (3)",
       "outputTypes": [
         "videoUrl"
       ],
@@ -5529,7 +5529,7 @@
     },
     {
       "id": "wp_eff197dab335",
-      "name": "特惠seedance2.0按条计算 2元 (wp_eff197dab335)",
+      "name": "seedance2.0",
       "outputTypes": [
         "videoUrl"
       ],
@@ -5638,7 +5638,7 @@
     },
     {
       "id": "video-11",
-      "name": "新Seedance 2.0满血 0.28-0.48/s (video-11)",
+      "name": "新Seedance 2.0",
       "outputTypes": [
         "videoUrl"
       ],
@@ -5993,7 +5993,7 @@
     },
     {
       "id": "video-12",
-      "name": "新Seedance 2.5 满血 0.384-0.8/s (video-12)",
+      "name": "新Seedance 2.5",
       "outputTypes": [
         "videoUrl"
       ],
@@ -6813,7 +6813,7 @@
     },
     {
       "id": "wp_06f6c8c2171a",
-      "name": "GPT Image 2 (wp_06f6c8c2171a)",
+      "name": "GPT Image 2",
       "outputTypes": [
         "imageUrl"
       ],
@@ -6884,7 +6884,7 @@
     },
     {
       "id": "wp_071802523a79",
-      "name": "GPT Image 2.5 Flare (wp_071802523a79)",
+      "name": "GPT Image 2.5 Flare",
       "outputTypes": [
         "imageUrl"
       ],
@@ -6955,7 +6955,7 @@
     },
     {
       "id": "wp_11a9e2a7c7fd",
-      "name": "GPT Image 2.5 Sunburst (wp_11a9e2a7c7fd)",
+      "name": "GPT Image 2.5 Sunburst",
       "outputTypes": [
         "imageUrl"
       ],
@@ -7026,7 +7026,7 @@
     },
     {
       "id": "wp_0efc708f2b5b",
-      "name": "Nano Banana 2 Lite (wp_0efc708f2b5b)",
+      "name": "Nano Banana 2 Lite",
       "outputTypes": [
         "imageUrl"
       ],
@@ -7099,7 +7099,7 @@
     },
     {
       "id": "wp_371f05874c47",
-      "name": "vCube 视频增强(标准) (wp_371f05874c47)",
+      "name": "vCube 视频增强(标准)",
       "outputTypes": [
         "videoUrl"
       ],
@@ -7237,7 +7237,7 @@
     },
     {
       "id": "h3-1",
-      "name": "h3-1 (h3-1)",
+      "name": "h3-1",
       "outputTypes": [
         "videoUrl"
       ],
@@ -7796,7 +7796,7 @@
     },
     {
       "id": "h3-vip",
-      "name": "h3-vip (h3-vip)",
+      "name": "h3-vip",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8355,7 +8355,7 @@
     },
     {
       "id": "wp_2528df860327",
-      "name": "视频转白膜 (wp_2528df860327)",
+      "name": "视频转白膜",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8384,7 +8384,7 @@
     },
     {
       "id": "wp_d68cd101e951",
-      "name": "ElevenLabs 音效 (wp_d68cd101e951)",
+      "name": "ElevenLabs 音效",
       "outputTypes": [
         "audioUrl"
       ],
@@ -8451,7 +8451,7 @@
     },
     {
       "id": "wp_9dac56a5d185",
-      "name": "SanHe · 2.0满血全参480 0.25/s (wp_9dac56a5d185)",
+      "name": "SanHe · 2.0 全参480",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8686,7 +8686,7 @@
     },
     {
       "id": "wp_adf7896d24f8",
-      "name": "SanHe · 2.0原生人脸720p按条计算 3.8元 (wp_adf7896d24f8)",
+      "name": "SanHe · 2.0原生人脸720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8903,7 +8903,7 @@
     },
     {
       "id": "wp_3bfedfa8ca68",
-      "name": "SanHe · 2.0满血720p全参 3毛/s (wp_3bfedfa8ca68)",
+      "name": "SanHe · 2.0 720p全参",
       "outputTypes": [
         "videoUrl"
       ],
@@ -9152,7 +9152,7 @@
     },
     {
       "id": "wp_4ca6287acb9a",
-      "name": "SanHe · 2.5满血全参 720p 按条计算 10元 (wp_4ca6287acb9a)",
+      "name": "SanHe · 2.5 全参 720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -9687,7 +9687,7 @@
     },
     {
       "id": "wp_a1cb4e98a158",
-      "name": "SanHe · grok1.5 480/720同价 按条计算1.5元 (wp_a1cb4e98a158)",
+      "name": "SanHe · grok1.5",
       "outputTypes": [
         "videoUrl"
       ],
@@ -9814,7 +9814,7 @@
     },
     {
       "id": "wp_2893bc6aadd4",
-      "name": "SanHe · 2.0满血720p按条计算 4.5元 (wp_2893bc6aadd4)",
+      "name": "SanHe · 2.0 720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -10031,7 +10031,7 @@
     },
     {
       "id": "wp_3f8ee4c23dfc",
-      "name": "SanHe · 2.5满血720p全参 0.55/s (wp_3f8ee4c23dfc)",
+      "name": "SanHe · 2.5 720p全参",
       "outputTypes": [
         "videoUrl"
       ],
@@ -10611,7 +10611,7 @@
     },
     {
       "id": "gpt-image-2-1K",
-      "name": "灵境 · GPT Image 2 (1K)",
+      "name": "GPT Image 2 (2)",
       "outputTypes": [
         "imageUrl"
       ],
@@ -10662,7 +10662,7 @@
     },
     {
       "id": "gemini-3-pro-image",
-      "name": "灵境 · Gemini 3 Pro Image",
+      "name": "Gemini 3 Pro Image",
       "outputTypes": [
         "imageUrl"
       ],

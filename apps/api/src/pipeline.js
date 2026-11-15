@@ -121,12 +121,15 @@ async function callWangpaiV1(provider, gen) {
   const subText = await sub.text();
   // 202 = 异步受理；200 = 同步返回；两者都算成功
   if (!sub.ok && sub.status !== 202) {
-    throw new Error(`王牌 API HTTP ${sub.status} ${subText.slice(0, 200)}`);
+    /* 对外错误不能出现渠道名和上游原始报文（会暴露「我们是从哪家进货的」）。
+       原文只进本地日志，落库和界面只用中性描述。 */
+    log.error(`[pipeline] upstream ${provider.name} HTTP ${sub.status}:`, subText.slice(0, 500));
+    throw new Error(`上游服务返回 HTTP ${sub.status}`);
   }
   let created = {};
   try { created = JSON.parse(subText); } catch { /* ignore */ }
   const gid = created?.generation?.id;
-  if (!gid) throw new Error('王牌 API 未返回 generationId');
+  if (!gid) throw new Error('上游服务未返回任务号');
 
   // 轮询（最长 10 分钟，每 5 秒一次）
   const isVideo = /video/i.test(String(gen.output_type || ''));
@@ -150,10 +153,10 @@ async function callWangpaiV1(provider, gen) {
       return { resultUrl, thumbUrl, raw: g, upstreamId: gid };
     }
     if (g.status === 'failed') {
-      throw new Error(`王牌 API 任务失败：${g.error || 'unknown'}`);
+      throw new Error('上游任务失败');
     }
   }
-  throw new Error('王牌 API 任务超时（10 分钟）');
+  throw new Error('上游任务超时');
 }
 
 // ---------------------------------------------------------------- 火山方舟（Volcengine Ark）

@@ -236,7 +236,7 @@ export function createUserRouter({
     const logs = (await q('SELECT * FROM credit_logs WHERE user_id = $1 ORDER BY created_at DESC',
       [req.user.id])).rows;
     const redemptions = (await q('SELECT * FROM redemptions WHERE user_id = $1', [req.user.id])).rows;
-    res.setHeader('Content-Disposition', `attachment; filename="wangpai-export-${Date.now()}.json"`);
+    res.setHeader('Content-Disposition', `attachment; filename="sanhe-export-${Date.now()}.json"`);
     send(res, 200, {
       exportedAt: now().toISOString(),
       user: { id: req.user.id, email: req.user.email, phone: req.user.phone, name: req.user.name,

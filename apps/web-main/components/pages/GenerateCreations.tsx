@@ -1,5 +1,6 @@
 'use client';
 import { useModelLabel } from '@/lib/model-labels';
+import { errorText } from '@/lib/error-text';
 
 /**
  * 生成页「我的作品 / 我的模板 / 到期图片」列表。
@@ -451,7 +452,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                         </div>
                       ) : (
                         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, textAlign: 'center', fontSize: 12, color: 'var(--text-muted, #999)', background: 'var(--overlay-6)' }}>
-                          {item.status === 'failed' ? item.error || '生成失败' : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
+                          {item.status === 'failed' ? errorText(item.error) : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
                         </div>
                       )}
                       {isVideo ? (
@@ -697,7 +698,7 @@ function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => 
             )
           ) : (
             <div style={{ padding: 40, fontSize: 13, color: 'var(--text-muted, #999)' }}>
-              {item.status === 'failed' ? item.error || '生成失败' : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
+              {item.status === 'failed' ? errorText(item.error) : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
             </div>
           )}
         </div>
