@@ -10,8 +10,6 @@
  */
 import React from 'react';
 import { Handle, Position, MarkerType } from '@xyflow/react';
-import { wireCfg, wireDragging, wirePointer } from './wire-state';
-import { useReactFlow } from '@xyflow/react';
 import type { Node, Edge, NodeProps } from '@xyflow/react';
 import {
   CanvasNode,
@@ -42,9 +40,6 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
   const _scale = React.useContext(NodeScaleContext);
   const update = React.useContext(NodeUpdateContext);
   const onNodeAction = React.useContext(NodeActionContext);
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const dotRef = React.useRef<HTMLDivElement>(null);
-  const { screenToFlowPosition } = useReactFlow();
 
   const push = (patch: Record<string, unknown>) => {
     update?.(String(id), patch);
@@ -65,120 +60,8 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
   const w = d.w ?? 294;
   const hasPorts = m.ports.length > 0;
 
-  /**
-   * 端口动态跟随（取自《节点连接口效果调节台》）：
-   *   鼠标靠近节点左侧 → 输入口淡入并纵向吸向指针
-   *   鼠标靠近右侧     → 输出口发光并缓动追着指针跑
-   * 用 rAF 直接改 DOM，避免每帧 setState 触发整棵树重渲染。
-   */
-  React.useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    let raf = 0;
-    let op = 0;
-    const out = { x: 0, y: 0, act: 0 };
-    let rows: HTMLElement[] = [];
-    let handle: HTMLElement | null = null;
-    const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-
-    // 元素在首帧后才稳定，下一帧再取一次
-    let atRest = false;
-
-    /** 静止态：端口钉在节点右侧中线，是个细边「+」圈；跟随圆点隐藏 */
-    const applyRest = () => {
-      if (!handle) return;
-      handle.style.width = '18px';
-      handle.style.height = '18px';
-      handle.style.borderRadius = '999px';
-      // 外观完全交给 CSS（照抄实例的 .out/.ring 规则），这里只负责位置
-      handle.style.transform = 'translate(0, -50%)';
-      handle.dataset.active = '0';
-      if (dotRef.current) {
-        dotRef.current.style.opacity = '0';
-        dotRef.current.style.boxShadow = 'none';
-        dotRef.current.style.transform = 'translate(-50%, -50%)';
-      }
-    };
-
-    const collect = () => {
-      rows = Array.from(el.querySelectorAll<HTMLElement>('[data-port-row]'));
-      handle = el.querySelector<HTMLElement>('.react-flow__handle-right');
-      applyRest();
-    };
-    const rafCollect = requestAnimationFrame(collect);
-
-    const tick = () => {
-      const r = el.getBoundingClientRect();
-      const W = r.width;
-      const H = r.height;
-      const mx = wirePointer.cx - r.left;
-      const my = wirePointer.cy - r.top;
-      const near = mx > -wireCfg.lz - 60 && mx < W + wireCfg.rz + 60 && my > -100 && my < H + 100;
-      const inL = mx > -wireCfg.lz && mx < 6 && my > -50 && my < H + 50;
-      const inR = mx > W - 6 && mx < W + wireCfg.rz && my > -50 && my < H + 50;
-
-      if (near || op > 0.01 || out.act > 0.01) {
-        atRest = false;
-        // 迟滞：进入 -lz 才浮现，退到 -lz-90 以外才淡出；浮现后不会一抖就没
-        const stayL = inL || (op > 0.02 && mx > -wireCfg.lz - 90 && mx < 40 && my > -70 && my < H + 70);
-        op += ((stayL ? 1 : 0) - op) * (stayL ? wireCfg.fade : wireCfg.fade * 0.35);
-        for (let i = 0; i < rows.length; i += 1) {
-          const row = rows[i];
-          // 不做纵向磁吸位移，避免抖动
-          row.style.opacity = String(op);
-          row.style.transform = 'translate(0, 0)';
-          row.style.pointerEvents = op > 0.2 ? 'auto' : 'none';
-        }
-
-        if (dotRef.current) {
-          const dot = dotRef.current;
-          // 跟得紧但有限幅：只在端口附近一小段内滑动，不会飘到别处
-          const tx = inR ? clamp(mx - (W + 4), -70, 90) : 0;
-          const ty = inR ? clamp(my - H / 2, -90, 90) : 0;
-          out.act += ((inR ? 1 : 0) - out.act) * 0.25;
-          out.x += (tx - out.x) * 0.35;
-          out.y += (ty - out.y) * 0.35;
-          const act = Math.max(0, Math.min(1, out.act));
-          // 靠近就让圆点跟着鼠标走（还没按下去也跟）
-          const showDot = act;
-          dot.style.opacity = String(showDot);
-          dot.style.transform = `translate(calc(-50% + ${out.x.toFixed(1)}px), calc(-50% + ${out.y.toFixed(1)}px))`;
-          dot.style.boxShadow = showDot > 0.05
-            ? `0 0 ${(wireCfg.glow * showDot).toFixed(1)}px ${wireCfg.acc}, 0 0 ${(wireCfg.glow * 0.4 * showDot).toFixed(1)}px ${wireCfg.acc}`
-            : 'none';
-        }
-        if (handle) {
-          // 端口始终可见、可拖；外观由 CSS 决定（.ring），这里只做缩放与激活态
-          handle.style.cursor = 'crosshair';
-          handle.style.transform = `translate(0, -50%) scale(${inR ? 1.12 : 1})`;
-          handle.dataset.active = inR ? '1' : '0';
-        }
-      } else if (!atRest) {
-        atRest = true;
-        op = 0;
-        out.act = 0;
-        out.x = 0;
-        out.y = 0;
-        for (const row of rows) {
-          row.style.transform = 'translate(0, 0)';
-          row.style.opacity = '0';
-        }
-        applyRest();
-      }
-
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      cancelAnimationFrame(rafCollect);
-    };
-  }, []);
-
   return (
     <div
-      ref={rootRef}
       data-canvas-node-card="1"
       data-node-kind={d.kind}
       className="wp-node-root"
@@ -541,40 +424,13 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           </div>
         )}
 
-      {/* 右侧输出口：真实 Handle 钉死在节点中线（连线的出发点），
-          跟随鼠标的是一个独立圆点图层，不参与 React Flow 的锚点计算。 */}
-      <div
-        ref={dotRef}
-        className="wire-follow-dot"
-        aria-hidden="true"
-        onPointerDown={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const r = dotRef.current?.getBoundingClientRect();
-          window.dispatchEvent(new CustomEvent('wire-drag-start', {
-            detail: {
-              nodeId: String(id),
-              handleId: 'out-0',
-              x: r ? r.left + r.width / 2 : e.clientX,
-              y: r ? r.top + r.height / 2 : e.clientY,
-            },
-          }));
-        }}
-      />
+      {/* 右侧输出口 */}
       <Handle
         id="out-0"
         type="source"
         position={Position.Right}
         className="nodrag nopan"
-        style={{
-          right: -6,
-          top: '50%',
-          width: 18,
-          height: 18,
-          transform: 'translate(0, -50%)',
-          background: 'transparent',
-          border: `1.5px solid ${m.color}`,
-        }}
+        style={{ right: -6, top: 22, width: 10, height: 10, background: m.color, border: '2px solid #12161c' }}
       />
     </div>
   );

@@ -154,8 +154,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
       });
       setCursorXY({ x: e.clientX, y: e.clientY });
     };
-    document.addEventListener('pointerdown', onDown, true);
-    document.addEventListener('pointerup', onUp, true);
+    // 端口定制已回退：不再拦点击起线，交回 React Flow 原生行为
+    void onDown; void onUp;
     return () => {
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('pointerup', onUp, true);
@@ -1525,51 +1525,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
             <ReactFlow
               nodes={rfNodes}
               edges={rfEdges}
-              connectionLineComponent={WireConnectionLine}
-              connectionMode={ConnectionMode.Loose}
-              onConnectStart={(e, params) => {
-                wireDragging.live = true;
-                connectedRef.current = false;
-                const pe = e as PointerEvent;
-                startRef.current = {
-                  x: pe?.clientX ?? 0,
-                  y: pe?.clientY ?? 0,
-                  nodeId: params.nodeId ?? '',
-                  handleId: params.handleId ?? '',
-                  type: String(params.handleType),
-                };
-              }}
-              onConnectEnd={(e) => {
-                wireDragging.live = false;
-                const s = startRef.current;
-                startRef.current = null;
-                if (!s || connectedRef.current) return;
-                const pe = e as PointerEvent;
-                const moved = Math.hypot((pe?.clientX ?? 0) - s.x, (pe?.clientY ?? 0) - s.y);
-                // 轻点（几乎没移动）→ 进入「点击式连线」：线继续跟着鼠标
-                if (moved < 8) {
-                  const el = document.querySelector(
-                    `.react-flow__handle[data-nodeid="${s.nodeId}"][data-handleid="${s.handleId}"]`,
-                  ) as HTMLElement | null;
-                  const r = el?.getBoundingClientRect();
-                  setPending({
-                    nodeId: s.nodeId,
-                    handleId: s.handleId,
-                    type: s.type,
-                    sx: r ? r.left + r.width / 2 : pe?.clientX ?? 0,
-                    sy: r ? r.top + r.height / 2 : pe?.clientY ?? 0,
-                    at: Date.now(),
-                  });
-                  setCursorXY({ x: pe?.clientX ?? 0, y: pe?.clientY ?? 0 });
-                }
-              }}
               style={{
                 background: '#0b0e12',
-                ['--wire-acc' as string]: wireCfg.acc,
-                ['--wire-glow' as string]: `${wireCfg.glow}px`,
-                ['--wire-port' as string]: `${wireCfg.ps}px`,
-                ['--wire-lz' as string]: `${wireCfg.lz}px`,
-                ['--wire-rz' as string]: `${wireCfg.rz}px`,
               } as React.CSSProperties}
               onNodesChange={(c) => {
                 onNodesChange(c);
