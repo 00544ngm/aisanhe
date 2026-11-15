@@ -6,6 +6,7 @@
 import * as React from 'react';
 import { GenerateCreations } from './GenerateCreations';
 import { WorkbenchToggle } from './GenerateWorkbench';
+import { ModelPicker } from './ModelPicker';
 
 /** 工具栏计数由服务端按当前账号统计后传入（旧版是从线上 DOM 抄死的 1081/28/3899）。 */
 export type ToolbarCounts = { works?: number; templates?: number; expired?: number };
@@ -128,17 +129,7 @@ export function GenerateImageContent({ counts }: { counts?: ToolbarCounts } = {}
             </div>
             <section className="generate-control-section" data-block="model">
               <div className="generate-control-label">模型</div>
-              <div className="mp-root">
-                <button className="mp-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
-                  <span className="mp-trigger-icon" style={{ width: "22px", height: "22px", borderRadius: "5px", overflow: "hidden", justifyContent: "center" }}>
-                    <img alt="" loading="lazy" src="/logo.png" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                  </span>
-                  <span className="mp-trigger-label" title="GPT Image 2">GPT Image 2</span>
-                  <svg xmlns="http://www.w3.org/2000/svg" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-chevron-down mp-trigger-chevron" aria-hidden="true">
-                    <path d="m6 9 6 6 6-6"></path>
-                  </svg>
-                </button>
-              </div>
+              <ModelPicker initial="Grok Imagine" />
             </section>
             <section className="generate-control-section" data-block="refs">
               <div className="generate-section-row">
