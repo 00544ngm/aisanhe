@@ -10,7 +10,8 @@
  */
 import React from 'react';
 import { Handle, Position, MarkerType } from '@xyflow/react';
-import { wireCfg, wirePointer } from './wire-state';
+import { wireCfg, wireOutFlow, wirePointer } from './wire-state';
+import { useReactFlow } from '@xyflow/react';
 import type { Node, Edge, NodeProps } from '@xyflow/react';
 import {
   CanvasNode,
@@ -42,6 +43,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
   const update = React.useContext(NodeUpdateContext);
   const onNodeAction = React.useContext(NodeActionContext);
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const { screenToFlowPosition } = useReactFlow();
 
   const push = (patch: Record<string, unknown>) => {
     update?.(String(id), patch);
@@ -91,8 +93,10 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
       handle.style.border = `1.5px solid ${wireCfg.acc}`;
       handle.style.opacity = '0.55';
       handle.style.boxShadow = '';
-      handle.style.transform = 'translate(0,0)';
+      handle.style.top = '50%';
+      handle.style.transform = 'translate(0, calc(-50% + 0px))';
       handle.dataset.active = '0';
+      wireOutFlow.live = false;
     };
 
     const collect = () => {
@@ -126,7 +130,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
 
         if (handle) {
           const homeX = W - 6;
-          const homeY = 22;
+          const homeY = H / 2;
           out.act += ((inR ? 1 : 0) - out.act) * 0.2;
           out.x += ((inR ? mx - homeX : 0) - out.x) * wireCfg.follow;
           out.y += ((inR ? my - homeY : 0) - out.y) * wireCfg.follow;
@@ -138,12 +142,20 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           handle.style.opacity = String(0.55 + 0.45 * act);
           handle.style.background = act > 0.25 ? wireCfg.acc : 'transparent';
           handle.style.border = act > 0.25 ? '0' : `1.5px solid ${wireCfg.acc}`;
-          handle.style.transform = `translate(${out.x.toFixed(2)}px, ${out.y.toFixed(2)}px)`;
+          handle.style.top = '50%';
+          handle.style.transform = `translate(${out.x.toFixed(2)}px, calc(-50% + ${out.y.toFixed(2)}px))`;
           handle.style.boxShadow = act > 0.05
             ? `0 0 ${(wireCfg.glow * act).toFixed(1)}px ${wireCfg.acc}, 0 0 ${(wireCfg.glow * 0.4 * act).toFixed(1)}px ${wireCfg.acc}`
             : '';
           handle.style.cursor = inR ? 'crosshair' : '';
           handle.dataset.active = act > 0.25 ? '1' : '0';
+
+          // 把圆点当前的中心换算成流坐标，供连线组件使用（线要落在圆点上）
+          const hr = handle.getBoundingClientRect();
+          const p = screenToFlowPosition({ x: hr.left + hr.width / 2, y: hr.top + hr.height / 2 });
+          wireOutFlow.x = p.x;
+          wireOutFlow.y = p.y;
+          wireOutFlow.live = true;
         }
       } else if (!atRest) {
         atRest = true;
