@@ -15,7 +15,6 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { askConfirm } from '@/lib/dialog';
 import { showToast } from '@/components/app/Toast';
-import { MosaicImage } from '@/components/ui/MosaicImage';
 
 export type CreationsType = 'image' | 'video' | 'audio';
 
@@ -444,7 +443,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: '#111' }}
                         />
                       ) : media ? (
-                        <MosaicImage alt="" src={media} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+                        <img alt="" loading="lazy" src={media} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', backgroundColor: 'var(--overlay-6)' }} />
                       ) : (
                         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, textAlign: 'center', fontSize: 12, color: 'var(--text-muted, #999)', background: 'var(--overlay-6)' }}>
                           {item.status === 'failed' ? item.error || '生成失败' : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
@@ -495,16 +494,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
         : null}
 
       {!loading && !error && (tab === 'templates' ? visibleTemplates.length === 0 : visible.length === 0) ? (
-        <div style={{ gridColumn: '1 / -1' }}>
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted, #999)', fontSize: 13 }}>{emptyText}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
-            {['/spaces-showcase/hero-dark.png', '/spaces-showcase/starter-text-video.png', '/news/video-upscale.png', '/media/usecases/card-alltools.webp'].map((src) => (
-              <div key={src} className="mosaic-frame" style={{ aspectRatio: '4 / 3', borderRadius: 10, position: 'relative' }}>
-                <MosaicImage src={src} alt="" style={{ position: 'absolute', inset: 0 }} />
-              </div>
-            ))}
-          </div>
-        </div>
+        <div style={{ gridColumn: '1 / -1', padding: 36, textAlign: 'center', color: 'var(--text-muted, #999)', fontSize: 13 }}>{emptyText}</div>
       ) : null}
 
       {selecting && typeof document !== 'undefined'
