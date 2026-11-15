@@ -13,8 +13,6 @@ const ECOM_MODULES: { key: string; label: string }[] = [
   { key: 'marketing', label: '营销单图' },
   { key: 'crossBorder', label: '跨境方案' },
   { key: 'combo', label: '组合场景' },
-  { key: 'video', label: '视频生成' },
-  { key: 'reverse', label: '视觉解析' },
 ];
 
 type EcomPreset = { id: string; module: string; label: string; prompt: string; sort_order: number; enabled: boolean };
