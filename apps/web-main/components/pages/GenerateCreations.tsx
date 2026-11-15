@@ -1,4 +1,5 @@
 'use client';
+import { useModelLabel } from '@/lib/model-labels';
 
 /**
  * 生成页「我的作品 / 我的模板 / 到期图片」列表。
@@ -80,6 +81,7 @@ function formatTime(value?: string) {
 }
 
 export function GenerateCreations({ type }: { type: CreationsType }) {
+  const modelLabel = useModelLabel();
   const [tab, setTab] = React.useState<Tab>('creations');
   const [items, setItems] = React.useState<Gen[]>([]);
   const [total, setTotal] = React.useState(0);
@@ -482,7 +484,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                 <div className="generate-creation-tile-meta">
                   <p className="generate-creation-prompt" title={item.prompt || ''}>{item.prompt || '（无提示词）'}</p>
                   <div className="generate-creation-tile-foot">
-                    {item.model ? <span className="generate-creation-badge">{item.model}</span> : null}
+                    {item.model ? <span className="generate-creation-badge">{modelLabel(item.model)}</span> : null}
                     {item.ratio ? <span className="generate-creation-badge">{item.ratio}</span> : null}
                     {item.quality ? <span className="generate-creation-badge">{item.quality}</span> : null}
                     <span className="generate-creation-time">{formatTime(item.createdAt)}</span>
@@ -556,6 +558,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
 
 /** 点击作品后的站内预览：图片/视频/音频都在当前页放大查看，不再新开一个裸文件标签页。 */
 function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => void; onDeleted?: (id: string) => void }) {
+  const modelLabel = useModelLabel();
   const media = item.resultUrl || item.thumbUrl || '';
   const isVideo = String(item.type) === 'video' || /\.(mp4|webm|mov)$/i.test(media);
   const isAudio = String(item.type) === 'audio';
@@ -633,7 +636,7 @@ function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => 
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderBottom: '1px solid var(--overlay-8, rgba(255,255,255,.08))' }}>
           <span style={{ fontSize: 12.5, color: 'var(--text-secondary, #9ca3af)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-            {item.model || '作品'} · {formatTime(item.createdAt)}
+            {modelLabel(item.model) || '作品'} · {formatTime(item.createdAt)}
           </span>
           <button
             type="button"

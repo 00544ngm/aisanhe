@@ -1,4 +1,5 @@
 'use client';
+import { useModelLabel } from '@/lib/model-labels';
 import { askConfirm } from '@/lib/dialog';
 
 import * as React from 'react';
@@ -75,6 +76,7 @@ const metaKey: React.CSSProperties = { color: 'var(--text-muted, #9aa6b2)', minW
 const metaVal: React.CSSProperties = { wordBreak: 'break-all', opacity: 0.92 };
 
 export function AssetsDetailDialog() {
+  const modelLabel = useModelLabel();
   const router = useRouter();
   const [detail, setDetail] = React.useState<Detail | null>(null);
   const [tab, setTab] = React.useState<'detail' | 'comment'>('detail');
@@ -395,7 +397,7 @@ export function AssetsDetailDialog() {
                   <div style={metaRow}>
                     <span style={metaKey}>模型</span>
                     <span style={metaVal} data-detail-field="model">
-                      {detail.model || '—'}
+                      {modelLabel(detail.model) || '—'}
                     </span>
                   </div>
                   <div style={metaRow}>

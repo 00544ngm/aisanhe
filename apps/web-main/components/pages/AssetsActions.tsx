@@ -1,4 +1,5 @@
 'use client';
+import { useModelLabel } from '@/lib/model-labels';
 import { askConfirm, notify } from '@/lib/dialog';
 
 import * as React from 'react';
@@ -15,6 +16,7 @@ import { useRouter } from 'next/navigation';
  *     （显示大图/视频 + 标题/模型 + 下载与关闭），不复制不可验证的样式
  */
 export function AssetsActions() {
+  const modelLabel = useModelLabel();
   const router = useRouter();
   const [detail, setDetail] = React.useState<{
     id: string;
@@ -104,7 +106,7 @@ export function AssetsActions() {
             {detail.title}
           </strong>
           {detail.model ? (
-            <span style={{ fontSize: 12, color: 'var(--text-muted, #9aa6b2)' }}>{detail.model}</span>
+            <span style={{ fontSize: 12, color: 'var(--text-muted, #9aa6b2)' }}>{modelLabel(detail.model)}</span>
           ) : null}
           <a
             href={detail.media}

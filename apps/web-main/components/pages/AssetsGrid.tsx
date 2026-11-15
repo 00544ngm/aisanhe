@@ -1,4 +1,5 @@
 'use client';
+import { useModelLabel } from '@/lib/model-labels';
 
 import * as React from 'react';
 import raw from '@/data/assets-items.json';
@@ -242,6 +243,7 @@ export function AssetsGrid({
 }
 
 function AssetCard({ item }: { item: Item }) {
+  const modelLabel = useModelLabel();
   return (
     <div data-asset-card={item.id} data-asset-kind={item.kind} data-asset-title={item.title} data-asset-model={item.model} data-asset-media={item.media} data-asset-video={item.video || ""} data-asset-date={item.date || ""} data-asset-expiry={item.expiry || ""} data-asset-favourite={item.favourite ? "1" : "0"} data-asset-prompt={item.prompt || ""} data-asset-task-id={item.taskId || ""} data-asset-format={item.format || (item.kind === "Video" ? "MP4" : item.kind === "Image" ? "PNG" : "")} className="assets-card AssetsGallery_card__ZPN_D" style={{ opacity: 1, transform: 'none', transition: 'opacity 0.45s, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.2s' }}>
       <div className="assets-card-media AssetsGallery_cover__ujldG">
@@ -263,7 +265,7 @@ function AssetCard({ item }: { item: Item }) {
           </div>
         </button>
         <div className="assets-card-info">
-          <span className="assets-card-model" title={item.model}>{item.model}</span>
+          <span className="assets-card-model" title={modelLabel(item.model)}>{modelLabel(item.model)}</span>
           <span className="assets-card-time" title={item.date}>{item.dateLabel}</span>
         </div>
         <div className="AssetsGallery_cardFooter__bEwb4">

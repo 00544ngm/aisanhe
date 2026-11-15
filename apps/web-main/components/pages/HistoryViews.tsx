@@ -1,4 +1,5 @@
 'use client';
+import { useModelLabel } from '@/lib/model-labels';
 import { notify } from '@/lib/dialog';
 
 import * as React from 'react';
@@ -28,6 +29,7 @@ type Row = {
 };
 
 export function HistoryViews() {
+  const modelLabel = useModelLabel();
   const router = useRouter();
   const [view, setView] = React.useState<null | 'assets' | 'favorite' | 'trash'>(null);
   const [rows, setRows] = React.useState<Row[]>([]);
@@ -159,7 +161,7 @@ export function HistoryViews() {
                     {g.title || g.prompt || g.model || g.id}
                   </span>
                   <span style={{ fontSize: 11.5, color: 'var(--text-muted, #9aa6b2)' }}>
-                    {g.model}
+                    {modelLabel(g.model)}
                     {g.deletedAt ? ` · 删除于 ${String(g.deletedAt).slice(0, 19).replace('T', ' ')}` : ''}
                     {g.isFavorite ? ' · ★ 已收藏' : ''}
                   </span>

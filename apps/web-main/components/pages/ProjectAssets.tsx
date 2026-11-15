@@ -1,4 +1,5 @@
 'use client';
+import { useModelLabel } from '@/lib/model-labels';
 
 import * as React from 'react';
 import { MosaicImage } from '@/components/ui/MosaicImage';
@@ -22,6 +23,7 @@ type Asset = {
 };
 
 export function ProjectAssets() {
+  const modelLabel = useModelLabel();
   const [open, setOpen] = React.useState<{ id: string; name: string } | null>(null);
   const [rows, setRows] = React.useState<Asset[] | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
@@ -116,7 +118,7 @@ export function ProjectAssets() {
                       <MosaicImage alt="" src={a.thumbUrl || a.resultUrl || ''} />
                     ) : null}
                   </div>
-                  <span style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.model || a.id}</span>
+                  <span style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelLabel(a.model) || a.id}</span>
                   <span style={{ fontSize: 11, color: 'var(--text-muted, #9aa6b2)' }}>
                     {a.status} · {fmt(a.createdAt)}
                   </span>
