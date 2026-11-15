@@ -5,14 +5,17 @@ import * as React from 'react';
 /**
  * 图片马赛克显现：先灰色骨架，图片到达后从粗方块逐级变清晰，最后换成真实图片。
  * 只作用于图片，不用于整页过渡。
+ *
+ * 注意：骨架只在图片还没到达时显示。图片一到就换成马赛克画布，
+ * 否则骨架会盖在画布上，用户只能看到灰框直接跳真图（看不到逐级清晰）。
  */
 export function MosaicImage({
   src,
   alt = '',
   className,
   style,
-  steps = 8,
-  duration = 620,
+  steps = 6,
+  duration = 900,
 }: {
   src: string;
   alt?: string;
@@ -48,8 +51,12 @@ export function MosaicImage({
     return () => window.clearTimeout(t);
   }, [src]);
 
-  const handleLoad = () => {
-    setLoaded(true);
+  const handleLoad = () => setLoaded(true);
+
+  // 逐级清晰的绘制必须放在 loaded 之后：canvas 只有 loaded 才被渲染，
+  // 在 onLoad 里直接读 canvasRef 会拿到 null，那样画布永远是空白的。
+  React.useEffect(() => {
+    if (!loaded) return;
     const img = imgRef.current;
     const cv = canvasRef.current;
     if (!img || !cv) return;
@@ -62,25 +69,33 @@ export function MosaicImage({
     if (!ctx) { setReady(true); return; }
     const small = document.createElement('canvas');
     let step = 0;
+    let timer = 0;
+    let dead = false;
     const draw = () => {
-      const blocks = 4 + (Math.pow(2, step) - 1) * 5;
+      if (dead) return;
+      const blocks = 6 + (Math.pow(2, step) - 1) * 6;
       const sw = Math.max(1, Math.round(w / blocks));
       const sh = Math.max(1, Math.round(h / blocks));
       small.width = sw;
       small.height = sh;
       const sctx = small.getContext('2d');
       if (sctx) {
+        sctx.imageSmoothingEnabled = true;
         sctx.drawImage(img, 0, 0, sw, sh);
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, w, h);
         ctx.drawImage(small, 0, 0, sw, sh, 0, 0, w, h);
       }
       step += 1;
-      if (step <= steps) window.setTimeout(draw, duration / steps);
+      if (step <= steps) timer = window.setTimeout(draw, duration / steps);
       else setReady(true);
     };
     draw();
-  };
+    return () => {
+      dead = true;
+      window.clearTimeout(timer);
+    };
+  }, [loaded, src, steps, duration]);
 
   return (
     <span
@@ -88,7 +103,7 @@ export function MosaicImage({
       className={`mosaic-frame${className ? ` ${className}` : ''}`}
       style={{ position: 'relative', display: 'block', width: '100%', height: '100%', overflow: 'hidden', borderRadius: 'inherit', ...style }}
     >
-      {!ready ? <span className="mosaic-skeleton" aria-hidden="true" style={{ position: 'absolute', inset: 0 }} /> : null}
+      {!loaded ? <span className="mosaic-skeleton" aria-hidden="true" style={{ position: 'absolute', inset: 0 }} /> : null}
       {inView ? (
       <img
         ref={imgRef}
