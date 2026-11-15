@@ -6,6 +6,7 @@
 import * as React from 'react';
 import type { ToolbarCounts } from './GenerateImageContent';
 import { AudioTour } from './AudioTour';
+import { GenerateCreations } from './GenerateCreations';
 import { WorkbenchToggle } from './GenerateWorkbench';
 
 export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}) {
@@ -307,6 +308,16 @@ export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}
                   我的模板
                   <span className="generate-toolbar-tab-count">{c.templates}</span>
                 </button>
+                {/* 语音页原来少了这个 tab：图片页叫「到期图片」、视频页叫「到期视频」，
+                    音频这边同口径应该是「到期音频」，而且缺了它作品区也没法切到过期列表 */}
+                <button data-toolbar-view="expiredVideos" className="" type="button" aria-disabled="false">
+                  <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-clock" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 6v6l4 2"></path>
+                  </svg>
+                  到期音频
+                  <span className="generate-toolbar-tab-count">{c.expired}</span>
+                </button>
               </div>
               <div className="generate-toolbar-actions">
                 <button className="is-active" type="button" aria-pressed="true">全部</button>
@@ -377,6 +388,10 @@ export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}
               </div>
             </div>
           </div>
+          {/* 语音页原来完全没挂作品列表：工具栏那两个 tab 点了没有任何反应（没有监听方），
+              计数也永远是 0。这里和图片/视频页对齐，接上真数据渲染。
+              注意：type="audio" 决定拉哪一类历史与模板。 */}
+          <GenerateCreations type="audio" />
           <div className="AudioCreations_playerHost__G5eHT"></div>
         </main>
       </div>
