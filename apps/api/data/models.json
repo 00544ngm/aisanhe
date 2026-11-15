@@ -10608,6 +10608,98 @@
           "required": false
         }
       ]
+    },
+    {
+      "id": "gpt-image-2-1K",
+      "name": "灵境 · GPT Image 2 (1K)",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 1,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 1
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": true,
+          "options": [
+            "1K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4"
+          ],
+          "default": "1:1"
+        }
+      ]
+    },
+    {
+      "id": "gemini-3-pro-image",
+      "name": "灵境 · Gemini 3 Pro Image",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 1,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 1
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4"
+          ],
+          "default": "1:1"
+        }
+      ]
     }
   ]
 }

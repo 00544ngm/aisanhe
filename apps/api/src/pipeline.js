@@ -47,7 +47,20 @@ async function pickProviders(gen) {
   )).rows;
   return rows.filter((p) => {
     let models = [];
-    try { models = p.models ? JSON.parse(p.models) : []; } catch { models = []; }
+    try {
+      models = p.models ? JSON.parse(p.models) : [];
+    } catch {
+      /* 后台/历史数据里存过 `[wp_a,wp_b]` 这种没有引号的写法，JSON.parse 必然失败。
+         以前这里兜底成 []，于是「渠道覆盖哪些模型」整条判断失效（恒为 true），
+         路由退化成「按创建时间取第一个有 key 的渠道」—— 后台挂的模型等于白挂。
+         这里按 CSV 兜底解析，让 models 字段真正生效。 */
+      models = String(p.models || '')
+        .replace(/[\[\]"]/g, '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    if (!Array.isArray(models)) models = [];
     const covers = !models.length || models.includes('*') || models.includes(gen.model);
     if (!covers) return false;
     return !p.credential_ref || Boolean(process.env[p.credential_ref]);
