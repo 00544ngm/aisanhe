@@ -35,10 +35,38 @@ const TPOS: Array<[ParticleConfig['tpos'], string]> = [
   ['right', '字标右侧'],
 ];
 
+/** 节点连线端口效果（取自《节点连接口效果调节台.html》） */
+export type WireConfig = {
+  lz: number; rz: number; follow: number; mag: number;
+  glow: number; fade: number; ps: number; acc: string; drag: number;
+};
+
+const WIRE_DEFAULTS: WireConfig = {
+  lz: 170, rz: 220, follow: 0.14, mag: 0.25, glow: 18, fade: 0.18, ps: 20, acc: '#e0409a', drag: 1,
+};
+
+const WIRE_SLIDERS: Array<[keyof WireConfig, string, number, number, number]> = [
+  ['lz', '左侧触发范围', 60, 260, 10],
+  ['rz', '右侧触发范围', 60, 300, 10],
+  ['follow', '跟随缓动', 0.05, 0.5, 0.01],
+  ['mag', '磁吸强度', 0, 0.6, 0.05],
+  ['glow', '光晕强度', 0, 40, 2],
+  ['fade', '淡入速度', 0.05, 0.5, 0.01],
+  ['ps', '端口大小', 12, 30, 1],
+];
+
+const WIRE_COLORS: Array<[string, string]> = [
+  ['粉', '#e0409a'],
+  ['蓝', '#4a8cff'],
+  ['绿', '#2fd08a'],
+  ['橙', '#ff9f3d'],
+];
+
 type Saved = { enabled: boolean; config: ParticleConfig };
 
 export function SpaceIntroPanel() {
   const [cfg, setCfg] = React.useState<ParticleConfig>({ ...PARTICLE_DEFAULTS, color: 4 });
+  const [wire, setWire] = React.useState<WireConfig>({ ...WIRE_DEFAULTS });
   const [enabled, setEnabled] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -60,6 +88,12 @@ export function SpaceIntroPanel() {
           if (saved?.config) setCfg({ ...PARTICLE_DEFAULTS, ...saved.config });
           if (typeof saved?.enabled === 'boolean') setEnabled(saved.enabled);
         }
+        const wireRow = (data.settings || []).find((s: { key: string }) => s.key === 'node_wire');
+        if (wireRow?.value) {
+          const raw = typeof wireRow.value === 'string' ? JSON.parse(wireRow.value) : wireRow.value;
+          const saved = (typeof raw === 'string' ? JSON.parse(raw) : raw) as WireConfig;
+          if (saved && typeof saved === 'object') setWire({ ...WIRE_DEFAULTS, ...saved });
+        }
       } catch (e) {
         setMsg(`读取异常：${e instanceof Error ? e.message : String(e)}`);
       } finally {
@@ -76,7 +110,7 @@ export function SpaceIntroPanel() {
         method: 'PUT',
         credentials: 'include',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ settings: { space_intro: { enabled, config: cfg } } }),
+        body: JSON.stringify({ settings: { space_intro: { enabled, config: cfg }, node_wire: wire } }),
       });
       setMsg(r.ok ? '已保存，前台刷新即可看到效果' : `保存失败（HTTP ${r.status}）`);
     } catch (e) {
@@ -184,6 +218,58 @@ export function SpaceIntroPanel() {
             >
               {name}
             </button>
+          ))}
+        </div>
+      </section>
+
+      <section style={{ border: '1px solid var(--border, #2a3340)', borderRadius: 12, padding: 16 }}>
+        <h3 style={{ margin: '0 0 4px', fontSize: 14 }}>节点连线端口</h3>
+        <p style={{ margin: '0 0 12px', fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>
+          画布里鼠标靠近节点：左侧输入口淡入并吸向指针，右侧输出口发光并跟随，按住可拖出连线。
+        </p>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, alignItems: 'center' }}>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)', width: 130 }}>主题色</span>
+          {WIRE_COLORS.map(([name, hex]) => (
+            <button
+              key={hex}
+              type="button"
+              onClick={() => setWire({ ...wire, acc: hex })}
+              style={{
+                padding: '6px 14px', borderRadius: 999, cursor: 'pointer',
+                border: `1px solid ${wire.acc === hex ? hex : 'var(--border, #2a3340)'}`,
+                background: wire.acc === hex ? `${hex}22` : 'transparent',
+                color: 'inherit', fontSize: 12,
+              }}
+            >
+              {name}
+              <span aria-hidden="true" style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 999, marginLeft: 8, background: hex }} />
+            </button>
+          ))}
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, marginLeft: 12 }}>
+            <input
+              type="checkbox"
+              checked={wire.drag === 1}
+              onChange={(e) => setWire({ ...wire, drag: e.target.checked ? 1 : 0 })}
+            />
+            允许拖拽连线
+          </label>
+        </div>
+
+        <div style={{ display: 'grid', gap: 10 }}>
+          {WIRE_SLIDERS.map(([key, label, min, max, step]) => (
+            <label key={String(key)} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 64px', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary, #9a9a9a)' }}>{label}</span>
+              <input
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={Number(wire[key]) || 0}
+                onChange={(e) => setWire({ ...wire, [key]: Number(e.target.value) })}
+              />
+              <span style={{ fontSize: 12, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{String(wire[key])}</span>
+            </label>
           ))}
         </div>
       </section>

@@ -61,6 +61,23 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
   const [introCfg, setIntroCfg] = React.useState<Partial<ParticleConfig> | null>(null);
   const [introEnabled, setIntroEnabled] = React.useState(true);
 
+  // 节点连线端口效果参数（管理台「空间动画 → 节点连线端口」）
+  const [wireCfg, setWireCfg] = React.useState({
+    lz: 170, rz: 220, follow: 0.14, mag: 0.25, glow: 18, fade: 0.18, ps: 20, acc: '#e0409a', drag: 1,
+  });
+  React.useEffect(() => {
+    let alive = true;
+    fetch('/api/site/node-wire', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d?.config) setWireCfg((prev) => ({ ...prev, ...d.config }));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   React.useEffect(() => {
     let alive = true;
     fetch('/api/site/space-intro', { credentials: 'include' })
@@ -1346,6 +1363,15 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
             <ReactFlow
               nodes={rfNodes}
               edges={rfEdges}
+              connectionLineComponent={WireConnectionLine}
+              style={{
+                background: '#0b0e12',
+                ['--wire-acc' as string]: wireCfg.acc,
+                ['--wire-glow' as string]: `${wireCfg.glow}px`,
+                ['--wire-port' as string]: `${wireCfg.ps}px`,
+                ['--wire-lz' as string]: `${wireCfg.lz}px`,
+                ['--wire-rz' as string]: `${wireCfg.rz}px`,
+              } as React.CSSProperties}
               onNodesChange={(c) => {
                 onNodesChange(c);
                 if (c.some((x) => x.type === 'position' || x.type === 'remove')) markDirty();
@@ -1364,7 +1390,6 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
               maxZoom={2}
               onMoveEnd={(_, vp) => setZoomPct(Math.round(vp.zoom * 100))}
               proOptions={{ hideAttribution: true }}
-              style={{ background: '#0b0e12' }}
             >
               {/* 官方用 className 换成 radial-gradient 点阵，不用 variant="dots" */}
               {gridVisible ? (
@@ -1806,5 +1831,31 @@ export function CanvasEditor(props: Props) {
     <ReactFlowProvider>
       <CanvasEditorInner {...props} />
     </ReactFlowProvider>
+  );
+}
+
+/**
+ * 拖拽连线时的临时曲线。
+ * 颜色/光晕来自管理台参数（--wire-acc / --wire-glow），与端口同色。
+ */
+function WireConnectionLine(props: {
+  fromX: number; fromY: number; toX: number; toY: number;
+}) {
+  const { fromX, fromY, toX, toY } = props;
+  const bend = Math.max(40, Math.abs(toX - fromX) * 0.5);
+  const d = `M ${fromX},${fromY} C ${fromX + bend},${fromY} ${toX - bend},${toY} ${toX},${toY}`;
+  return (
+    <g>
+      <path
+        d={d}
+        fill="none"
+        stroke="var(--wire-acc, #e0409a)"
+        strokeWidth={2}
+        strokeLinecap="round"
+        opacity={0.95}
+        style={{ filter: 'drop-shadow(0 0 var(--wire-glow, 18px) var(--wire-acc, #e0409a))' }}
+      />
+      <circle cx={toX} cy={toY} r={3} fill="var(--wire-acc, #e0409a)" />
+    </g>
   );
 }

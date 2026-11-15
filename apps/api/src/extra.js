@@ -321,6 +321,21 @@ export function createExtraRouter({ requireAuth, q, tx, cuid, send, err }) {
     }
   });
 
+  /** 公开：节点连线端口效果参数（管理台「空间动画」里的「节点连线端口」） */
+  r.get('/site/node-wire', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const row = (await q("SELECT value FROM site_settings WHERE key = 'node_wire'")).rows[0];
+      const raw = row?.value;
+      let parsed = null;
+      if (raw != null) parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+      send(res, 200, { config: parsed ?? null });
+    } catch {
+      send(res, 200, { config: null });
+    }
+  });
+
   r.use((req, res, next) => (req.path.startsWith('/v1') ? next('router') : next()));
 
   /**

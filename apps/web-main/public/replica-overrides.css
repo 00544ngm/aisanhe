@@ -586,3 +586,18 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   height:100%;
   display:block;
 }
+
+/* ---------- 节点连线端口：输出口尺寸/发光跟随管理台参数 ---------- */
+.react-flow__handle-right{
+  width:var(--wire-port,20px);
+  height:var(--wire-port,20px);
+  transition:box-shadow .18s ease, transform .18s ease;
+}
+.react-flow__handle-right:hover,
+.react-flow__handle.connectingfrom,
+.react-flow__handle.connectingto{
+  transform:scale(1.18);
+  box-shadow:
+    0 0 var(--wire-glow,18px) var(--wire-acc,#e0409a),
+    0 0 calc(var(--wire-glow,18px) * .4) var(--wire-acc,#e0409a);
+}
