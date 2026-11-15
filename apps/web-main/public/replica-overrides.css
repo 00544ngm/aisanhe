@@ -723,3 +723,11 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 @keyframes mosaic-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .mosaic-canvas,.mosaic-real{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .mosaic-canvas{image-rendering:pixelated}
+
+/* ---------- 页面切换骨架（150ms 后才出现） ---------- */
+.page-skeleton{display:grid;gap:16px;padding:24px;animation:page-skeleton-in .25s ease both}
+@keyframes page-skeleton-in{from{opacity:0}to{opacity:1}}
+.page-skeleton-row{height:18px;border-radius:6px;background:rgba(255,255,255,.06)}
+.page-skeleton-row--title{width:220px}
+.page-skeleton-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.page-skeleton-cell{height:140px;border-radius:10px;background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.05) 70%);background-size:200% 100%;animation:mosaic-shimmer 1.2s linear infinite}

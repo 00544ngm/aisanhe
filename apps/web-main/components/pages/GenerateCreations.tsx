@@ -444,7 +444,9 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: '#111' }}
                         />
                       ) : media ? (
-                        <img alt="" loading="lazy" src={media} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', backgroundColor: 'var(--overlay-6)' }} />
+                        <div style={{ position: 'absolute', inset: 0 }}>
+                          <MosaicImage alt="" src={media} />
+                        </div>
                       ) : (
                         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, textAlign: 'center', fontSize: 12, color: 'var(--text-muted, #999)', background: 'var(--overlay-6)' }}>
                           {item.status === 'failed' ? item.error || '生成失败' : item.status === 'processing' ? '生成中…' : '暂无结果文件'}

@@ -26,10 +26,24 @@ export function MosaicImage({
   const imgRef = React.useRef<HTMLImageElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
 
+  const [inView, setInView] = React.useState(false);
+  const hostRef = React.useRef<HTMLSpanElement>(null);
+
+  // 进入视口才开始加载/显现（下拉滚动时新出现的图片一样有这个感觉）
+  React.useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') { setInView(true); return; }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setInView(true); io.disconnect(); }
+    }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   React.useEffect(() => {
     setReady(false);
     setLoaded(false);
-    // 兜底：图片迟迟不 onLoad（缓存/失败）也要在 2.5s 后显示出来
     const t = window.setTimeout(() => setReady(true), 2500);
     return () => window.clearTimeout(t);
   }, [src]);
@@ -70,10 +84,12 @@ export function MosaicImage({
 
   return (
     <span
+      ref={hostRef}
       className={`mosaic-frame${className ? ` ${className}` : ''}`}
       style={{ position: 'relative', display: 'block', width: '100%', height: '100%', overflow: 'hidden', borderRadius: 'inherit', ...style }}
     >
       {!ready ? <span className="mosaic-skeleton" aria-hidden="true" style={{ position: 'absolute', inset: 0 }} /> : null}
+      {inView ? (
       <img
         ref={imgRef}
         src={src}
@@ -82,6 +98,7 @@ export function MosaicImage({
         onError={() => setReady(true)}
         style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
       />
+      ) : null}
       {loaded && !ready ? (
         <canvas ref={canvasRef} className="mosaic-canvas" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
       ) : null}
