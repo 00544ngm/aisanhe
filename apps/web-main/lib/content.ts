@@ -490,7 +490,7 @@ export const DICT = {
       features: [
         { title: '账号与权限', description: '登录、注册、用户资料和管理后台都接入现有SanHe AI账号体系。' },
         { title: '生成记录', description: '登录后进入工作台，统一查看历史作品和素材。' },
-        { title: '按量计费', description: '每次生成按所选模型的元宝单价扣费，简单透明。' },
+        { title: '按量计费', description: '每次生成按所选模型的币单价扣费，简单透明。' },
         { title: '素材管理', description: '生成资产可以沉淀到个人素材库，方便复用。' },
         { title: '管理控制台', description: '管理员继续通过控制台管理用户、模型和配置。' },
         { title: '商业交付', description: '适合广告、短剧、产品展示和品牌内容工作流。' },

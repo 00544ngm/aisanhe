@@ -829,7 +829,7 @@ export function ConsoleContent() {
               </li>
               <li className="flex flex-col gap-2 border-t border-white/10 pt-5">
                 <h4 className="text-base font-bold text-white">按量计费</h4>
-                <p className="text-sm leading-[1.55] text-white/65">每次生成按所选模型的元宝单价扣费，简单透明。</p>
+                <p className="text-sm leading-[1.55] text-white/65">每次生成按所选模型的币单价扣费，简单透明。</p>
               </li>
               <li className="flex flex-col gap-2 border-t border-white/10 pt-5">
                 <h4 className="text-base font-bold text-white">素材管理</h4>

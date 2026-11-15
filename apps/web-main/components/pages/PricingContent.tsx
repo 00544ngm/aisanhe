@@ -42,7 +42,7 @@ export function PricingContent({ balance = 0, userName = '', content, tiers = []
                 </div>
                 <div className="pricing_balanceValue__PqoJe">
                   <strong>{balance.toFixed(1)}</strong>
-                  <span className="pricing_coinUnit__fT2uk">元宝</span>
+                  <span className="pricing_coinUnit__fT2uk">币</span>
                 </div>
               </div>
               <div className="pricing_route__Fk_Io">
@@ -55,10 +55,10 @@ export function PricingContent({ balance = 0, userName = '', content, tiers = []
                 </span>
                 {tiers.length ? <fieldset className="pricing_amounts__CMbuA">
                   <legend className="pricing_srOnly__orJcu">选择充值金额</legend>
-                  {tiers.map((tier, index) => <button key={tier.price} type="button" className="pricing_amountStop__giTj1" aria-pressed={index === 0} aria-label={`¥${tier.price} · ${tier.coins.toLocaleString('en-US')} 元宝`} data-selected={index === 0} data-reached="true" style={{ "--stop-x": `${19 + index * 13.1}%`, "--stop-y": "74px", "--stop-rx": String(228 + index * 156) } as React.CSSProperties}>
+                  {tiers.map((tier, index) => <button key={tier.price} type="button" className="pricing_amountStop__giTj1" aria-pressed={index === 0} aria-label={`¥${tier.price} · ${tier.coins.toLocaleString('en-US')} 币`} data-selected={index === 0} data-reached="true" style={{ "--stop-x": `${19 + index * 13.1}%`, "--stop-y": "74px", "--stop-rx": String(228 + index * 156) } as React.CSSProperties}>
                     <strong className="pricing_stopPrice__hT6vh">{`¥${tier.price}`}</strong>
                     <span className="pricing_stopDot__SzCuc" aria-hidden="true"></span>
-                    <span className="pricing_stopCoins__Yg_lT">{tier.coins.toLocaleString('en-US')} 元宝</span>
+                    <span className="pricing_stopCoins__Yg_lT">{tier.coins.toLocaleString('en-US')} 币</span>
                   </button>)}
                   <div className="pricing_customStop__dV3Ek" data-selected="false">
                     <button type="button" className="pricing_customButton__6yDkW" aria-pressed="false">
@@ -78,54 +78,54 @@ export function PricingContent({ balance = 0, userName = '', content, tiers = []
                 </fieldset> : null}
                 <fieldset className="pricing_amounts__CMbuA" style={{ display: tiers.length ? "none" : undefined }}>
                   <legend className="pricing_srOnly__orJcu">选择充值金额</legend>
-                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="false" aria-label="¥10 · 100 元宝" data-selected="false" data-reached="true" style={{ "--stop-x": "19%", "--stop-y": "74px", "--stop-rx": "228" } as React.CSSProperties}>
+                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="false" aria-label="¥10 · 100 币" data-selected="false" data-reached="true" style={{ "--stop-x": "19%", "--stop-y": "74px", "--stop-rx": "228" } as React.CSSProperties}>
                     <strong className="pricing_stopPrice__hT6vh">
                       {"¥10"}
                     </strong>
                     <span className="pricing_stopDot__SzCuc" aria-hidden="true"></span>
                     <span className="pricing_stopCoins__Yg_lT">
                       100
-                      元宝
+                      币
                     </span>
                   </button>
-                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="false" aria-label="¥30 · 300 元宝" data-selected="false" data-reached="true" style={{ "--stop-x": "32%", "--stop-y": "87px", "--stop-rx": "384" } as React.CSSProperties}>
+                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="false" aria-label="¥30 · 300 币" data-selected="false" data-reached="true" style={{ "--stop-x": "32%", "--stop-y": "87px", "--stop-rx": "384" } as React.CSSProperties}>
                     <strong className="pricing_stopPrice__hT6vh">
                       {"¥30"}
                     </strong>
                     <span className="pricing_stopDot__SzCuc" aria-hidden="true"></span>
                     <span className="pricing_stopCoins__Yg_lT">
                       300
-                      元宝
+                      币
                     </span>
                   </button>
-                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="false" aria-label="¥50 · 500 元宝" data-selected="false" data-reached="true" style={{ "--stop-x": "45.166666666666664%", "--stop-y": "93px", "--stop-rx": "542" } as React.CSSProperties}>
+                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="false" aria-label="¥50 · 500 币" data-selected="false" data-reached="true" style={{ "--stop-x": "45.166666666666664%", "--stop-y": "93px", "--stop-rx": "542" } as React.CSSProperties}>
                     <strong className="pricing_stopPrice__hT6vh">
                       {"¥50"}
                     </strong>
                     <span className="pricing_stopDot__SzCuc" aria-hidden="true"></span>
                     <span className="pricing_stopCoins__Yg_lT">
                       500
-                      元宝
+                      币
                     </span>
                   </button>
-                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="true" aria-label="¥100 · 1,000 元宝" data-selected="true" data-reached="true" style={{ "--stop-x": "58.333333333333336%", "--stop-y": "86px", "--stop-rx": "700" } as React.CSSProperties}>
+                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="true" aria-label="¥100 · 1,000 币" data-selected="true" data-reached="true" style={{ "--stop-x": "58.333333333333336%", "--stop-y": "86px", "--stop-rx": "700" } as React.CSSProperties}>
                     <strong className="pricing_stopPrice__hT6vh">
                       {"¥100"}
                     </strong>
                     <span className="pricing_stopDot__SzCuc" aria-hidden="true"></span>
                     <span className="pricing_stopCoins__Yg_lT">
                       1,000
-                      元宝
+                      币
                     </span>
                   </button>
-                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="false" aria-label="¥200 · 2,000 元宝" data-selected="false" data-reached="false" style={{ "--stop-x": "71.41666666666667%", "--stop-y": "84px", "--stop-rx": "857" } as React.CSSProperties}>
+                  <button type="button" className="pricing_amountStop__giTj1" aria-pressed="false" aria-label="¥200 · 2,000 币" data-selected="false" data-reached="false" style={{ "--stop-x": "71.41666666666667%", "--stop-y": "84px", "--stop-rx": "857" } as React.CSSProperties}>
                     <strong className="pricing_stopPrice__hT6vh">
                       {"¥200"}
                     </strong>
                     <span className="pricing_stopDot__SzCuc" aria-hidden="true"></span>
                     <span className="pricing_stopCoins__Yg_lT">
                       2,000
-                      元宝
+                      币
                     </span>
                   </button>
                   <div className="pricing_customStop__dV3Ek" data-selected="false">
@@ -220,14 +220,14 @@ export function PricingContent({ balance = 0, userName = '', content, tiers = []
                     <dt>本次补给</dt>
                     <dd>
                       <strong>+1,000</strong>
-                      <span>元宝</span>
+                      <span>币</span>
                     </dd>
                   </div>
                   <div>
                     <dt>充值后余额</dt>
                     <dd>
                       <strong>{(balance + 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}</strong>
-                      <span>元宝</span>
+                      <span>币</span>
                     </dd>
                   </div>
                   <div>

@@ -421,7 +421,7 @@ export function AdminShell({
           <div style={{ display: 'grid', gap: 8 }}>
             <input id="hero-prompt" defaultValue={String(setMap.hero_prompt ?? '')} placeholder="演示提示词，例如 身穿迷你宇航" style={{ ...btn, width: '100%', cursor: 'text' }} />
             <input id="hero-model" defaultValue={String(setMap.hero_model ?? '')} placeholder="模型名，例如 官方特价minimax h3 2k画质 1.9r" style={{ ...btn, width: '100%', cursor: 'text' }} />
-            <input id="hero-price" defaultValue={String(setMap.hero_price ?? '')} placeholder="价格，例如 19 元宝" style={{ ...btn, width: '100%', cursor: 'text' }} />
+            <input id="hero-price" defaultValue={String(setMap.hero_price ?? '')} placeholder="价格，例如 19 币" style={{ ...btn, width: '100%', cursor: 'text' }} />
             <input id="hero-cta" defaultValue={String(setMap.hero_cta ?? '')} placeholder="按钮文案，例如 前往生成视频页面 →" style={{ ...btn, width: '100%', cursor: 'text' }} />
             <div>
               <button type="button" data-admin="hero-save" style={btn}>保存首页演示卡</button>
@@ -1000,8 +1000,8 @@ export function AdminShell({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 14 }}>
             {[
               ['收入（已核算）', totals.revenue, 'var(--text-primary)'],
-              ['上游成本（元宝）', totals.cost, 'var(--text-primary)'],
-              ['毛利（元宝）', totals.margin, totals.margin < 0 ? '#c62828' : '#1a8f4c'],
+              ['上游成本（币）', totals.cost, 'var(--text-primary)'],
+              ['毛利（币）', totals.margin, totals.margin < 0 ? '#c62828' : '#1a8f4c'],
               ['毛利率', pct(totals.rate), totals.rate !== null && totals.rate < 0 ? '#c62828' : '#1a8f4c'],
               ['亏损模型', totals.lossCount, totals.lossCount > 0 ? '#c62828' : 'var(--text-primary)'],
             ].map(([label, value, color]) => (
@@ -1012,9 +1012,9 @@ export function AdminShell({
             ))}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-secondary, #9aa6b2)', margin: '0 0 8px' }}>
-            收入按实际扣费（10 积分 = 1 元宝）；成本取决于你录入的单张/每秒上游价，未录入的模型只统计收入、不参与毛利。
+            收入按实际扣费（10 积分 = 1 币）；成本取决于你录入的单张/每秒上游价，未录入的模型只统计收入、不参与毛利。
             {Number(totals.unknownRevenue || 0) > 0 && (
-              <span style={{ color: '#b26a00' }}> 另有 {Number(totals.unknownRevenue).toFixed(2)} 元宝来自未设置成本的模型。</span>
+              <span style={{ color: '#b26a00' }}> 另有 {Number(totals.unknownRevenue).toFixed(2)} 币来自未设置成本的模型。</span>
             )}
           </div>
           <Table
@@ -1060,7 +1060,7 @@ export function AdminShell({
 
         <Card title="自有 API 别名毛利（按定价表）">
           <Table
-            head={['别名', '单位', '成本', '售价', '毛利率', '调用', '实收（元宝）', '状态']}
+            head={['别名', '单位', '成本', '售价', '毛利率', '调用', '实收（币）', '状态']}
             rows={aliases.map((a) => [
               a.alias,
               unitLabel(a.unit),
@@ -1103,7 +1103,7 @@ export function AdminShell({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
             {[
               ['调用次数', totals.calls],
-              ['扣费（元宝）', totals.credits],
+              ['扣费（币）', totals.credits],
               ['输入 tokens', totals.promptTokens],
               ['输出 tokens', totals.completionTokens],
             ].map(([label, value]) => (
@@ -1186,7 +1186,7 @@ export function AdminShell({
           </div>
           <div style={{ marginTop: 12 }}>
             <div style={{ fontSize: 12.5, color: 'var(--text-secondary, #9aa6b2)', marginBottom: 6 }}>付款提示文案</div>
-            <input id="pay_note" defaultValue={q.pay_note ?? ''} placeholder="扫码付款后点击「我已完成付款」，管理员核对后自动加元宝。" style={input} />
+            <input id="pay_note" defaultValue={q.pay_note ?? ''} placeholder="扫码付款后点击「我已完成付款」，管理员核对后自动加币。" style={input} />
           </div>
           <div style={{ marginTop: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
             <button type="button" data-admin="payment-qr-save" style={{ height: 34, padding: '0 16px', border: 0, borderRadius: 8, background: '#e6007a', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>保存收款设置</button>
@@ -1204,7 +1204,7 @@ export function AdminShell({
           }
         >
           <Table
-            head={['订单', '用户', '金额', '元宝', '方式', '状态', '创建时间', '操作']}
+            head={['订单', '用户', '金额', '币', '方式', '状态', '创建时间', '操作']}
             rows={orders.map((o: any) => [
               <span key="id" style={{ fontFamily: 'monospace', fontSize: 11.5 }}>{String(o.id).slice(0, 12)}…</span>,
               o.user,

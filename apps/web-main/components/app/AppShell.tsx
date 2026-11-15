@@ -539,7 +539,7 @@ export function AppTopbar({
         <Link
           className="topbar-pricing-rainbow"
           href="/pricing"
-          aria-label={`${creditsText} ${t('元宝')}, ${t('点击充值')}`}
+          aria-label={`${creditsText} ${t('币')}, ${t('点击充值')}`}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--accent-pink)', textDecoration: 'none', fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
         >
           <span data-topup-target="true" style={{ display: 'inline-flex' }}>
@@ -590,14 +590,14 @@ export function AppTopbar({
         <Link
           className="topbar-pricing-rainbow"
           href="/pricing"
-          aria-label={`${creditsText} ${t('元宝')}, ${t('点击充值')}`}
+          aria-label={`${creditsText} ${t('币')}, ${t('点击充值')}`}
           style={{ padding: '0 12px', height: 36, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--accent-pink)', textDecoration: 'none', fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
         >
           <span data-topup-target="true" style={{ display: 'inline-flex' }}>
             <FlightCoin />
           </span>
           <span>{creditsText}</span>
-          <span className="topbar-pricing-unit">{t('元宝')}</span>
+          <span className="topbar-pricing-unit">{t('币')}</span>
           <span className="topbar-topup-hint" aria-hidden="true">{t('点击充值')}</span>
         </Link>
         <div style={{ position: 'relative' }}>

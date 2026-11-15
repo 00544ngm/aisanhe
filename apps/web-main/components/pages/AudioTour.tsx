@@ -22,7 +22,7 @@ const STEPS: Step[] = [
     title: '选择模型',
     desc: '挑选最契合你创作目标和风格的模型，价格就写在名字右边。',
     label: '模型',
-    rows: [{ text: 'ElevenLabs 音效', price: '0.8 元宝', focus: true }],
+    rows: [{ text: 'ElevenLabs 音效', price: '0.8 币', focus: true }],
   },
   {
     title: '上传参考音频',
@@ -43,7 +43,7 @@ const STEPS: Step[] = [
     title: '生成并试听',
     desc: '确认模型和时长后点生成，结果会出现在右侧作品区，可下载或再次生成。',
     label: '生成',
-    rows: [{ text: '生成音频', price: '3 元宝', focus: true }],
+    rows: [{ text: '生成音频', price: '3 币', focus: true }],
   },
 ];
 

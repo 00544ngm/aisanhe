@@ -23,7 +23,7 @@ export function WorkspaceContent({
 }) {
   const heroPrompt = hero?.prompt || '身穿迷你宇航';
   const heroModel = hero?.model || '官方特价minimax h3 2k画质 1.9r';
-  const heroPrice = hero?.price || '19 元宝';
+  const heroPrice = hero?.price || '19 币';
   const heroCta = hero?.cta || '前往生成视频页面 →';
   const fallbackNews = [
     { id: 'f1', title: '渠道通知', body: 'wan3 按条计算的 晚上12点刷新额度', image: null, createdAt: '2026-10-14T19:51:33' },

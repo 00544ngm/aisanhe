@@ -175,7 +175,7 @@ export function CanvasModelPicker({
                   </span>
                   {option.price != null ? (
                     <span style={{ flexShrink: 0, fontSize: 11.5, color: 'rgba(255,87,174,.9)', fontVariantNumeric: 'tabular-nums' }}>
-                      {option.price} 元宝
+                      {option.price} 币
                     </span>
                   ) : null}
                   <span style={{ flexShrink: 0, width: 14, color: 'rgba(255,87,174,.9)', fontWeight: 700 }}>{active ? '✓' : ''}</span>

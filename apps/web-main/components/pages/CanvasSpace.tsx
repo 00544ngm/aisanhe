@@ -159,7 +159,7 @@ export function CanvasSpace({
     top: typeof n.y === 'number' ? n.y : Math.floor(i / 4) * 170,
   }));
 
-  // 整页交给 CanvasEditor：它自带「← 我的空间 > 标题 / AI 对话 / 运行全图 / 元宝 / 导出分享」
+  // 整页交给 CanvasEditor：它自带「← 我的空间 > 标题 / AI 对话 / 运行全图 / 币 / 导出分享」
   // 顶栏、左侧竖工具条、底部缩放/撤销/重做、右侧 AI 面板 —— 与线上一致。
   // 旧的「返回 / 重命名 / 收藏 / 删除」独立 header 会和它重复，已移除；
   // 重命名/收藏/删除仍可从 /canvas 列表页的卡片菜单操作。

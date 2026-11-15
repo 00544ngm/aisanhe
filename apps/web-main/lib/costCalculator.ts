@@ -99,7 +99,7 @@ function calculateGeminiCost(model: string, successCount: number, size?: string 
 // Wangpai（王牌 AI）计价
 //
 // 价格一律以 GET /api/v1/models 返回的 priceTiers 为准（官方文档 §4：
-// 「最终报价表，直接查表取价，不要自己算」）。飞行币 → 人民币按 1:0.1 换算，
+// 「最终报价表，直接查表取价，不要自己算」）。币 → 人民币按 1:0.1 换算，
 // 与历史 usage_logs 口径一致。
 //
 // 本模块会被客户端组件引用（video/index.tsx 的预估文案），因此**不能**引入

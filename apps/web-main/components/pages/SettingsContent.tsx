@@ -59,7 +59,7 @@ export function SettingsContent({
                 <rect width={20} height={14} x="2" y="5" rx="2"></rect>
                 <line x1="2" x2="22" y1="10" y2="10"></line>
               </svg>
-              <span>元宝</span>
+              <span>币</span>
             </button>
             <button type="button" role="menuitem" style={{ width: "100%", height: "32px", borderWidth: "medium", borderStyle: "none", borderColor: "currentcolor", borderImage: "none", borderRadius: "8px", background: "transparent", color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "10px", padding: "4px 12px", fontSize: "12px", fontWeight: 500, cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}>
               <svg xmlns="http://www.w3.org/2000/svg" width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-shield" aria-hidden="true">

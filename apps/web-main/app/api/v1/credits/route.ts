@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   const next = hasDelta ? before + (body.delta as number) : (body.targetCredits as number);
   const magnitude = Math.abs(next - before);
   if (magnitude > 1_000_000) return fail(400, 'invalid_request', '单笔绝对值上限 1,000,000');
-  if (Math.abs(next - before) > 0 && Math.abs(next - before) < 0.1) return fail(400, 'invalid_request', '最小 0.1 元宝');
+  if (Math.abs(next - before) > 0 && Math.abs(next - before) < 0.1) return fail(400, 'invalid_request', '最小 0.1 币');
   if (next < 0) return Response.json({ error: '余额不能为负', code: 'insufficient_credits' }, { status: 402 });
 
   s.credits = Math.round(next * 10) / 10;

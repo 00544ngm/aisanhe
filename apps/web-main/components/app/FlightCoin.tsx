@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 /**
- * 金元宝图标（替换原来的多面体硬币）。
+ * 金币图标（替换原来的多面体硬币）。
  * 尺寸沿用调用方的 className / 父级字号，颜色为足金渐变。
  */
 export function FlightCoin({ className }: { className?: string }) {

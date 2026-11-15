@@ -469,7 +469,7 @@ export function GenerateFlow({
     syncSubmitState();
 
 
-    // 把侧栏里的价格显示同步成所选模型的真实价（元宝 = 目录 priceCredits）
+    // 把侧栏里的价格显示同步成所选模型的真实价（币 = 目录 priceCredits）
     const syncPrice = () => {
       const el = document.querySelector<HTMLElement>('.generate-submit-cost');
       if (!el) return;
@@ -508,7 +508,7 @@ export function GenerateFlow({
       const currentInputs = buildInputs(m, '');
       if (controls?.modelId === m.id) Object.assign(currentInputs, controls.inputs);
       const coin = priceCreditsOf(m, currentInputs) * (controls?.modelId === m.id ? controls.count : 1);
-      const text = /\u98de\u884c\u5e01/.test(el.textContent ?? '') ? `${coin} 元宝` : String(coin);
+      const text = /\u98de\u884c\u5e01/.test(el.textContent ?? '') ? `${coin} 币` : String(coin);
       if (el.textContent !== text) el.textContent = text;
     };
     // ---- 超分 / 白膜：隐藏普通视频生成才有的区块，插入专用面板 ----

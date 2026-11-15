@@ -556,7 +556,7 @@ export function Endpoints() {
                   <ul>
                     <li>
                       <code>generation.cost</code>
-                      ：本次扣费的元宝数；
+                      ：本次扣费的币数；
                       <code>account.credits</code>
                       ：
                       <strong>扣费后</strong>
@@ -815,7 +815,7 @@ export function Endpoints() {
                     <span className="url">/api/v1/account</span>
                   </div>
                   <p>提交前自检，避免余额不足（402）/ 当日上限（429）的意外：</p>
-                  <pre dangerouslySetInnerHTML={{ __html: "<code><span class=\"pmt\">{</span>\n  <span class=\"key\">\"account\"</span>: <span class=\"pmt\">{</span>\n    <span class=\"key\">\"credits\"</span>: 1234,        <span class=\"cmt\">// 当前元宝余额</span>\n    <span class=\"key\">\"dailyCap\"</span>: 100,        <span class=\"cmt\">// 每日生成上限（null = 不限）</span>\n    <span class=\"key\">\"usedToday\"</span>: 12,        <span class=\"cmt\">// 今日（北京时间日界）已用条数（含进行中）</span>\n    <span class=\"key\">\"remainingToday\"</span>: 88,   <span class=\"cmt\">// 今日剩余（null = 不限）</span>\n    <span class=\"key\">\"webhookSecret\"</span>: <span class=\"str\">\"whsec_…\"</span> <span class=\"cmt\">// 回调验签密钥（null = 尚未生成；首次带 callbackUrl 提交后自动生成，见 §8）</span>\n  <span class=\"pmt\">}</span>\n<span class=\"pmt\">}</span></code>" }} />
+                  <pre dangerouslySetInnerHTML={{ __html: "<code><span class=\"pmt\">{</span>\n  <span class=\"key\">\"account\"</span>: <span class=\"pmt\">{</span>\n    <span class=\"key\">\"credits\"</span>: 1234,        <span class=\"cmt\">// 当前币余额</span>\n    <span class=\"key\">\"dailyCap\"</span>: 100,        <span class=\"cmt\">// 每日生成上限（null = 不限）</span>\n    <span class=\"key\">\"usedToday\"</span>: 12,        <span class=\"cmt\">// 今日（北京时间日界）已用条数（含进行中）</span>\n    <span class=\"key\">\"remainingToday\"</span>: 88,   <span class=\"cmt\">// 今日剩余（null = 不限）</span>\n    <span class=\"key\">\"webhookSecret\"</span>: <span class=\"str\">\"whsec_…\"</span> <span class=\"cmt\">// 回调验签密钥（null = 尚未生成；首次带 callbackUrl 提交后自动生成，见 §8）</span>\n  <span class=\"pmt\">}</span>\n<span class=\"pmt\">}</span></code>" }} />
                 </div>
               </section>
               <section id="ep-credits">
@@ -854,18 +854,18 @@ export function Endpoints() {
                     <strong>读余额</strong>
                     ：
                   </p>
-                  <pre dangerouslySetInnerHTML={{ __html: "<code><span class=\"pmt\">{</span>\n  <span class=\"key\">\"account\"</span>: <span class=\"pmt\">{</span>\n    <span class=\"key\">\"userId\"</span>: <span class=\"str\">\"cmb…\"</span>,\n    <span class=\"key\">\"email\"</span>: <span class=\"str\">\"you@example.com\"</span>,\n    <span class=\"key\">\"name\"</span>: <span class=\"str\">\"…\"</span>,\n    <span class=\"key\">\"credits\"</span>: 123.4      <span class=\"cmt\">// 当前元宝余额（支持 1 位小数）</span>\n  <span class=\"pmt\">}</span>\n<span class=\"pmt\">}</span></code>" }} />
+                  <pre dangerouslySetInnerHTML={{ __html: "<code><span class=\"pmt\">{</span>\n  <span class=\"key\">\"account\"</span>: <span class=\"pmt\">{</span>\n    <span class=\"key\">\"userId\"</span>: <span class=\"str\">\"cmb…\"</span>,\n    <span class=\"key\">\"email\"</span>: <span class=\"str\">\"you@example.com\"</span>,\n    <span class=\"key\">\"name\"</span>: <span class=\"str\">\"…\"</span>,\n    <span class=\"key\">\"credits\"</span>: 123.4      <span class=\"cmt\">// 当前币余额（支持 1 位小数）</span>\n  <span class=\"pmt\">}</span>\n<span class=\"pmt\">}</span></code>" }} />
                   <p>
                     <strong>改余额</strong>
                     ：以下两个请求体各自可独立使用，不要合并。不同操作使用不同幂等键，同一操作重试时原样复用。
                   </p>
                   <p>
-                    增加 100 元宝（扣回时用负数
+                    增加 100 币（扣回时用负数
                     <code>delta</code>
                     ）：
                   </p>
                   <pre dangerouslySetInnerHTML={{ __html: "<code>{\n  \"idempotencyKey\": \"topup-2026-08-01-0001\",\n  \"delta\": 100,\n  \"reason\": \"purchase\",\n  \"note\": \"微信支付订单 #123\"\n}</code>" }} />
-                  <p>把余额同步到 500 元宝：</p>
+                  <p>把余额同步到 500 币：</p>
                   <pre dangerouslySetInnerHTML={{ __html: "<code>{\n  \"idempotencyKey\": \"balance-sync-2026-08-01-0001\",\n  \"targetCredits\": 500,\n  \"reason\": \"adjustment_correction\"\n}</code>" }} />
                   <p>
                     <code>reason</code>
@@ -915,7 +915,7 @@ export function Endpoints() {
                       。
                     </li>
                     <li>
-                      单位是元宝，最小 0.1。小于 0.1 会被
+                      单位是币，最小 0.1。小于 0.1 会被
                       <strong>拒绝</strong>
                       （400）而不是四舍五入；单笔绝对值上限 1,000,000。
                     </li>
@@ -938,7 +938,7 @@ export function Endpoints() {
                       。
                     </li>
                   </ul>
-                  <pre dangerouslySetInnerHTML={{ __html: "<code><span class=\"pmt\">{</span>\n  <span class=\"key\">\"applied\"</span>: true,        <span class=\"cmt\">// false = 这个 idempotencyKey 已用过（幂等重放），未再写入</span>\n  <span class=\"key\">\"delta\"</span>: 100,           <span class=\"cmt\">// 本次实际变动（元宝）</span>\n  <span class=\"key\">\"credits\"</span>: 223.4,       <span class=\"cmt\">// 变动后余额</span>\n  <span class=\"key\">\"creditLogId\"</span>: <span class=\"str\">\"cmb…\"</span>   <span class=\"cmt\">// 对账流水号；差额为 0 的首次同步同样写一条 0 金额流水</span>\n<span class=\"pmt\">}</span></code>" }} />
+                  <pre dangerouslySetInnerHTML={{ __html: "<code><span class=\"pmt\">{</span>\n  <span class=\"key\">\"applied\"</span>: true,        <span class=\"cmt\">// false = 这个 idempotencyKey 已用过（幂等重放），未再写入</span>\n  <span class=\"key\">\"delta\"</span>: 100,           <span class=\"cmt\">// 本次实际变动（币）</span>\n  <span class=\"key\">\"credits\"</span>: 223.4,       <span class=\"cmt\">// 变动后余额</span>\n  <span class=\"key\">\"creditLogId\"</span>: <span class=\"str\">\"cmb…\"</span>   <span class=\"cmt\">// 对账流水号；差额为 0 的首次同步同样写一条 0 金额流水</span>\n<span class=\"pmt\">}</span></code>" }} />
                   <p>
                     每一笔都会记进我方消费日志（带上你的
                     <code>idempotencyKey</code>
@@ -1026,7 +1026,7 @@ export function Endpoints() {
                     ）。
                     <strong>
                       <code>creditsSpent</code>
-                      汇总所有非失败任务的已扣元宝，包含进行中的任务，不是仅已交付成品金额。
+                      汇总所有非失败任务的已扣币，包含进行中的任务，不是仅已交付成品金额。
                     </strong>
                     这些数值是查询时的快照，会随收尾和失败变化；失败条数不证明退款到账，到账需核对余额或账本。
                   </p>

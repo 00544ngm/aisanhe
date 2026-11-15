@@ -157,8 +157,8 @@ async function usedToday(keyId) {
 }
 
 /**
- * 按售价扣元宝：sell_price 的单位是「元宝 / 1K tokens」，
- * 网页积分 = 元宝 × 10，因此 credits = round(tokens/1000 × sell × 10)，
+ * 按售价扣币：sell_price 的单位是「币 / 1K tokens」，
+ * 网页积分 = 币 × 10，因此 credits = round(tokens/1000 × sell × 10)，
  * 不足 1 积分按 1 积分计（避免小额调用完全不记账）。
  */
 function chargeCredits(usage, sellPrice) {
@@ -269,7 +269,7 @@ export function createChatGatewayRouter() {
 
     const wallet = (await query('SELECT credits FROM users WHERE id = $1', [req.apiKey.userId])).rows[0];
     if (Number(wallet?.credits || 0) < 1) {
-      return res.status(402).json({ error: { message: '元宝不足，请先充值', type: 'insufficient_quota', code: 'insufficient_credits' } });
+      return res.status(402).json({ error: { message: '币不足，请先充值', type: 'insufficient_quota', code: 'insufficient_credits' } });
     }
 
     if (body.stream === true) {
@@ -353,7 +353,7 @@ export function createChatGatewayRouter() {
 
     const wallet = (await query('SELECT credits FROM users WHERE id = $1', [req.apiKey.userId])).rows[0];
     if (Number(wallet?.credits || 0) < credits) {
-      return res.status(402).json({ error: { message: '元宝不足，请先充值', type: 'insufficient_quota', code: 'insufficient_credits' } });
+      return res.status(402).json({ error: { message: '币不足，请先充值', type: 'insufficient_quota', code: 'insufficient_credits' } });
     }
 
     const id = 'gen_' + crypto.randomBytes(12).toString('hex');

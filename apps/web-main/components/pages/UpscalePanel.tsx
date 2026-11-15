@@ -27,7 +27,7 @@ import * as React from 'react';
 type Props = {
   /** 'upscale' 视频超分 | 'depth' 视频转白膜 */
   mode: 'upscale' | 'depth';
-  /** 每积分对应的元宝换算（1 元宝 = 10 积分）→ 显示用 */
+  /** 每积分对应的币换算（1 币 = 10 积分）→ 显示用 */
   priceCredits?: number | null;
   onCostChange?: (credits: number | null) => void;
 };
@@ -232,7 +232,7 @@ export function UpscalePanel({ mode, priceCredits, onCostChange }: Props) {
         <div style={hintStyle}>
           {RES[quality] ?? '1280×720'} · {fps}fps · 上传后按秒计价{' '}
           <strong style={{ color: 'var(--text-primary, #e6edf3)' }}>{perSec} F/秒</strong>
-          {duration > 0 ? ` · 约 ${cost} 元宝（${duration}s）` : ''}
+          {duration > 0 ? ` · 约 ${cost} 币（${duration}s）` : ''}
           {priceCredits != null ? ` · 目录价 ${priceCredits} 积分/秒（占位）` : ''}
         </div>
       </section>

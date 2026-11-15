@@ -58,8 +58,8 @@ export function createPaymentsRouter({
     const price = Number(req.body?.price);
     const method = ['wechat', 'alipay'].includes(String(req.body?.method)) ? String(req.body.method) : null;
     if (!Number.isFinite(price) || price < 10 || price > 5000) return err(res, 400, '充值金额需在 ¥10 – ¥5,000 之间');
-    // 到账元宝由服务端按汇率推导，**绝不采用客户端传入的 coins**：
-    // 否则 {price: 10, coins: 1e9} 就能用 10 元换十亿元宝。
+    // 到账币由服务端按汇率推导，**绝不采用客户端传入的 coins**：
+    // 否则 {price: 10, coins: 1e9} 就能用 10 元换十亿币。
     const coins = Math.round(price * COINS_PER_YUAN);
     const credits = Math.round(coins * BALANCE_UNIT);
     const id = cuid();
@@ -131,7 +131,7 @@ export function createPaymentsRouter({
 
   // ---------------------------------------------------------------- 扫码充值（人工确认到账）
   // 部署没有商户号：后台放微信/支付宝收款码，用户扫码转账后点「我已付款」，
-  // 订单进入 claimed，管理员在后台核对账单后点「确认到账」才加元宝。
+  // 订单进入 claimed，管理员在后台核对账单后点「确认到账」才加币。
   const PAY_KEYS = ['pay_wechat_qr', 'pay_alipay_qr', 'pay_note', 'pay_wechat_name', 'pay_alipay_name'];
   async function payConfig() {
     const rows = (await q(
@@ -142,7 +142,7 @@ export function createPaymentsRouter({
     return {
       wechat: { qrUrl: m.pay_wechat_qr || null, name: m.pay_wechat_name || '微信收款码' },
       alipay: { qrUrl: m.pay_alipay_qr || null, name: m.pay_alipay_name || '支付宝收款码' },
-      note: m.pay_note || '扫码付款后点击「我已完成付款」，管理员核对到账后自动加元宝。',
+      note: m.pay_note || '扫码付款后点击「我已完成付款」，管理员核对到账后自动加币。',
     };
   }
 
@@ -180,7 +180,7 @@ export function createPaymentsRouter({
 
   // ---------------------------------------------------------------- 邀请登机牌
   // 线上这一域的响应不可观测（未申请的账号只能看到"提交申请"表单），故按等价业务逻辑实现：
-  //   申请 → pending；管理员审核通过 → approved 并签发专属链接/二维码；好友消耗元宝按 2% 返利
+  //   申请 → pending；管理员审核通过 → approved 并签发专属链接/二维码；好友消耗币按 2% 返利
 
   const referralLinkOf = (code) => `https://sanhe.example/register?ref=${code}`;
 

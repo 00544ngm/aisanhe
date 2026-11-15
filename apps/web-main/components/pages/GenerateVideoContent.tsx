@@ -994,7 +994,7 @@ export function GenerateVideoContent({ counts }: { counts?: ToolbarCounts } = {}
                       <path d="M22 4h-4"></path>
                       <circle cx="4" cy="20" r="2"></circle>
                     </svg>
-                    <span className="generate-submit-cost">— 元宝</span>
+                    <span className="generate-submit-cost">— 币</span>
                   </span>
                   <span className="generate-submit-wait" aria-hidden="true">
                     <span className="generate-charge-core">

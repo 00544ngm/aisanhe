@@ -44,7 +44,7 @@ export function SettingsInteractive() {
     const root = document.querySelector('main');
     if (!root) return;
     const menuRoutes: Record<string, string> = {
-      个人资料: '/settings', 素材下载: '/assets', 素材收藏: '/history', 关注: '/team', 元宝: '/pricing', 数据与隐私: '/settings#privacy',
+      个人资料: '/settings', 素材下载: '/assets', 素材收藏: '/history', 关注: '/team', 币: '/pricing', 数据与隐私: '/settings#privacy',
     };
     const menuHandlers = [...root.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')].map((button) => {
       const handler = () => {

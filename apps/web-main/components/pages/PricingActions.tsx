@@ -103,7 +103,7 @@ export function PricingActions() {
       const data = (await res.json().catch(() => ({}))) as any;
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
       const coins = Math.round((Number(data.balance) / 10) * 10) / 10;
-      setMsg({ text: `兑换成功，+${data.amount} 积分（当前余额 ${coins} 元宝）`, ok: true });
+      setMsg({ text: `兑换成功，+${data.amount} 积分（当前余额 ${coins} 币）`, ok: true });
       setCode('');
       router.refresh();
     } catch (e: any) {
@@ -119,7 +119,7 @@ export function PricingActions() {
       const res = await fetch(`/api/payments/orders/${id}/claim`, { method: 'POST' });
       const data = (await res.json().catch(() => ({}))) as any;
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-      setMsg({ text: '已提交，管理员核对账单后自动加元宝', ok: true });
+      setMsg({ text: '已提交，管理员核对账单后自动加币', ok: true });
       await loadOrders();
       router.refresh();
     } catch (e: any) {
@@ -205,7 +205,7 @@ export function PricingActions() {
                   <span>订单 {summary.count ?? 0} 笔</span>
                   <span>已支付 {summary.paidCount ?? 0} 笔</span>
                   <span>累计 ¥{summary.paidAmount ?? 0}</span>
-                  <span>累计获得 {summary.coinsBought ?? 0} 元宝</span>
+                  <span>累计获得 {summary.coinsBought ?? 0} 币</span>
                 </div>
               ) : null}
 
@@ -224,7 +224,7 @@ export function PricingActions() {
                         style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', border: '1px solid var(--border-subtle,#2a3340)', borderRadius: 10, fontSize: 12.5 }}
                       >
                         <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 68 }}>¥{o.price ?? 0}</span>
-                        <span style={{ color: 'var(--text-secondary,#c9d1d9)', minWidth: 92 }}>{o.coins ?? 0} 元宝</span>
+                        <span style={{ color: 'var(--text-secondary,#c9d1d9)', minWidth: 92 }}>{o.coins ?? 0} 币</span>
                         <span style={{ color: st.color, minWidth: 56 }}>{st.label}</span>
                         <span style={{ color: 'var(--text-muted,#9aa6b2)', flex: 1, fontSize: 11.5 }}>
                           {o.method || '未选渠道'} · {String(o.createdAt || o.createdAtLabel || '').slice(0, 19).replace('T', ' ')}

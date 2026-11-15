@@ -80,7 +80,7 @@ export function TeamContent({
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', fontSize: 13, margin: '10px 0 4px' }}>
-                    <span>团队额度 <strong>{overview.org.credits ?? 0}</strong> 元宝</span>
+                    <span>团队额度 <strong>{overview.org.credits ?? 0}</strong> 币</span>
                     <span>成员 <strong>{overview.memberCount ?? 0}</strong> 人</span>
                     <span>待审申请 <strong>{overview.pendingApplications ?? 0}</strong></span>
                     <span>团队任务 <strong>{overview.usage?.org?.generations ?? 0}</strong> 次</span>
@@ -254,7 +254,7 @@ export function TeamContent({
                   <textarea className="TeamApplications_input__sDBR4" id="team-reason" maxLength={500} rows={3}></textarea>
                 </label>
                 <div className="TeamApplications_muted__iwiOg">
-                  当前个人积分：{credits} 元宝。审核通过时按实际余额划入。
+                  当前个人积分：{credits} 币。审核通过时按实际余额划入。
                 </div>
                 <button className="TeamApplications_button__Va6IU TeamApplications_primary__cNbCr" id="team-submit" data-mode="open">
                   提交申请

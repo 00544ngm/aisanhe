@@ -6,7 +6,7 @@
 import * as React from 'react';
 import type { CmsFaqItem, CmsTextContent } from '@/lib/cms';
 
-const DEFAULT_QUESTIONS = ['如何获取更多元宝？', '生成的视频可以商用吗？', '一次最长可以生成多长的视频？', '生成失败了元宝会退还吗？', '支持哪些图片格式上传？', 'API 调用有速率限制吗？'];
+const DEFAULT_QUESTIONS = ['如何获取更多币？', '生成的视频可以商用吗？', '一次最长可以生成多长的视频？', '生成失败了币会退还吗？', '支持哪些图片格式上传？', 'API 调用有速率限制吗？'];
 
 export function HelpContent({ content, faqItems = [] }: { content?: CmsTextContent; faqItems?: CmsFaqItem[] }) {
   const title = content?.title || '帮助中心';
@@ -61,7 +61,7 @@ export function HelpContent({ content, faqItems = [] }: { content?: CmsTextConte
           <div style={{ display: faqItems.length ? "none" : "flex", flexDirection: "column", gap: "2px" }}>
             <div style={{ borderRadius: "10px", background: "rgba(255, 255, 255, 0.01)", border: "1px solid var(--overlay-4)", overflow: "hidden", transition: "0.2s" }}>
               <button style={{ width: "100%", padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "none", borderWidth: "medium", borderStyle: "none", borderColor: "currentcolor", borderImage: "none", color: "var(--text-primary)", fontSize: "14px", fontWeight: 500, cursor: "pointer", textAlign: "left" }}>
-                如何获取更多元宝？
+                如何获取更多币？
                 <svg xmlns="http://www.w3.org/2000/svg" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-chevron-right" aria-hidden="true" style={{ color: "var(--text-muted)", transform: "rotate(0deg)", transition: "transform 0.2s", flexShrink: 0 }}>
                   <path d="m9 18 6-6-6-6"></path>
                 </svg>
@@ -85,7 +85,7 @@ export function HelpContent({ content, faqItems = [] }: { content?: CmsTextConte
             </div>
             <div style={{ borderRadius: "10px", background: "rgba(255, 255, 255, 0.01)", border: "1px solid var(--overlay-4)", overflow: "hidden", transition: "0.2s" }}>
               <button style={{ width: "100%", padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "none", borderWidth: "medium", borderStyle: "none", borderColor: "currentcolor", borderImage: "none", color: "var(--text-primary)", fontSize: "14px", fontWeight: 500, cursor: "pointer", textAlign: "left" }}>
-                生成失败了元宝会退还吗？
+                生成失败了币会退还吗？
                 <svg xmlns="http://www.w3.org/2000/svg" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-chevron-right" aria-hidden="true" style={{ color: "var(--text-muted)", transform: "rotate(0deg)", transition: "transform 0.2s", flexShrink: 0 }}>
                   <path d="m9 18 6-6-6-6"></path>
                 </svg>

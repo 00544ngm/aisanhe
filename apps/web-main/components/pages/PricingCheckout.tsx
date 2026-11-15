@@ -18,7 +18,7 @@ import { askConfirm, notify } from '@/lib/dialog';
  *   `GET  /api/payments/orders`                       → `{orders, summary}`
  *
  * 汇率（从档位 aria-label 与后端 `credits = coins * 10` 推出）：
- *   `1 元 = 10 元宝`，`1 元宝 = 10 积分`。
+ *   `1 元 = 10 币`，`1 币 = 10 积分`。
  *
  * 真实收银台需要微信/支付宝商户号；复刻版走本地模拟支付（后端写库、不加真实扣款）。
  */
@@ -125,7 +125,7 @@ export function PricingCheckout() {
           await notify(`充值金额需在 ¥${MIN_PRICE} – ¥${MAX_PRICE} 之间`);
           return;
         }
-        if (!(await askConfirm(`确认下单 ¥${price.toFixed(2)} 购买 ${coins} 元宝？下一步会展示收款码，扫码付款后点「我已完成付款」。`, '去付款'))) return;
+        if (!(await askConfirm(`确认下单 ¥${price.toFixed(2)} 购买 ${coins} 币？下一步会展示收款码，扫码付款后点「我已完成付款」。`, '去付款'))) return;
 
         setBusy(true);
         try {
@@ -181,7 +181,7 @@ export function PricingCheckout() {
           stopped = true;
           setPending(null);
           setClaimed(false);
-          void notify(`已到账：+${pending.coins} 元宝`);
+          void notify(`已到账：+${pending.coins} 币`);
           router.refresh();
         } else if (j?.order?.status === 'cancelled') {
           stopped = true;
@@ -223,7 +223,7 @@ export function PricingCheckout() {
         </div>
         <div style={{ marginTop: 6, fontSize: 13, color: '#6b6b76' }}>
           应付 <b style={{ color: '#d1006e' }}>¥{Number(pending.price).toFixed(2)}</b>
-          ，到账 {pending.coins} 元宝
+          ，到账 {pending.coins} 币
         </div>
         <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center', background: '#fafafb', borderRadius: 12, padding: 14, minHeight: 180 }}>
           {qr ? (
@@ -236,7 +236,7 @@ export function PricingCheckout() {
           )}
         </div>
         <div style={{ marginTop: 12, fontSize: 12, color: '#8a8a95', lineHeight: 1.6 }}>
-          {payCfg?.note || '扫码付款后点击「我已完成付款」，管理员核对到账后自动加元宝。'}
+          {payCfg?.note || '扫码付款后点击「我已完成付款」，管理员核对到账后自动加币。'}
         </div>
         {claimed && (
           <div style={{ marginTop: 10, fontSize: 13, color: '#1a8f4c' }}>已提交，正在等待管理员确认到账…</div>

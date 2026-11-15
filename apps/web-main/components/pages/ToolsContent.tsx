@@ -277,7 +277,7 @@ export function ToolsContent({ models = [], content }: { models?: CatalogModel[]
                 全部模型（{models.length}）
               </h2>
               <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-                实时模型目录 · 价格为积分（10 积分 = 1 元宝）
+                实时模型目录 · 价格为积分（10 积分 = 1 币）
               </p>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "10px" }}>

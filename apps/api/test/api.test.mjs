@@ -920,7 +920,7 @@ test('充值：非法金额被拒，客户端不能自定币数', async () => {
     assert.equal(r.status, 400, `非法 price=${JSON.stringify(body.price)} 应 400，实测 ${r.status}`);
   }
 
-  // 客户端塞 coins 不生效：服务端按 price 推导（1 元 = 10 飞行币 = 100 积分）
+  // 客户端塞 coins 不生效：服务端按 price 推导（1 元 = 10 币 = 100 积分）
   const ok = await api('/api/payments/orders', { method: 'POST', body: { price: 10, coins: 999999 }, cookie: demoCookie });
   assert.ok([200, 201].includes(ok.status), `下单应成功，实测 ${ok.status} ${JSON.stringify(ok.json)}`);
   const placed = ok.json?.order ?? ok.json;

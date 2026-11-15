@@ -85,7 +85,7 @@ const TOKEN_TTL_DAYS = (() => {
 })();
                        // 实测：mediaExpiresAt = completedAt + 5d
 const BALANCE_UNIT = 10;                        // 实测：网页端 80 积分 ↔ 开放 API 8（元）= 积分/10
-const COINS_PER_YUAN = 10;                      // 实测：1 元 = 10 元宝（充值档位 aria-label 与前端一致）
+const COINS_PER_YUAN = 10;                      // 实测：1 元 = 10 币（充值档位 aria-label 与前端一致）
 const EXPORT_COOLDOWN_MS = 11_000;              // 实测：二次导出 → 请等待 11 秒后再导出数据
 const REDEEM_WINDOW_MS = 60_000;                // 实测：25 连击 → 24×429
 const LOGIN_WINDOW_MS = 5 * 60_000;             // 登录限速窗口：5 分钟
@@ -134,7 +134,7 @@ const FAIL = {
   badCode: '兑换码无效',
   needText: '消息必须是文本',
   badOutput: '模型不支持该输出类型',
-  insufficient: '可用元宝不足',
+  insufficient: '可用币不足',
   workGone: '这个作品已经找不到了，换一个试试',
 };
 
@@ -255,7 +255,7 @@ async function rateLimit(bucket, key, max, windowMs) {
 function priceCreditsOf(model, inputs = {}) {
   // 管理台改价写在 model_overrides：先套用有效价，再按档位/基础价计算
   const eff = applyOverride(model);
-  // 实测口径：目录里的 priceCredits 是「元宝」，网页端积分 = priceCredits × 10
+  // 实测口径：目录里的 priceCredits 是「币」，网页端积分 = priceCredits × 10
   // （线上样例：priceCredits 8 → 网页端 Generation.cost = 80）
   const base = (() => {
     const tiers = eff.priceTiers || [];

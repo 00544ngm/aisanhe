@@ -46,4 +46,4 @@ console.log('组织已就绪');
 console.log('  orgId    :', org.id);
 console.log('  orgName  :', org.name);
 console.log('  owner    :', owner.email, `(${owner.id})`);
-console.log('  redeemCode:', code, '(50 元宝)');
+console.log('  redeemCode:', code, '(50 币)');

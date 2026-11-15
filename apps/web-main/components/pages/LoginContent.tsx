@@ -96,7 +96,7 @@ export function LoginContent({ userName = '', userEmail = '' }: { userName?: str
                           <span className="wp-hero-models-label">模型</span>
                           <span className="wp-hero-model-trigger">
                             <span className="wp-hero-model-name">Mnimax H3 敏感渠道8分-3毛/s</span>
-                            <span className="wp-hero-model-price">3.2 元宝</span>
+                            <span className="wp-hero-model-price">3.2 币</span>
                           </span>
                         </div>
                       </div>

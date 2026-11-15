@@ -1,10 +1,10 @@
-﻿/**
+/**
  * 开放 API `/api/v1/*` —— 按官方规格（recon/api_v1_docs/docs.md）+ 实测对账报告实现
  *
  * 与网页端刻意不同的三处（都是实测/文档确认的）：
  *   1) 鉴权      ：Authorization: Bearer wp_live_…（不接受网页 cookie）
  *   2) 错误约定  ：{"error":"…","code":"…"}（网页端只有中文 error）
- *   3) 单位      ：cost / account.credits 是「元宝」= 网页端积分 ÷ 10
+ *   3) 单位      ：cost / account.credits 是「币」= 网页端积分 ÷ 10
  *
  * 已实现端点：
  *   GET  /api/v1/models                 模型目录（= key 可用模型）
@@ -41,7 +41,7 @@ const MODELS = JSON.parse(
   fs.readFileSync(path.join(import.meta.dirname, '..', 'data', 'models.json'), 'utf8')
 ).models;
 
-const UNIT = 10;               // 网页端积分 = 元宝 × 10（实测）
+const UNIT = 10;               // 网页端积分 = 币 × 10（实测）
 const RATE = { submit: 100, query: 120, upload: 100 };   // 次/分钟（文档 §1）
 
 // ---------------------------------------------------------------- 工具
@@ -114,7 +114,7 @@ export function v1Gen(g) {
     ratio: g.ratio,
     quality: g.quality,
     outputType: g.output_type,
-    cost: flightCoin(g.cost_credits),          // 元宝（= 网页积分 / 10）
+    cost: flightCoin(g.cost_credits),          // 币（= 网页积分 / 10）
     createdAt: g.created_at,
     resultUrl: abs(signMediaUrl(g.result_url)),
     thumbUrl: abs(signMediaUrl(g.thumb_url)),
@@ -556,7 +556,7 @@ v1.post('/generations', async (req, res) => {
       return v1err(res, 415, 'invalid_request', `参考素材 ${f.id} 不是受支持的图片格式`);
   }
 
-  const coin = priceOf(model, finalInputs);     // 元宝
+  const coin = priceOf(model, finalInputs);     // 币
   const webCost = Math.round(coin * UNIT * 100) / 100;
   const u = (await query('SELECT credits FROM users WHERE id = $1', [req.apiKey.userId])).rows[0];
   if ((u?.credits ?? 0) < webCost)
@@ -738,7 +738,7 @@ function run(){
     var models = m.body.models || [];
     log('   HTTP ' + m.status + ' | 模型数 ' + models.length);
     var model = pickModel(models);
-    log('② 选定模型 ' + model.id + '（' + model.priceCredits + ' 元宝起）');
+    log('② 选定模型 ' + model.id + '（' + model.priceCredits + ' 币起）');
     log('③ 上传测试素材（内置 1x1 PNG）');
     return api('POST', '/uploads', null, blobFromB64(PNG_B64, 'image/png'), 'image/png')
       .then(function(u){
@@ -798,7 +798,7 @@ Base URL: \`https://sanhe.example/api/v1\`（本地对接为 \`http://127.0.0.1:
 | GET | /usage?month=YYYY-MM | 用量对账 |
 
 错误响应：\`{"error":"…","code":"unauthorized|invalid_request|model_unavailable|not_found|forbidden|insufficient_credits|rate_limited"}\`
-计费：提交时同步扣费；失败自动全额退回；\`cost\` 单位为元宝（= 网页端积分 ÷ 10）。
+计费：提交时同步扣费；失败自动全额退回；\`cost\` 单位为币（= 网页端积分 ÷ 10）。
 `;
 
 export default v1;

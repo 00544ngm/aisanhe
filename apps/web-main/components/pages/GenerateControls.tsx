@@ -393,7 +393,7 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
               : 'image';          return {
             // 去掉目录里的内部 id（wp_xxx / image-3 之类），界面上只留可读名称
             label: String(item.name || item.id).replace(/\s*[（(]\s*[a-z0-9][a-z0-9._-]{1,40}\s*[)）]\s*$/i, ''),
-            price: `${item.priceCredits ?? 0} 元宝`,
+            price: `${item.priceCredits ?? 0} 币`,
             value: item.id,
             tags: item.capabilities ?? [],
             kind,

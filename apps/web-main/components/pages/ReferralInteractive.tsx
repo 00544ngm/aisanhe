@@ -140,7 +140,7 @@ export function ReferralInteractive() {
       // 两个 label 上的数值提示
       const labels = document.querySelectorAll('.referral_calc__OfRk_ label b');
       if (labels[0]) labels[0].textContent = `${f} 位`;
-      if (labels[1]) labels[1].textContent = `${s.toLocaleString('en-US')} 元宝`;
+      if (labels[1]) labels[1].textContent = `${s.toLocaleString('en-US')} 币`;
     };
     friends?.addEventListener('input', recalc);
     spend?.addEventListener('input', recalc);

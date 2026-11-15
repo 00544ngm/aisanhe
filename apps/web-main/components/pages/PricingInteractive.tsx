@@ -24,7 +24,7 @@ const MAX_AMOUNT = 5000;
 
 function parseTier(label: string | null): Tier | null {
   if (!label) return null;
-  const m = /[¥￥]\s*([\d,]+)\s*[·•]\s*([\d,]+)\s*(?:Flight Coins|Coins|元宝)?/.exec(label);
+  const m = /[¥￥]\s*([\d,]+)\s*[·•]\s*([\d,]+)\s*(?:Flight Coins|Coins|币)?/.exec(label);
   if (!m) return null;
   return { price: Number(m[1].replace(/,/g, '')), coins: Number(m[2].replace(/,/g, '')) };
 }
@@ -175,7 +175,7 @@ export function PricingInteractive({ balance }: { balance: number }) {
 
         const cfg = (await fetch('/api/payments/methods').then((r) => r.json()).catch(() => null)) as any;
         const qr = cfg?.[payMethod]?.qrUrl as string | undefined;
-        const note = String(cfg?.note || '扫码付款后点「我已完成付款」，管理员核对到账后自动加元宝。');
+        const note = String(cfg?.note || '扫码付款后点「我已完成付款」，管理员核对到账后自动加币。');
 
         const overlay = document.createElement('div');
         overlay.setAttribute('role', 'dialog');
@@ -185,7 +185,7 @@ export function PricingInteractive({ balance }: { balance: number }) {
         overlay.innerHTML = `
           <div style="width:380px;max-width:100%;background:#fff;border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(16,16,20,.24)">
             <div style="font-size:17px;font-weight:700;color:#17171c">${payMethod === 'alipay' ? '支付宝扫码支付' : '微信扫码支付'}</div>
-            <div style="margin-top:6px;font-size:13px;color:#6b6b76">应付 <b style="color:#d1006e">¥${formatCoins(tier.price)}</b>，到账 ${tier.coins} 元宝</div>
+            <div style="margin-top:6px;font-size:13px;color:#6b6b76">应付 <b style="color:#d1006e">¥${formatCoins(tier.price)}</b>，到账 ${tier.coins} 币</div>
             <div style="margin-top:16px;display:flex;justify-content:center;background:#fafafb;border-radius:12px;padding:14px;min-height:180px">
               ${qr ? `<img src="${qr}" alt="收款码" style="width:220px;height:220px;object-fit:contain" />` : '<div style="align-self:center;color:#9a9aa5;font-size:13px;text-align:center">管理员尚未上传收款码<br/>请稍后再试或联系客服</div>'}
             </div>
@@ -244,7 +244,7 @@ export function PricingInteractive({ balance }: { balance: number }) {
               const pj = (await pr.json().catch(() => ({}))) as any;
               if (pj?.order?.status === 'paid') {
                 stopPoll();
-                msg.textContent = `已到账：+${tier.coins} 元宝`;
+                msg.textContent = `已到账：+${tier.coins} 币`;
                 cancelBtn.style.display = 'none';
                 claimBtn.disabled = false;
                 claimBtn.textContent = '完成';

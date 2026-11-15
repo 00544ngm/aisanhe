@@ -61,7 +61,7 @@ export function ApiDocsContent({ header, quickstart }: { header?: CmsTextContent
         <section style={{ marginBottom: "40px" }}>
           <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "8px", textTransform: "uppercase", letterSpacing: "1px" }}>自有 API · OpenAI 兼容</h2>
           <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "16px", lineHeight: 1.6 }}>
-            与站内 <code style={{ fontFamily: "monospace" }}>/api/v1</code> 生成接口并行的一套网关：只暴露别名（如 <code style={{ fontFamily: "monospace" }}>sanhe-chat-pro</code>），上游模型名与成本不外泄；按元宝实时扣费，每个 Key 可设每日调用上限。
+            与站内 <code style={{ fontFamily: "monospace" }}>/api/v1</code> 生成接口并行的一套网关：只暴露别名（如 <code style={{ fontFamily: "monospace" }}>sanhe-chat-pro</code>），上游模型名与成本不外泄；按币实时扣费，每个 Key 可设每日调用上限。
           </p>
           <div style={{ borderRadius: "12px", overflow: "hidden", border: "1px solid var(--overlay-6)", marginBottom: "12px" }}>
             {[
@@ -83,7 +83,7 @@ export function ApiDocsContent({ header, quickstart }: { header?: CmsTextContent
   -H "Content-Type: application/json" \\
   -d '{"model":"sanhe-chat-pro","messages":[{"role":"user","content":"你好"}]}'`}</pre>
           <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "10px", lineHeight: 1.6 }}>
-            计费：对话按 token（售价 = 元宝/1K），图像按张、视频按秒；返回体带 <code style={{ fontFamily: "monospace" }}>credits</code> 字段，响应头 <code style={{ fontFamily: "monospace" }}>x-sanhe-charged</code> 为本次扣费。超出每日上限返回 <code style={{ fontFamily: "monospace" }}>429 daily_cap_exceeded</code>，余额不足返回 <code style={{ fontFamily: "monospace" }}>402 insufficient_credits</code>。
+            计费：对话按 token（售价 = 币/1K），图像按张、视频按秒；返回体带 <code style={{ fontFamily: "monospace" }}>credits</code> 字段，响应头 <code style={{ fontFamily: "monospace" }}>x-sanhe-charged</code> 为本次扣费。超出每日上限返回 <code style={{ fontFamily: "monospace" }}>429 daily_cap_exceeded</code>，余额不足返回 <code style={{ fontFamily: "monospace" }}>402 insufficient_credits</code>。
           </p>
         </section>
         <section style={{ marginBottom: "40px" }}>
@@ -107,7 +107,7 @@ export function ApiDocsContent({ header, quickstart }: { header?: CmsTextContent
             <div style={{ display: "flex", alignItems: "center", gap: "16px", padding: "14px 20px", borderBottom: "1px solid var(--overlay-4)", background: "rgba(255, 255, 255, 0.01)" }}>
               <span style={{ fontSize: "10px", fontWeight: 700, padding: "3px 8px", borderRadius: "4px", background: "rgba(100, 160, 255, 0.1)", color: "rgb(100, 160, 255)", border: "1px solid rgba(100, 160, 255, 0.2)", letterSpacing: "0.5px", fontFamily: "monospace" }}>GET</span>
               <code style={{ fontSize: "13px", color: "var(--text-primary)", fontFamily: "monospace", flex: "1 1 0%" }}>/api/v1/credits</code>
-              <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>查询剩余元宝</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>查询剩余币</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "16px", padding: "14px 20px", borderBottomWidth: "medium", borderBottomStyle: "none", borderBottomColor: "currentcolor", background: "rgba(255, 255, 255, 0.01)" }}>
               <span style={{ fontSize: "10px", fontWeight: 700, padding: "3px 8px", borderRadius: "4px", background: "rgba(80, 200, 120, 0.1)", color: "rgb(80, 200, 120)", border: "1px solid rgba(80, 200, 120, 0.2)", letterSpacing: "0.5px", fontFamily: "monospace" }}>POST</span>

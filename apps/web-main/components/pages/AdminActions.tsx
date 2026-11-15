@@ -184,7 +184,7 @@ export function AdminActions({ tab }: { tab: string }) {
           case 'model-cost': {
             const unit = el.dataset.unit === 'second' ? 'second' : 'image';
             const cur = el.dataset.cost ?? '';
-            const label = unit === 'second' ? '每秒上游成本（元宝）' : '每张上游成本（元宝）';
+            const label = unit === 'second' ? '每秒上游成本（币）' : '每张上游成本（币）';
             const raw = await askText(`${label}，留空=清除。当前 ${cur || '未设置'}`, cur);
             if (raw === null) return;
             const text = raw.trim();
@@ -404,7 +404,7 @@ export function AdminActions({ tab }: { tab: string }) {
             await call(`/api/admin/feedback/${id}`, 'PATCH', { status: el.dataset.status ?? 'resolved' });
             break;
           case 'org-credits': {
-            const next = await askText('团队额度（元宝）', el.dataset.credits ?? '0');
+            const next = await askText('团队额度（币）', el.dataset.credits ?? '0');
             if (next === null) return;
             const v = Number(next);
             if (!Number.isFinite(v) || v < 0) return say('额度不合法', false);
@@ -474,7 +474,7 @@ export function AdminActions({ tab }: { tab: string }) {
           }
           // ---------------- 自有 API：模型定价
           case 'pricing-price': {
-            const costRaw = await askText(`成本价（元宝 / 1K tokens，当前 ${el.dataset.cost ?? '0'}）`, el.dataset.cost ?? '0');
+            const costRaw = await askText(`成本价（币 / 1K tokens，当前 ${el.dataset.cost ?? '0'}）`, el.dataset.cost ?? '0');
             if (costRaw === null) return;
             const cost = Number(costRaw);
             if (!Number.isFinite(cost) || cost < 0) return say('价格需为非负数', false);
@@ -513,7 +513,7 @@ export function AdminActions({ tab }: { tab: string }) {
             bar.style.cssText = 'display:flex;gap:8px;align-items:center;padding:0 2px 10px;font-size:12px';
             bar.innerHTML = `<label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="catalog-all"> 全选</label>` +
               `<span id="catalog-cat-slot"></span>` +
-              `<input id="catalog-bulk-price" type="number" step="0.1" min="0" value="0.8" style="width:80px;height:28px;border:1px solid var(--border);border-radius:6px;padding:0 6px;background:var(--bg-secondary);color:var(--text-primary)" title="网页端价格（元宝/次）">` +
+              `<input id="catalog-bulk-price" type="number" step="0.1" min="0" value="0.8" style="width:80px;height:28px;border:1px solid var(--border);border-radius:6px;padding:0 6px;background:var(--bg-secondary);color:var(--text-primary)" title="网页端价格（币/次）">` +
               `<input id="catalog-bulk-prefix" type="text" placeholder="名称前缀（可空）" style="width:130px;height:28px;border:1px solid var(--border);border-radius:6px;padding:0 6px;background:var(--bg-secondary);color:var(--text-primary)" title="导入后的名称：前缀 + 上游 id；留空则用可读化的 id">` +
               `<label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="catalog-bulk-pretty" checked> 可读名称</label>` +
               `<button data-admin="catalog-import-bulk" style="padding:5px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-secondary);color:var(--text-primary);cursor:pointer">批量加入前端</button>` +
@@ -595,7 +595,7 @@ export function AdminActions({ tab }: { tab: string }) {
               .map((box) => box.dataset.pick || '')
               .filter(Boolean);
             if (!picks.length) return say('先勾选要导入的模型', false);
-            if (!await askConfirm(`把选中的 ${picks.length} 个模型加入前端（位置 ${cat}，价格 ${price} 元宝）？`)) return;
+            if (!await askConfirm(`把选中的 ${picks.length} 个模型加入前端（位置 ${cat}，价格 ${price} 币）？`)) return;
             await call('/api/admin/model-catalog/import-batch', 'POST', {
               category: cat, priceCredits: price, models: picks,
               namePrefix: (document.getElementById('catalog-bulk-prefix') as HTMLInputElement | null)?.value || '',
@@ -616,7 +616,7 @@ export function AdminActions({ tab }: { tab: string }) {
             if (!['image', 'video', 'audio', 'assistant', 'hidden'].includes(cat.trim())) {
               return say('展示位置只能是 image / video / audio / assistant / hidden', false);
             }
-            const price = await askText('网页端价格（元宝，按次）', '0.8');
+            const price = await askText('网页端价格（币，按次）', '0.8');
             if (price === null) return;
             const p = Number(price);
             if (!Number.isFinite(p) || p < 0) return say('价格需为非负数字', false);
@@ -689,14 +689,14 @@ export function AdminActions({ tab }: { tab: string }) {
             break;
           }
           case 'payment-confirm': {
-            if (!await askConfirm('确认这笔订单已到账？确认后会立即给用户加元宝。')) return;
+            if (!await askConfirm('确认这笔订单已到账？确认后会立即给用户加币。')) return;
             const out = await call(`/api/admin/payment-orders/${id}/confirm`, 'POST', {});
             say(`已确认到账，用户余额 ${out?.balance ?? '—'}`);
             router.refresh();
             return;
           }
           case 'payment-reject': {
-            if (!await askConfirm('驳回这笔订单？订单会被标记为已取消，不会加元宝。')) return;
+            if (!await askConfirm('驳回这笔订单？订单会被标记为已取消，不会加币。')) return;
             await call(`/api/admin/payment-orders/${id}/reject`, 'POST', {});
             break;
           }

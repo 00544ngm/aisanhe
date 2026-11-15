@@ -40,7 +40,7 @@ export function ReferralContent({
                   <h1 className="referral_h1__1v2T1">
                     {content?.title || <><span className="referral_nw__uhB9x">申请一张邀请登机牌，</span><span className="referral_nw__uhB9x">带朋友来就能拿<em>2%</em></span></>}
                   </h1>
-                  <p className="referral_sub__rSUIa">{content?.description || '审核通过后签发你的专属链接。好友用掉多少元宝，你按 2% 分批到账。'}</p>
+                  <p className="referral_sub__rSUIa">{content?.description || '审核通过后签发你的专属链接。好友用掉多少币，你按 2% 分批到账。'}</p>
                   <ol className="referral_legs__Ym8rn">
                     <li className="referral_legNow__u22QA">
                       <i>1</i>
@@ -167,14 +167,14 @@ export function ReferralContent({
                       <small>待返</small>
                       <span className="referral_stripValue__NrlYO">
                         {pass?.pendingRebate ?? 0}
-                        <span>元宝</span>
+                        <span>币</span>
                       </span>
                     </div>
                     <div>
                       <small>已到账</small>
                       <span className="referral_stripValue__NrlYO">
                         {pass?.paidRebate ?? 0}
-                        <span>元宝</span>
+                        <span>币</span>
                       </span>
                     </div>
                   </div>
@@ -199,7 +199,7 @@ export function ReferralContent({
                     <textarea id="referral-apply-note" className="referral_textarea__ozFKq" rows={2} maxLength={500} placeholder="打算在哪分享（选填）" aria-label="打算在哪分享（选填）"></textarea>
                     <label className="referral_agree__BUaZd">
                       <input id="referral-apply-consent" type="checkbox" />
-                      我已阅读并同意下方返利规则，知道返利按好友实际用掉的元宝计算，充值和申请通过都不会直接发放返利。
+                      我已阅读并同意下方返利规则，知道返利按好友实际用掉的币计算，充值和申请通过都不会直接发放返利。
                     </label>
                     <button type="submit" id="referral-apply-submit" className="referral_btn__z98Qf referral_btnPrimary__r2klR" disabled>申请签发</button>
                     <div id="referral-apply-msg" style={{ fontSize: 12, minHeight: 16 }}></div>
@@ -217,7 +217,7 @@ export function ReferralContent({
                   <input id="referral-calc-friends" min={1} max={50} type="range" defaultValue="10" />
                   <label htmlFor="referral-calc-spend">
                     每人每月用掉
-                    <b>3,000 元宝</b>
+                    <b>3,000 币</b>
                   </label>
                   <input id="referral-calc-spend" min={500} max={20000} step="500" type="range" defaultValue="3000" />
                   <div className="referral_calcOut__eQy7r" aria-live="polite">
@@ -230,7 +230,7 @@ export function ReferralContent({
                         <span className="referral_fc__x2WXU  referral_flip__cGrH_">0</span>
                       </span>
                     </span>
-                    <span>元宝</span>
+                    <span>币</span>
                   </div>
                   <p className="referral_small__MGpUa">好友数 × 每人每月用掉 × 2%。只算用掉的部分，没用掉的继续待返。</p>
                 </section>
@@ -299,7 +299,7 @@ export function ReferralContent({
                   </details>
                   <details>
                     <summary>什么时候到账？</summary>
-                    <p>好友每次充值都会记一笔待返。这笔审核通过后，他用掉多少元宝，你就按 2% 到账多少，系统定期自动结算。</p>
+                    <p>好友每次充值都会记一笔待返。这笔审核通过后，他用掉多少币，你就按 2% 到账多少，系统定期自动结算。</p>
                   </details>
                   <details>
                     <summary>好友充了没用，我能拿到吗？</summary>
@@ -307,7 +307,7 @@ export function ReferralContent({
                   </details>
                   <details>
                     <summary>退款和失败任务怎么算？</summary>
-                    <p>退款的部分不计返利；任务失败退回的元宝会冲回对应返利。赠送的元宝也不计。</p>
+                    <p>退款的部分不计返利；任务失败退回的币会冲回对应返利。赠送的币也不计。</p>
                   </details>
                   <details>
                     <summary>为什么有一笔被驳回？</summary>

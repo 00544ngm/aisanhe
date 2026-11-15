@@ -32,7 +32,7 @@ export const SHELL_LABELS: Record<string, string> = {
   平台管理台: 'Admin console',
   'AI 助手': 'Assistant',
   语音生成: 'Voice Generator',
-  元宝: 'Flight Coins',
+  币: 'Flight Coins',
   点击充值: 'Top up',
   收起侧栏: 'Collapse sidebar',
   展开侧栏: 'Expand sidebar',

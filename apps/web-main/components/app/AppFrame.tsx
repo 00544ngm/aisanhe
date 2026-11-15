@@ -13,7 +13,7 @@ import { RouteFeedback } from './RouteFeedback';
 
 /** Topbar context titles, read from the captured topbars of each route. */
 const TITLES: Record<string, string> = {
-  '/pricing': '元宝',
+  '/pricing': '币',
   '/assets': '我的资产',
   '/explore': '社区',
   '/explore/prompts': '社区',
@@ -122,7 +122,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       : TITLES[pathname] ?? 'SanHe AI';
 
   // 线上「无限画布」的编辑器（/canvas/<id>）是**全屏**的：没有左侧导航栏，也没有
-  // 56px 的 sticky 顶栏 —— 它自带一条「← 我的空间 > 标题 / AI 对话 / 运行全图 / 元宝」。
+  // 56px 的 sticky 顶栏 —— 它自带一条「← 我的空间 > 标题 / AI 对话 / 运行全图 / 币」。
   // 其它页面（含 /canvas 列表）仍然走常规 app shell。
   const isCanvasEditor = /^\/canvas\/[^/]+\/?$/.test(pathname);
 

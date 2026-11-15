@@ -1079,7 +1079,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
           <span className="canvas-fly-toolbar__balance">
             <span aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', background: 'linear-gradient(135deg,#ffd24a,#ff9d1f)', display: 'inline-block', marginRight: 6 }} />
             <span data-canvas-credits="1" style={{ fontSize: 13, fontWeight: 600 }}>
-              {credits != null ? `${credits} 元宝` : '— 元宝'}
+              {credits != null ? `${credits} 币` : '— 币'}
             </span>
           </span>
           <details className="canvas-fly-toolbar__export canvas-dropdown" style={{ position: 'relative' }}>

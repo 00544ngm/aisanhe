@@ -990,7 +990,7 @@ export function GenerateContent() {
                       <path d="M22 4h-4"></path>
                       <circle cx="4" cy="20" r="2"></circle>
                     </svg>
-                    <span className="generate-submit-cost">— 元宝</span>
+                    <span className="generate-submit-cost">— 币</span>
                   </span>
                   <span className="generate-submit-wait" aria-hidden="true">
                     <span className="generate-charge-core">
@@ -1153,7 +1153,7 @@ export function GenerateContent() {
                             </button>
                           </span>
                         </div>
-                        <div title="参考素材含真人人脸，被安全审核拒绝，元宝将自动退还，请更换参考图或参考视频后重试；换一个模型往往也能通过" style={{ position: "relative", zIndex: 3, flex: "1 1 0px", minHeight: "0px", overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 14px", textAlign: "center" }}>
+                        <div title="参考素材含真人人脸，被安全审核拒绝，币将自动退还，请更换参考图或参考视频后重试；换一个模型往往也能通过" style={{ position: "relative", zIndex: 3, flex: "1 1 0px", minHeight: "0px", overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 14px", textAlign: "center" }}>
                           <div style={{ margin: "auto 0px", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", minWidth: "0px" }}>
                             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", maxWidth: "100%", padding: "2px 9px", borderRadius: "999px", fontSize: "10.5px", fontWeight: 600, lineHeight: 1.5, background: "rgba(255, 207, 122, 0.15)", color: "rgb(255, 212, 138)" }}>
                               <span aria-hidden="true" style={{ width: "5px", height: "5px", borderRadius: "50%", background: "currentcolor", flexShrink: 0 }}></span>
@@ -1179,8 +1179,8 @@ export function GenerateContent() {
                             <span style={{ gridColumn: 4, minWidth: "0px", color: "rgb(230, 230, 234)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>2m50s</span>
                             <span style={{ gridColumn: 1, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap" }}>画幅</span>
                             <span style={{ gridColumn: 2, minWidth: "0px", color: "rgb(230, 230, 234)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>9:16</span>
-                            <span title="元宝将自动退还" style={{ gridColumn: 3, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap", paddingLeft: "8px" }}>退款</span>
-                            <span title="元宝将自动退还" style={{ gridColumn: 4, minWidth: "0px", color: "rgb(159, 220, 178)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>23 币</span>
+                            <span title="币将自动退还" style={{ gridColumn: 3, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap", paddingLeft: "8px" }}>退款</span>
+                            <span title="币将自动退还" style={{ gridColumn: 4, minWidth: "0px", color: "rgb(159, 220, 178)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>23 币</span>
                             <span style={{ gridColumn: 1, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap", opacity: 0.72 }}>任务ID</span>
                             <span style={{ gridColumn: "2 / -1", minWidth: "0px", display: "flex", alignItems: "center" }}>
                               <button type="button" title="点击复制任务ID(反馈问题时提供给客服)" style={{ display: "inline-flex", alignItems: "center", gap: "5px", maxWidth: "100%", cursor: "pointer", textAlign: "left", padding: "0px", borderWidth: "medium", borderStyle: "none", borderColor: "currentcolor", borderImage: "none", background: "transparent", color: "rgb(154, 154, 163)", fontSize: "inherit", lineHeight: 1.3, whiteSpace: "nowrap", minWidth: "0px" }}>
@@ -1268,8 +1268,8 @@ export function GenerateContent() {
                             <span style={{ gridColumn: 4, minWidth: "0px", color: "rgb(230, 230, 234)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>3s</span>
                             <span style={{ gridColumn: 1, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap" }}>画幅</span>
                             <span style={{ gridColumn: 2, minWidth: "0px", color: "rgb(230, 230, 234)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>9:16</span>
-                            <span title="元宝将自动退还" style={{ gridColumn: 3, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap", paddingLeft: "8px" }}>退款</span>
-                            <span title="元宝将自动退还" style={{ gridColumn: 4, minWidth: "0px", color: "rgb(159, 220, 178)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>17 币</span>
+                            <span title="币将自动退还" style={{ gridColumn: 3, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap", paddingLeft: "8px" }}>退款</span>
+                            <span title="币将自动退还" style={{ gridColumn: 4, minWidth: "0px", color: "rgb(159, 220, 178)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>17 币</span>
                             <span style={{ gridColumn: 1, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap", opacity: 0.72 }}>任务ID</span>
                             <span style={{ gridColumn: "2 / -1", minWidth: "0px", display: "flex", alignItems: "center" }}>
                               <button type="button" title="点击复制任务ID(反馈问题时提供给客服)" style={{ display: "inline-flex", alignItems: "center", gap: "5px", maxWidth: "100%", cursor: "pointer", textAlign: "left", padding: "0px", borderWidth: "medium", borderStyle: "none", borderColor: "currentcolor", borderImage: "none", background: "transparent", color: "rgb(154, 154, 163)", fontSize: "inherit", lineHeight: 1.3, whiteSpace: "nowrap", minWidth: "0px" }}>
@@ -1331,7 +1331,7 @@ export function GenerateContent() {
                             </button>
                           </span>
                         </div>
-                        <div title="参考素材含真人人脸，被安全审核拒绝，元宝将自动退还，请更换参考图或参考视频后重试；换一个模型往往也能通过" style={{ position: "relative", zIndex: 3, flex: "1 1 0px", minHeight: "0px", overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 14px", textAlign: "center" }}>
+                        <div title="参考素材含真人人脸，被安全审核拒绝，币将自动退还，请更换参考图或参考视频后重试；换一个模型往往也能通过" style={{ position: "relative", zIndex: 3, flex: "1 1 0px", minHeight: "0px", overflow: "hidden", display: "flex", flexDirection: "column", padding: "8px 14px", textAlign: "center" }}>
                           <div style={{ margin: "auto 0px", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", minWidth: "0px" }}>
                             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", maxWidth: "100%", padding: "2px 9px", borderRadius: "999px", fontSize: "10.5px", fontWeight: 600, lineHeight: 1.5, background: "rgba(255, 207, 122, 0.15)", color: "rgb(255, 212, 138)" }}>
                               <span aria-hidden="true" style={{ width: "5px", height: "5px", borderRadius: "50%", background: "currentcolor", flexShrink: 0 }}></span>
@@ -1357,8 +1357,8 @@ export function GenerateContent() {
                             <span style={{ gridColumn: 4, minWidth: "0px", color: "rgb(230, 230, 234)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>2m39s</span>
                             <span style={{ gridColumn: 1, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap" }}>画幅</span>
                             <span style={{ gridColumn: 2, minWidth: "0px", color: "rgb(230, 230, 234)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>9:16</span>
-                            <span title="元宝将自动退还" style={{ gridColumn: 3, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap", paddingLeft: "8px" }}>退款</span>
-                            <span title="元宝将自动退还" style={{ gridColumn: 4, minWidth: "0px", color: "rgb(159, 220, 178)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>28 币</span>
+                            <span title="币将自动退还" style={{ gridColumn: 3, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap", paddingLeft: "8px" }}>退款</span>
+                            <span title="币将自动退还" style={{ gridColumn: 4, minWidth: "0px", color: "rgb(159, 220, 178)", fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>28 币</span>
                             <span style={{ gridColumn: 1, color: "rgb(154, 154, 163)", fontSize: "0.917em", whiteSpace: "nowrap", opacity: 0.72 }}>任务ID</span>
                             <span style={{ gridColumn: "2 / -1", minWidth: "0px", display: "flex", alignItems: "center" }}>
                               <button type="button" title="点击复制任务ID(反馈问题时提供给客服)" style={{ display: "inline-flex", alignItems: "center", gap: "5px", maxWidth: "100%", cursor: "pointer", textAlign: "left", padding: "0px", borderWidth: "medium", borderStyle: "none", borderColor: "currentcolor", borderImage: "none", background: "transparent", color: "rgb(154, 154, 163)", fontSize: "inherit", lineHeight: 1.3, whiteSpace: "nowrap", minWidth: "0px" }}>
