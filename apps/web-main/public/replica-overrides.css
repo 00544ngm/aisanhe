@@ -668,21 +668,3 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   font-weight:650;
   color:var(--text-primary);
 }
-
-/* 模型弹窗：整页背景虚化 + 更精致的卡片 */
-body:has(.mp-picker-panel)::before{
-  content:'';
-  position:fixed;
-  inset:0;
-  z-index:99998;
-  background:rgba(0,0,0,.5);
-  backdrop-filter:blur(8px) saturate(.9);
-  -webkit-backdrop-filter:blur(8px) saturate(.9);
-}
-.mp-picker-panel{
-  border:1px solid var(--border-subtle,rgba(255,255,255,.12));
-  border-radius:16px;
-  background:var(--bg-elevated,#141418);
-  box-shadow:0 32px 80px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.35);
-  padding:14px 12px 10px;
-}
