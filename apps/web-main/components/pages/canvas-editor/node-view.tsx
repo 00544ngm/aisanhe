@@ -23,8 +23,34 @@ import {
   MODEL_OPTIONS_BY_KIND,
 } from './types';
 
-export function CanvasNodeView({ data, selected, id }: NodeProps) {
-  const d = (data || {}) as unknown as NodeData;
+/* ---------- 附近悬浮：鼠标靠近节点就显现端口 ----------
+   用户反馈「必须先把鼠标压到节点上端口才出来」，想要的是「鼠标到附近就行」。
+   这里用一个模块级的 pointermove 监听（只装一次，不是每个节点一个），
+   按指针到节点外框的距离判断，命中 58px 内就给该节点打 data-near，样式层据此显现端口。
+   比给节点外面铺透明热区的做法安全：热区会把相邻节点的端口和画布点击一起吞掉。 */
+const NEAR_PX = 58;
+let nearHoverInstalled = false;
+function installNearHover() {
+  if (nearHoverInstalled || typeof window === 'undefined') return;
+  nearHoverInstalled = true;
+  let lastRun = 0;
+  window.addEventListener('pointermove', (event: PointerEvent) => {
+    const now = Date.now();
+    if (now - lastRun < 50) return;
+    lastRun = now;
+    const x = event.clientX;
+    const y = event.clientY;
+    document.querySelectorAll<HTMLElement>('.react-flow__node').forEach((node) => {
+      const r = node.getBoundingClientRect();
+      const dx = Math.max(r.left - x, 0, x - r.right);
+      const dy = Math.max(r.top - y, 0, y - r.bottom);
+      if (Math.hypot(dx, dy) <= NEAR_PX) node.setAttribute('data-near', '1');
+      else node.removeAttribute('data-near');
+    });
+  }, { passive: true });
+}
+
+export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (data || {}) as unknown as NodeData;
   // 官方是「点击节点 → 选中 → 下方出现 generator-composer」，不是双击
   const [expandedManual, setExpandedManual] = React.useState(false);
   const expanded = Boolean(selected) || expandedManual;
@@ -40,6 +66,9 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
   const _scale = React.useContext(NodeScaleContext);
   const update = React.useContext(NodeUpdateContext);
   const onNodeAction = React.useContext(NodeActionContext);
+
+  // 端点附近悬浮：鼠标靠近节点（不用先点选、也不用压在端口上）就让端口显现
+  React.useEffect(() => { installNearHover(); }, []);
 
   const push = (patch: Record<string, unknown>) => {
     update?.(String(id), patch);
@@ -58,6 +87,10 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
   const isVideo = /\.(mp4|webm|mov|mkv)(\?|\s|$)/i.test(src) || d.kind === 'video' || d.kind === 'videoGen';
   const isAudio = /\.(mp3|wav|m4a|ogg|aac|flac)(\?|\s|$)/i.test(src) || d.kind === 'audio';
   const w = d.w ?? 294;
+  /* 媒体卡片自身的实际高度：节点整体高度扣掉底部 35px 的留白，最多 165。
+     端口的纵向位置、输出口的垂直居中都必须按「卡片」算，
+     不能按节点根算 —— 节点根还包含下方展开的对话框，会把它们推到对话框里被盖住。 */
+  const cardH = Math.min((d.h ?? 200) - 35, 165);
   const hasPorts = m.ports.length > 0;
 
   return (
@@ -391,7 +424,10 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
               const portKey = port.name;
               const used = Number(d.portCounts?.[portKey] ?? 0);
               const slots = Math.max(1, Number(port.max ?? 1));
-              const topBase = 20 + i * 74.67;   // 官方 20px / 94.67px / ...（步长 74.67）
+              /* 端口纵向均分卡片高度：原来写死 20 + i*74.67，4 个端口会排到 244px，
+                 而卡片只有 165 高 —— 后两个端口直接落到下方对话框区域里被盖住。 */
+              const gap = m.ports.length > 1 ? (cardH - 40) / (m.ports.length - 1) : 0;
+              const topBase = Math.round(20 + i * gap);
               return (
                 <div
                   key={port.name}
@@ -433,14 +469,14 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
           </div>
         )}
 
-      {/* 右侧输出口：命中区保留 28px，视觉上收成小圆点并挪到节点右侧垂直居中。
-          平时几乎看不见，鼠标靠近节点才亮起来；拖动连线时也保持可点。 */}
+      {/* 右侧输出口：命中区保留 28px，视觉上收成小圆点，垂直方向对齐「卡片中心」
+          （不是节点根中心——根还包含下方对话框，按根算会被对话框盖住）。 */}
       <Handle
         id="out-0"
         type="source"
         position={Position.Right}
         className="nodrag nopan canvas-out-port"
-        style={{ right: -6, top: '50%', width: 10, height: 10, background: 'transparent', border: '0' }}
+        style={{ right: -6, top: Math.round(cardH / 2), width: 10, height: 10, background: 'transparent', border: '0' }}
       />
     </div>
   );

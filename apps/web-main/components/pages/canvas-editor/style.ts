@@ -450,6 +450,19 @@ export const CANVAS_CSS = `
   pointer-events: auto !important;
 }
 
+/* 鼠标进到节点周围 58px（由 node-view 打 data-near）就显现，不用压到节点上 */
+.canvas-fly-surface .react-flow__node[data-near] .generator-input-ports .generator-input-port__pill,
+.canvas-fly-surface .react-flow__node[data-near] .generator-input-ports .generator-input-port__ring {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.canvas-fly-surface .react-flow__node[data-near] .react-flow__handle.generator-input-port {
+  pointer-events: auto !important;
+}
+.canvas-fly-surface .react-flow__node[data-near] .react-flow__handle-right.canvas-out-port {
+  background: radial-gradient(circle, rgba(255, 87, 174, .92) 0 5.5px, transparent 5.5px) !important;
+}
+
 /* 点阵网格：官方用一条 radial-gradient 实现（不是 React Flow 的 SVG pattern） */
 /* 官方用 className 把 React Flow 的 SVG pattern 换成纯 CSS 点阵。
    ⚠️ 一旦不用 SVG pattern，React Flow 就不会再设 background-size，
