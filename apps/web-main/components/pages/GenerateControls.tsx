@@ -103,6 +103,8 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       let options: Array<{ label: string; value: string; price?: string }> = [];
       let current = '';
       let panel: HTMLDivElement | null = null;
+      let backdrop: HTMLDivElement | null = null;
+      let query = '';
 
       const onViewportChange = (event: Event) => {
         if (panel && event.type === 'scroll' && panel.contains(event.target as Node)) return;
@@ -129,14 +131,19 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       const close = () => {
         hideTip();
         if (panel) panel.remove();
+        if (backdrop) backdrop.remove();
         panel = null;
+        backdrop = null;
+        query = '';
         button.setAttribute('aria-expanded', 'false');
         window.removeEventListener('scroll', onViewportChange, true);
         window.removeEventListener('resize', onViewportChange);
       };
       const renderRows = () => {
         if (!panel) return;
-        panel.replaceChildren(...options.map((option) => {
+        const list = panel.querySelector('.mp-modal-list') || panel;
+        const visible = query ? options.filter((o) => o.label.toLowerCase().includes(query)) : options;
+        list.replaceChildren(...visible.map((option) => {
           const row = document.createElement('div');
           row.className = 'mp-picker-row';
           row.setAttribute('role', 'option');
@@ -168,28 +175,44 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       };
       const open = () => {
         if (panel) { close(); return; }
-        const rect = button.getBoundingClientRect();
+        backdrop = document.createElement('div');
+        backdrop.className = 'mp-backdrop';
+        backdrop.addEventListener('click', () => close());
+        document.body.appendChild(backdrop);
+
         panel = document.createElement('div');
-        panel.className = 'mp-picker-panel';
-        panel.setAttribute('role', 'listbox');
-        panel.setAttribute('aria-label', label);
-        const below = window.innerHeight - rect.bottom - 12;
-        const above = rect.top - 12;
-        const openUp = below < 240 && above > below;
-        const maxHeight = Math.max(160, Math.min(360, openUp ? above : below));
-        const panelWidth = Math.min(Math.max(rect.width, 260), 360, window.innerWidth - 24);
-        panel.style.width = `${panelWidth}px`;
-        panel.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - panelWidth - 12))}px`;
-        panel.style.maxHeight = `${maxHeight}px`;
-        panel.style.top = openUp ? 'auto' : `${rect.bottom + 6}px`;
-        panel.style.bottom = openUp ? `${window.innerHeight - rect.top + 6}px` : 'auto';
+        panel.className = 'mp-picker-panel mp-picker-modal';
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-modal', 'true');
+        panel.setAttribute('aria-label', '模型');
+
+        const head = document.createElement('div');
+        head.className = 'mp-modal-head';
+        const title = document.createElement('span');
+        title.className = 'mp-modal-title';
+        title.textContent = '模型';
+        const search = document.createElement('input');
+        search.className = 'mp-modal-search';
+        search.type = 'search';
+        search.placeholder = '搜索模型';
+        search.addEventListener('input', () => { query = search.value.trim().toLowerCase(); renderRows(); });
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'mp-modal-close';
+        closeBtn.setAttribute('aria-label', '关闭');
+        closeBtn.textContent = '×';
+        closeBtn.addEventListener('click', () => close());
+        head.append(title, search, closeBtn);
+
+        const list = document.createElement('div');
+        list.className = 'mp-modal-list';
+        panel.append(head, list);
+
         renderRows();
         document.body.appendChild(panel);
         button.setAttribute('aria-expanded', 'true');
-        window.addEventListener('scroll', onViewportChange, true);
         window.addEventListener('resize', onViewportChange);
-        const active = panel.querySelector('.mp-picker-row[aria-selected="true"]');
-        if (active) active.scrollIntoView({ block: 'nearest' });
+        search.focus();
       };
       button.addEventListener('click', (event) => { event.preventDefault(); open(); });
       const onDocDown = (event: MouseEvent) => {
