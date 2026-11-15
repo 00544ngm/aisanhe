@@ -90,11 +90,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
       handle.style.width = '18px';
       handle.style.height = '18px';
       handle.style.borderRadius = '999px';
-      handle.style.background = 'rgba(12,15,18,.55)';
-      handle.style.border = `1.5px solid ${wireCfg.acc}`;
-      handle.style.opacity = '0.9';
-      handle.style.boxShadow = `0 0 6px ${wireCfg.acc}`;
-      handle.style.top = '50%';
+      // 外观完全交给 CSS（照抄实例的 .out/.ring 规则），这里只负责位置
       handle.style.transform = 'translate(0, -50%)';
       handle.dataset.active = '0';
       if (dotRef.current) {
@@ -149,14 +145,9 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {
             : 'none';
         }
         if (handle) {
-          // 端口始终可见、可拖：它是唯一能起连线的元素
+          // 端口始终可见、可拖；外观由 CSS 决定（.ring），这里只做缩放与激活态
           handle.style.cursor = 'crosshair';
-          handle.style.background = inR ? wireCfg.acc : 'rgba(12,15,18,.55)';
-          handle.style.opacity = '0.9';
-          handle.style.boxShadow = inR
-            ? `0 0 ${wireCfg.glow}px ${wireCfg.acc}, 0 0 ${wireCfg.glow * 0.4}px ${wireCfg.acc}`
-            : `0 0 10px ${wireCfg.acc}`;
-          handle.style.transform = `translate(0, -50%) scale(${inR ? 1.15 : 1})`;
+          handle.style.transform = `translate(0, -50%) scale(${inR ? 1.12 : 1})`;
           handle.dataset.active = inR ? '1' : '0';
         }
       } else if (!atRest) {

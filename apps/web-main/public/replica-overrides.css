@@ -645,3 +645,79 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   pointer-events:none;
   z-index:9999;
 }
+
+/* ============================================================
+   端口样式：逐字照搬《节点连接口效果调节台.html》
+   原文 .pin/.lb/.dot/.out/.ring/.fill，这里映射到我们的 DOM
+   ============================================================ */
+
+/* --- 右侧输出口：.out / .ring（1.5px 实线 + 「+」，激活后填色发光） --- */
+.react-flow__handle-right{
+  width:var(--wire-port,20px)!important;
+  height:var(--wire-port,20px)!important;
+  border-radius:50%!important;
+  border:1.5px solid #8d8e95!important;
+  background:transparent!important;
+  color:#8d8e95!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  transition:border-color .15s, transform .15s, box-shadow .15s!important;
+  box-shadow:none!important;
+  opacity:1!important;
+}
+.react-flow__handle-right::after{
+  content:'+';
+  font-size:calc(var(--wire-port,20px) * .7);
+  line-height:1;
+  font-weight:700;
+  color:inherit;
+  position:static!important;
+  inset:auto!important;
+}
+.react-flow__handle-right[data-active='1']{
+  border-color:#fff!important;
+  color:var(--wire-acc,#e0409a)!important;
+  box-shadow:0 0 var(--wire-glow,18px) var(--wire-acc,#e0409a)!important;
+}
+
+/* --- 跟随圆点：.fill（填色 + 白「+」） --- */
+.wire-follow-dot{
+  background:var(--wire-acc,#e0409a)!important;
+  color:#fff!important;
+  border:0!important;
+}
+.wire-follow-dot::after{
+  content:'+';
+  font-size:calc(var(--wire-port,20px) * .7);
+  line-height:1;
+  font-weight:700;
+  color:#fff;
+}
+
+/* --- 左侧输入口：.pin / .lb / .dot（虚线圈 + 胶囊标签） --- */
+.generator-input-row{gap:8px}
+.generator-input-port__pill{
+  padding:5px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+  color:#cfd0d6;
+  transition:background .15s;
+  white-space:nowrap;
+}
+.generator-input-row:hover .generator-input-port__pill{background:#2a2b30}
+.react-flow__handle-left{
+  width:var(--wire-port,20px)!important;
+  height:var(--wire-port,20px)!important;
+  border-radius:50%!important;
+  border:1.5px dashed #9a9ba3!important;
+  background:transparent!important;
+  transition:border-color .15s, transform .15s!important;
+}
+.generator-input-row:hover .react-flow__handle-left{
+  border-color:#fff!important;
+  transform:scale(1.1);
+}
+/* 原样式里 .dot 是虚线圈，不需要额外那层 svg 圆 */
+.generator-input-port__ring{display:none!important}
