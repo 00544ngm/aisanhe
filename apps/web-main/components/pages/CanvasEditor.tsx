@@ -261,6 +261,14 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
   const [aiOpen, setAiOpen] = React.useState(true);
   const [aiText, setAiText] = React.useState('');
   const [aiBusy, setAiBusy] = React.useState(false);
+  /* 这个面板原来只会「一句话出图」，但标题写的是「AI 对话」，
+     用户很容易以为能聊两句。加一个模式切换：对话（真接 /api/chat 流式）
+     和生图（走 /api/generate 出图并填进节点）。 */
+  const [aiMode, setAiMode] = React.useState<'chat' | 'image'>('chat');
+  const [chatLog, setChatLog] = React.useState<Array<{ role: 'user' | 'assistant'; text: string; billed?: number }>>([]);
+  const [chatBusy, setChatBusy] = React.useState(false);
+  const chatConvRef = React.useRef<string | null>(null);
+  const chatLogRef = React.useRef<HTMLDivElement | null>(null);
   // 官方默认不展开面板，只显示 68px 竖栏
   const [leftOpen, setLeftOpen] = React.useState(false);
   // AI 面板实际走画布图像生成，模型必须用真实可用的图像模型 id，不能显示已下线的聊天模型
@@ -1135,6 +1143,98 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
   }
 
   /* ---------------- AI 生成节点 ---------------- */
+  /**
+   * 对话模式：真接 /api/chat 的流式接口（和主页面 AI 助手同一套）。
+   * 第一次发消息时懒创建会话，之后复用同一个 cid，这样上下文能连续。
+   * 上游挂掉时后端会推 fallback 事件，这里照实提示，不假装是模型说的。
+   */
+  const chatSend = async (preset?: string) => {
+    const content = String(preset ?? aiText).trim();
+    if (!content || chatBusy) return;
+    setAiText('');
+    setChatBusy(true);
+    setChatLog((m) => [...m, { role: 'user', text: content }, { role: 'assistant', text: '' }]);
+    const setLast = (text: string, billed?: number) =>
+      setChatLog((m) => {
+        const next = m.slice();
+        for (let i = next.length - 1; i >= 0; i -= 1) {
+          if (next[i].role === 'assistant') { next[i] = { role: 'assistant', text, billed: billed ?? next[i].billed }; break; }
+        }
+        return next;
+      });
+    try {
+      let cid = chatConvRef.current;
+      if (!cid) {
+        const res = await fetch('/api/chat/conversations', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: content.slice(0, 40) }),
+        });
+        const d = (await res.json().catch(() => ({}))) as any;
+        if (!res.ok) throw new Error(d?.error || `HTTP ${res.status}`);
+        cid = String(d?.conversation?.id || '');
+        if (!cid) throw new Error('没有返回会话 id');
+        chatConvRef.current = cid;
+      }
+      const res = await fetch(`/api/chat/conversations/${cid}/messages/stream`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ content }),
+      });
+      if (!res.ok || !res.body) {
+        const d = (await res.json().catch(() => ({}))) as any;
+        throw new Error(d?.error || `HTTP ${res.status}`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let acc = '';
+      setLast('正在思考…');
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = buffer.indexOf('\n\n')) >= 0) {
+          const chunk = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+          const line = chunk.split('\n').find((l) => l.startsWith('data:'));
+          if (!line) continue;
+          let ev2: any;
+          try { ev2 = JSON.parse(line.slice(5).trim()); } catch { continue; }
+          if (ev2.type === 'delta') {
+            acc += ev2.text;
+            setLast(acc);
+          } else if (ev2.type === 'fallback') {
+            if (!acc) setLast('上游暂时不可用，正在用本地规则回复…');
+          } else if (ev2.type === 'done') {
+            /* meta.billing 是后端按 token 算的账：{ credits, tokens, model } */
+            let billed: number | undefined;
+            try {
+              const meta = ev2.message?.meta ? JSON.parse(String(ev2.message.meta)) : null;
+              const cr = Number(meta?.billing?.credits);
+              if (Number.isFinite(cr) && cr > 0) billed = cr;
+            } catch { /* meta 不是 JSON 就算了 */ }
+            if (ev2.message?.content) setLast(String(ev2.message.content), billed);
+          }
+        }
+      }
+      if (!acc) setLast('（没有收到内容）');
+    } catch (e: any) {
+      setLast(`对话失败：${e?.message || e}`);
+    } finally {
+      setChatBusy(false);
+      // 滚到底部
+      window.setTimeout(() => {
+        const el = chatLogRef.current;
+        if (el) el.scrollTop = el.scrollHeight;
+      }, 30);
+    }
+  };
+
+  /* 统一发送入口放在 aiGenerate 之后（const 不提升，放前面会 ReferenceError） */
+  const aiSend = (preset?: string) => (aiMode === 'chat' ? chatSend(preset) : aiGenerate(preset));
+
   const aiGenerate = async (preset?: string) => {
     const v = String(preset ?? aiText).trim();
     if (!v || aiBusy) return;
@@ -2302,6 +2402,9 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
         ) : null}
 
         {/* AI 面板 */}
+        {/* AI 面板。两种模式共用同一套外框和输入区，只有中间的列表内容不同：
+            生图 = 快捷提示列表；对话 = 消息流。
+            切换按钮就一个，放在顶部图标排里，不额外占地方。 */}
         {aiOpen && (
           <div
             data-canvas-ai-panel="1"
@@ -2315,46 +2418,106 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button type="button" style={iconBtn} aria-label="刷新" onClick={() => flash('已刷新')}>↻</button>
-              <button type="button" style={iconBtn} aria-label="新对话" onClick={() => setAiText('')}>+</button>
+              <button
+                type="button"
+                style={iconBtn}
+                aria-label="新对话"
+                data-canvas-ai-new="1"
+                onClick={() => {
+                  setAiText('');
+                  if (aiMode === 'chat') { setChatLog([]); chatConvRef.current = null; flash('已开始新对话'); }
+                }}
+              >+</button>
+              {/* 唯一的模式切换：点一下在「生图 / 对话」之间切，按钮上直接写当前是哪一档 */}
+              <button
+                type="button"
+                data-canvas-ai-mode-toggle="1"
+                aria-label={aiMode === 'chat' ? '切换到生图' : '切换到对话'}
+                title={aiMode === 'chat' ? '当前是对话，点击切到生图' : '当前是生图，点击切到对话'}
+                onClick={() => setAiMode(aiMode === 'chat' ? 'image' : 'chat')}
+                style={{
+                  ...iconBtn,
+                  width: 'auto', padding: '0 8px', fontSize: 11.5, fontWeight: 600,
+                  color: aiMode === 'chat' ? '#ff7ab3' : 'rgba(255,255,255,.72)',
+                }}
+              >{aiMode === 'chat' ? '对话' : '生图'}</button>
               <span style={{ flex: 1 }} />
               <button type="button" onClick={() => setAiOpen(false)} style={iconBtn} aria-label="关闭">×</button>
             </div>
-            <span data-canvas-ai-model="1" style={{ display: 'inline-flex' }}>
-              <AdminSelect
-                ariaLabel="选择模型"
-                value={model}
-                onChange={setModel}
-                options={[
-                  { value: 'wp_06f6c8c2171a', label: 'GPT Image 2' },
-                ]}
-                minWidth={160}
-                style={{ height: 30, borderRadius: 8, fontSize: 12.5 }}
-              />
-            </span>
-            <div style={{ overflow: 'auto', display: 'grid', gap: 8, alignContent: 'start' }}>
-              {rfNodes.length === 0 ? (
+            {aiMode === 'image' ? (
+              <span data-canvas-ai-model="1" style={{ display: 'inline-flex' }}>
+                <AdminSelect
+                  ariaLabel="选择模型"
+                  value={model}
+                  onChange={setModel}
+                  options={[
+                    { value: 'wp_06f6c8c2171a', label: 'GPT Image 2' },
+                  ]}
+                  minWidth={160}
+                  style={{ height: 30, borderRadius: 8, fontSize: 12.5 }}
+                />
+              </span>
+            ) : <span style={{ height: 0 }} />}
+            <div ref={chatLogRef} style={{ overflow: 'auto', display: 'grid', gap: 8, alignContent: 'start' }}>
+              {aiMode === 'chat' ? (
+                chatLog.length === 0 ? (
+                  <>
+                    <div style={{ textAlign: 'center', padding: '18px 0 6px', fontSize: 13, fontWeight: 600 }} data-canvas-ai-empty="1">
+                      <span aria-hidden="true" style={{ fontSize: 22, display: 'block', marginBottom: 8 }}>💬</span>
+                      一起完善你的创意
+                    </div>
+                    <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.6, lineHeight: 1.7 }}>讨论创意、优化提示词，随时继续对话。</div>
+                  </>
+                ) : (
+                  /* 消息不套气泡、不加边框 —— 跟面板原本的素净风格一致，只靠角色前缀区分 */
+                  chatLog.map((m, i) => (
+                    <div
+                      key={`${m.role}-${i}`}
+                      data-canvas-ai-msg={m.role}
+                      style={{
+                        fontSize: 12.5,
+                        lineHeight: 1.7,
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word',
+                        color: m.role === 'user' ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.76)',
+                      }}
+                    >
+                      <span style={{ opacity: 0.45, marginRight: 6, fontSize: 11 }}>{m.role === 'user' ? '我' : 'AI'}</span>
+                      {m.text || (chatBusy && i === chatLog.length - 1 ? '思考中…' : '')}
+                      {/* 这次回复花了多少币，跟在正文后面，很淡 */}
+                      {m.billed ? (
+                        <span style={{ marginLeft: 6, fontSize: 10.5, opacity: 0.4, whiteSpace: 'nowrap' }}>· {(m.billed / 10).toFixed(2)} 币</span>
+                      ) : null}
+                    </div>
+                  ))
+                )
+              ) : (
                 <>
-                  <div style={{ textAlign: 'center', padding: '18px 0 6px', fontSize: 13, fontWeight: 600 }} data-canvas-ai-empty="1">
-                    <span aria-hidden="true" style={{ fontSize: 22, display: 'block', marginBottom: 8 }}>💬</span>
-                    一起完善你的创意
-                  </div>
-                  <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.6, lineHeight: 1.7 }}>讨论创意、优化提示词，随时继续对话。</div>
+                  {rfNodes.length === 0 ? (
+                    <>
+                      <div style={{ textAlign: 'center', padding: '18px 0 6px', fontSize: 13, fontWeight: 600 }} data-canvas-ai-empty="1">
+                        <span aria-hidden="true" style={{ fontSize: 22, display: 'block', marginBottom: 8 }}>💬</span>
+                        一起完善你的创意
+                      </div>
+                      <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.6, lineHeight: 1.7 }}>描述画面，直接生成并放进画布。</div>
+                    </>
+                  ) : null}
+                  {AI_QUICK_PROMPTS.map((p) => (
+                    <button
+                      key={p} type="button" data-canvas-ai-quick={p} disabled={aiBusy} onClick={() => void aiGenerate(p)}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', padding: '10px 12px', borderRadius: 10,
+                        fontSize: 12.5, cursor: aiBusy ? 'default' : 'pointer',
+                        border: '1px solid rgba(255,255,255,.12)', background: 'transparent', color: 'inherit',
+                        opacity: aiBusy ? 0.6 : 1,
+                      }}
+                    >
+                      <span style={{ flex: 1 }}>{p}</span>
+                      <span aria-hidden="true" style={{ opacity: 0.5 }}>↑</span>
+                    </button>
+                  ))}
                 </>
-              ) : null}
-              {AI_QUICK_PROMPTS.map((p) => (
-                <button
-                  key={p} type="button" data-canvas-ai-quick={p} disabled={aiBusy} onClick={() => void aiGenerate(p)}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', padding: '10px 12px', borderRadius: 10,
-                    fontSize: 12.5, cursor: aiBusy ? 'default' : 'pointer',
-                    border: '1px solid rgba(255,255,255,.12)', background: 'transparent', color: 'inherit',
-                    opacity: aiBusy ? 0.6 : 1,
-                  }}
-                >
-                  <span style={{ flex: 1 }}>{p}</span>
-                  <span aria-hidden="true" style={{ opacity: 0.5 }}>↑</span>
-                </button>
-              ))}
+              )}
             </div>
             <div style={{ display: 'grid', gap: 6 }}>
               <textarea
@@ -2362,21 +2525,25 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    void aiGenerate();
+                    void aiSend();
                   }
                 }}
-                data-canvas-ai-input="1" placeholder="描述你想要的画面…" rows={2}
+                data-canvas-ai-input="1"
+                placeholder={aiMode === 'chat' ? '聊聊你的想法…' : '描述你想要的画面…'}
+                rows={2}
                 style={{ width: '100%', resize: 'none', borderRadius: 10, padding: '8px 10px', fontSize: 12.5, border: '1px solid rgba(255,255,255,.12)', background: 'transparent', color: 'inherit' }}
               />
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 11, opacity: 0.5 }}>Enter 换行</span>
+                <span style={{ fontSize: 11, opacity: 0.5 }}>
+                  {aiMode === 'chat' ? 'Enter 换行 · 对话按 token 扣币' : 'Enter 换行'}
+                </span>
                 <span style={{ flex: 1 }} />
                 <button
-                  type="button" disabled={aiBusy || !aiText.trim()} onClick={() => void aiGenerate()} data-canvas-ai-send="1" aria-label="发送"
+                  type="button" disabled={(aiMode === 'chat' ? chatBusy : aiBusy) || !aiText.trim()} onClick={() => void aiSend()} data-canvas-ai-send="1" aria-label="发送"
                   style={{
                     width: 32, height: 32, borderRadius: 9, display: 'inline-grid', placeItems: 'center', border: 0,
                     background: aiText.trim() ? 'linear-gradient(135deg,#ff6aa8,#e2408a)' : 'rgba(255,255,255,.08)',
-                    color: '#fff', cursor: aiBusy || !aiText.trim() ? 'default' : 'pointer',
+                    color: '#fff', cursor: (aiMode === 'chat' ? chatBusy : aiBusy) || !aiText.trim() ? 'default' : 'pointer',
                   }}
                 >
                   ↑

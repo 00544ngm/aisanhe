@@ -27,6 +27,8 @@ export function createContentRouter({
   rateLimit,
   REDEEM_WINDOW_MS,
   FAIL,
+  BALANCE_UNIT,
+  log,
 }) {
   const r = Router();
 
@@ -134,8 +136,62 @@ export function createContentRouter({
    * 调用真实对话上游并落库；上游不可用时降级为本地规则回复（meta.via 会写明）。
    * 返回可直接下发的助手消息对象。
    */
+  /**
+   * 对话按 token 扣费。
+   *
+   * 之前这里**一分钱不收**：上游 LLM 是真调用的（claude 0.9 币/1k tokens、
+   * gpt-5.6 1.2 币/1k tokens），每次对话都在烧钱，但 model_pricing 里那些
+   * chat 模型的成本/售价从来没被读过。改成按结算用量扣。
+   *
+   * 口径：
+   *   - 单价取 model_pricing.sell_price（单位「币 / 1k tokens」）
+   *   - 用量优先 total_tokens，没有就 prompt+completion 相加
+   *   - 换算成 credits（1 币 = BALANCE_UNIT credits），最少扣 1 credit，
+   *     避免极短回复算出 0 之后免费无限刷
+   *   - 上游降级到本地规则回复时不收费（没走上游就不该收钱）
+   *   - 余额不够不拦对话（回复已经生成了），只记账并标 out_of_credits，
+   *     由前端提示；余额变负数在下面的 SQL 里做保护，不允许扣成负值
+   */
+  async function billChat(userId, model, usage) {
+    if (!userId || !usage) return null;
+    const tokens = Number(usage.total_tokens)
+      || (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0);
+    if (!Number.isFinite(tokens) || tokens <= 0) return null;
+    const row = (await q(
+      `SELECT sell_price, unit FROM model_pricing
+        WHERE upstream_model = $1 AND status = 'active' AND sell_price IS NOT NULL`,
+      [String(model)],
+    )).rows[0];
+    if (!row) return { model, tokens, credits: 0, note: '该模型未配置价格，本次未计费' };
+    const per1k = Number(row.sell_price);
+    if (!Number.isFinite(per1k) || per1k <= 0) return null;
+    const unit = String(row.unit || '1k_tokens');
+    // 目前只按 1k_tokens 计价；换成别的单位（比如 per_call）时这里要跟着改
+    const credits = unit === '1k_tokens'
+      ? Math.max(1, Math.round((tokens / 1000) * per1k * BALANCE_UNIT))
+      : Math.max(1, Math.round(per1k * BALANCE_UNIT));
+    try {
+      // 不允许扣成负数：余额不足就只扣到 0，并标记出来
+      const upd = await q(
+        `UPDATE users SET credits = GREATEST(0, credits - $2), updated_at = now()
+          WHERE id = $1 RETURNING credits`,
+        [userId, credits],
+      );
+      const balance = upd.rows[0]?.credits ?? null;
+      await q(
+        `INSERT INTO credit_logs(id, user_id, delta, balance, kind, ref_id, meta)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [cuid(), userId, -credits, balance, 'chat', null, JSON.stringify({ model, tokens, credits })],
+      ).catch(() => {});
+      return { model, tokens, credits, balance, out_of_credits: balance === 0 };
+    } catch (e) {
+      log?.error?.('chat.billing.failed', { err: e?.message });
+      return { model, tokens, credits, error: String(e?.message || e) };
+    }
+  }
+
   async function replyAndPersist(c, content, isFirst, opts = {}) {
-    const { signal, onDelta, onFallback, excludeId } = opts;
+    const { signal, onDelta, onFallback, excludeId, userId } = opts;
     const model = pickChatModel(c.model);
     const history = (await q(
       `SELECT role, content FROM chat_messages
@@ -153,6 +209,9 @@ export function createContentRouter({
       const out = await streamChat({ providers, model, messages, onDelta: onDelta ?? (() => {}), signal, extra: { reasoning_effort: 'low' } });
       text = out.text;
       meta = { via: 'upstream', provider: out.provider, model: out.model, usage: out.usage ?? null };
+      /* 只有真走了上游才收费；降级到本地规则时不收（见 catch 分支） */
+      const bill = await billChat(userId, out.model || model, out.usage);
+      if (bill) meta.billing = bill;
     } catch (error) {
       const message = String(error?.message || error);
       if (signal?.aborted || /aborted/i.test(message)) throw error;
@@ -240,7 +299,7 @@ export function createContentRouter({
     );
     // 首条消息用作用户问题当作标题
     const isFirst = (await q('SELECT count(*) AS n FROM chat_messages WHERE conversation_id = $1', [c.id])).rows[0].n <= 1;
-    const saved = await replyAndPersist(c, content, isFirst, { excludeId: userMsgId });
+    const saved = await replyAndPersist(c, content, isFirst, { excludeId: userMsgId, userId: req.user.id });
     send(res, 201, {
       userMessage: { id: userMsgId, role: 'user', content, meta: attachments.length ? JSON.stringify({ attachments }) : null, createdAt: at },
       assistantMessage: { id: saved.id, role: 'assistant', content: saved.content, meta: saved.meta, createdAt: saved.createdAt },
@@ -291,6 +350,7 @@ export function createContentRouter({
       const saved = await replyAndPersist(c, content, isFirst, {
         signal: ctrl.signal,
         excludeId: userMsgId,
+        userId: req.user.id,
         onDelta: (text) => flush({ type: 'delta', text }),
         onFallback: (reason) => flush({ type: 'fallback', reason }),
       });

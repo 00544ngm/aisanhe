@@ -753,7 +753,7 @@ async function seedPrompts() {
 // ================================================================ 内容域（提示词库 / AI 助手 / 社区）
 // 已拆至 src/routes/content.js（提示词 4 条 + 对话 5 条 + 社区 2 条 = 11 条路由）。
 app.use('/api', createContentRouter({
-  requireAuth, optionalAuth, q, send, err, cuid, now, rateLimit, REDEEM_WINDOW_MS, FAIL,
+  requireAuth, optionalAuth, q, send, err, cuid, now, rateLimit, REDEEM_WINDOW_MS, FAIL, BALANCE_UNIT, log,
 }));
 
 // ================================================================ 充值 / 邀请登机牌
