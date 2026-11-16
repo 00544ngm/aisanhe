@@ -186,7 +186,22 @@ export function ReferenceUploads() {
           if (img) img.src = data.url;
           if (localUrl) URL.revokeObjectURL(localUrl);
           window.__referenceUrls!.push(data.url);
-          const slot = input.closest('[data-ref-slot-kind]')?.getAttribute('data-ref-slot-kind');
+          /* 槽位键：图片槽位自带 data-ref-slot-kind（image_url / image_url_2 …），
+             但视频、音频槽位没有这个属性 —— 结果上传成功的参考视频/音频永远进不了
+             window.__referenceInputs，生成时被静默丢掉（模型其实支持 video_url / audio_url）。
+             这里按 accept + 同类 input 的序号补出键名；模型只定义到第 3 个，多的不映射。 */
+          let slot = input.closest('[data-ref-slot-kind]')?.getAttribute('data-ref-slot-kind');
+          if (!slot) {
+            const acc = input.accept || '';
+            const kind = acc.includes('video') ? 'video_url' : acc.includes('audio') ? 'audio_url' : '';
+            if (kind) {
+              const peers = Array.from(
+                document.querySelectorAll<HTMLInputElement>(`input[type="file"][accept*="${kind === 'video_url' ? 'video' : 'audio'}"]`),
+              );
+              const idx = peers.indexOf(input);
+              if (idx >= 0 && idx < 3) slot = idx === 0 ? kind : `${kind}_${idx + 1}`;
+            }
+          }
           if (slot) window.__referenceInputs![slot] = data.url;
         } catch (err: any) {
           if (thumb?.isConnected) {
