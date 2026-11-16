@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { useLang } from '@/lib/lang';
 import {  shellLabel } from '@/lib/shell-labels';
 import { FlightCoin } from './FlightCoin';
+import { ReuseDock } from '@/components/pages/ReuseDock';
 import {
   LucideBell,
   LucideBuilding2,
@@ -615,6 +616,9 @@ export function AppTopbar({
           </button>
         </div>
       </header>
+      {/* 没有生成工作台的页面（首页/我的项目/我的资产…）：作品预览里的「复用原图 / 用这张图」
+          会把素材交给这个底部面板，就地改、就地提交，不跳页。 */}
+      <ReuseDock />
     </>
   );
 }
