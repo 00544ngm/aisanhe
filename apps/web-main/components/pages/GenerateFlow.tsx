@@ -58,6 +58,7 @@ function showTabPending() {
 }
 import { createPortal } from 'react-dom';
 import { UpscalePanel } from '@/components/pages/UpscalePanel';
+import { errorText } from '@/lib/error-text';
 
 /**
  * Makes the converted /generate composer actually work, against the local
@@ -281,9 +282,13 @@ export function GenerateFlow({
       if (!indeterminate) curtain.style.height = `${Math.max(3, Math.min(100, pct))}%`;
     };
 
-    const setFailed = (el: HTMLElement, text: string) => {
+    const setFailed = (el: HTMLElement, rawText: string) => {
       const slot = el.querySelector<HTMLElement>('[data-slot="media"]');
       if (!slot) return;
+      /* 上游原始报错不能直接印给用户：
+         例如 "{\"error\":{\"code\":\"AccountOverdueError\",\"message\":\"...balance...\"}}"
+         既暴露服务商、又是用户看不懂的 JSON。统一过一遍 errorText。 */
+      const text = errorText(rawText);
       slot.innerHTML = '';
       slot.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;color:#ff6b6b;font-size:12.5px;line-height:1.55;word-break:break-word;';
       const box = document.createElement('div');
