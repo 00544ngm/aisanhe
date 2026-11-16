@@ -90,12 +90,6 @@ export function MadeWithWangpai() {
   );
 }
 
-const TEAM_USAGE = [
-  { initials: 'MC', name: 'Mia Carter', email: 'mia.carter@sanhe.example', used: '1.2M', available: '1.7M', width: '42%', avatar: 'linear-gradient(135deg, rgb(79, 93, 224), rgb(123, 138, 255))', bar: 'rgb(91, 108, 255)' },
-  { initials: 'LT', name: 'Leo Tanaka', email: 'leo.tanaka@sanhe.example', used: '310.6K', available: '877.1K', width: '26%', avatar: 'linear-gradient(135deg, rgb(59, 79, 212), rgb(106, 120, 255))', bar: 'rgb(91, 108, 255)' },
-  { initials: 'SN', name: 'Sara Novak', email: 'sara.novak@sanhe.example', used: '10.7M', available: '19.2M', width: '36%', avatar: 'linear-gradient(135deg, rgb(80, 96, 232), rgb(128, 144, 255))', bar: 'rgb(91, 108, 255)' },
-  { initials: 'DR', name: 'Diego Ruiz', email: 'diego.ruiz@sanhe.example', used: '69.9K', available: '30K', width: '70%', avatar: 'linear-gradient(135deg, rgb(200, 121, 65), rgb(232, 176, 75))', bar: 'rgb(232, 176, 75)' },
-];
 
 /** "SanHe AI支持个人创作，也支持团队规模化生产" — `TeamPlansSection`. */
 export function TeamPlansSection() {
@@ -122,73 +116,6 @@ export function TeamPlansSection() {
               </Link>
             </article>
           ))}
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
-          <article className="flex flex-col gap-5 overflow-hidden rounded-3xl border border-white/10 bg-[#242323]">
-            <header className="flex flex-col gap-3 p-8 pb-0 md:p-10 md:pb-0">
-              <h3 className="text-lg font-bold text-white">{t.bigFeatures[0].title}</h3>
-              <p className="text-sm leading-[1.55] text-white/70">{t.bigFeatures[0].description}</p>
-            </header>
-            <figure>
-              <div className="relative aspect-[16/9] w-full">
-                {}
-                <img
-                  alt={t.bigFeatures[0].title}
-                  loading="lazy"
-                  className="object-cover object-center"
-                  style={{ position: 'absolute', height: '100%', width: '100%', inset: 0 }}
-                  src={t.bigFeatures[0].image}
-                />
-              </div>
-            </figure>
-          </article>
-
-          <article className="flex flex-col gap-5 overflow-hidden rounded-3xl border border-white/10 bg-[#242323]">
-            <header className="flex flex-col gap-3 p-8 pb-0 md:p-10 md:pb-0">
-              <h3 className="text-lg font-bold text-white">{t.bigFeatures[1].title}</h3>
-              <p className="text-sm leading-[1.55] text-white/70">{t.bigFeatures[1].description}</p>
-            </header>
-            <figure>
-              <div className="relative aspect-[16/9] w-full">
-                <div className="h-full w-full flex flex-col justify-center px-6 py-5 gap-0">
-                  {TEAM_USAGE.map((member, index) => (
-                    <div key={member.email}>
-                      {index > 0 ? <div className="w-full border-t border-white/10" /> : null}
-                      <div className="flex items-center gap-3 py-3.5">
-                        <div
-                          className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold select-none"
-                          style={{ background: member.avatar }}
-                        >
-                          {member.initials}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-white text-sm font-semibold leading-tight truncate">{member.name}</div>
-                          <div className="text-white/50 text-xs leading-tight truncate mt-0.5">{member.email}</div>
-                          <div className="mt-2">
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-white/60 text-[10px]">
-                                <span className="text-white/40">已用 </span>
-                                <span className="text-white text-[10px] font-medium">{member.used}</span>
-                              </span>
-                              <span className="text-white/60 text-[10px]">
-                                <span className="text-white/40">可用 </span>
-                                <span className="text-white text-[10px] font-medium">{member.available}</span>
-                              </span>
-                            </div>
-                            <div className="w-full h-1 rounded-full" style={{ background: 'rgba(255, 255, 255, 0.1)' }}>
-                              <div className="h-1 rounded-full" style={{ width: member.width, background: member.bar }} />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <figcaption className="px-8 pb-5 text-xs leading-5 text-white/60 md:px-10">{t.usageDemoNotice}</figcaption>
-            </figure>
-          </article>
         </div>
 
         <div className="mt-14">
