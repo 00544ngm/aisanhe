@@ -99,7 +99,7 @@
   z-index: 6;
   margin: -16px -16px 0 !important;
   padding: 16px 16px 10px !important;
-  background: #fff;
+  background: var(--bg-elevated, #fff);
   border-radius: 16px 16px 0 0;
 }
 
@@ -142,7 +142,7 @@ body.generate-bottom-mode .generate-submit-row {
   max-width: calc(100vw - var(--wp-bottom-left, 320px) - 40px) !important;
   z-index: 4000;
   isolation: isolate;
-  background: #fff;
+  background: var(--bg-elevated, #fff);
   border-radius: 14px;
   box-shadow: 0 14px 34px rgba(15, 15, 16, 0.12);
 }
@@ -159,14 +159,17 @@ body.generate-bottom-mode .generate-submit-row .generate-submit-button {
 
 
 /* 閻庣數顢婇惁鑺ユ綇閹惧啿寮抽柛娆忓簻缁变即鎳曟繝鍌樹函閻犱焦婢樼紞宥夊极缂堢姷绉奸柛?.chat_welcomeBody 闂佹彃鏈划鎾礉椤帞绀夐弶鍫熸尭閸欏棝宕ｉ弶鍨枾闁哄牜鍓濈粣锟犳儓閳ь剟宕橀崨顓у晣濞戞挴鍋撻悹褔鏀辩划瀵告導閼割兘鍋?   閻犱讲鏅炵欢顓㈠礂閵夈儱閰?sticky 閻犳劗绻濈紞鍥ь煥濮橆剙袟閻庡湱鎳撳▍鎺撴償閺囥垹鍔ラ柨娑樿嫰缁舵碍绋夋繝鍕€抽悹浣规緲缂嶅秹寮捄铏规殜濠殿喖顑囩划鎾绘偩濞嗗繑韬悷娆忔閸ｅ綊鏌岀仦钘夎缂備綀鍛暰閺夊牊鎸搁崣鍡涘Υ?   闁煎啿鏈▍娆掔疀閸涙番鈧繘寮伴娆戠憹闂侇偄绻戝Σ鎴︽儌閺傘倗绐楁繛鎴濈墛娴煎懏瀵煎顐ょ煠閻庣懓鍟幃妤呮閵忥紕娉婇弶鈺佹祫缁辨繈宕℃繝鍥ｅ亾韫囨梹顫?婵炴挻鍔曡ぐ澶嬪濮樻剚鍞ㄩ柡鍌氭搐閻⊙囨焻韫囨挸姣夐柡澶堝劘閳?*/
+/* 聊天输入区吸底容器。
+   ⚠ 这里原来把 background 写死成 #fff（还有 .chat-composer-card 的 #fff !important），
+     深色主题下就成了页面底部一整块刺眼的白板。改成走主题变量。 */
 .chat_conversationBody__vqCxY .chat-composer {
   position: sticky;
   bottom: 0;
   z-index: 20;
-  background: #fff;
+  background: var(--bg-primary, #fff);
   padding-top: 14px;
   padding-bottom: 10px;
-  box-shadow: 0 -14px 22px -14px rgba(15, 15, 16, 0.18);
+  box-shadow: 0 -14px 22px -14px color-mix(in srgb, var(--text-primary, #0f0f10) 18%, transparent);
 }
 .chat_conversationBody__vqCxY .chat-composer::before {
   content: "";
@@ -176,7 +179,7 @@ body.generate-bottom-mode .generate-submit-row .generate-submit-button {
   top: -22px;
   height: 22px;
   pointer-events: none;
-  background: #fff;
+  background: var(--bg-primary, #fff);
 }
 .chat_conversationBody__vqCxY.chat_welcomeBody__LuYO9 {
   padding-bottom: 10px;
@@ -184,9 +187,9 @@ body.generate-bottom-mode .generate-submit-row .generate-submit-button {
 
 /* 閺夊牊鎸搁崣鍡涘础閿涘嫬顣婚柡鍫墲闂娾晠鎯冮崟顔煎壒闁哄拋鍨抽弫銈嗙?--bg-card闁挎稑濂旂徊鐐交濞嗗酣鍤嬮柡瀣缂傛捇鏌岀仦鍓ф⒕闁哄牆顦悾鐐▕?CSS 闁告瑦锕㈤崳娲晬?   闁煎啿鏈▍娆戔偓鍦仱濡绢垶寮伴鐐╁亾韫囨梹顫栭柣銊ュ缁辨繂鈽夐崼鐔剁礀濞村吋鐭划鐘诲础閿涘嫬顣婚梺鎻掔焸閳ь剙绻愰崵顓㈠级閵夛絺鍋撻崒婵堢闂佹彃鐭佽棢濞戞挸绉归埀顒€绻戝Σ鎴炴償閺団€愁棌濞戞挸瀛╁鎸庢綇楠炲簱鍋?*/
 .chat-composer-card {
-  background: #fff !important;
-  outline: 8px solid #f7f7f9 !important;
-  border-color: #e9eaee !important;
+  background: var(--bg-elevated, #fff) !important;
+  outline: 8px solid var(--bg-primary, #f7f7f9) !important;
+  border-color: var(--border-subtle, #e9eaee) !important;
 }
 
 /* ---------------- 妤犵偛鍟胯ぐ瀵哥不閿涘嫭鍊為柛娆忓簻缁辨壆绱掗悢鍓侇伇閻熸瑥妫滈～?---------------- */
@@ -243,8 +246,10 @@ html[data-theme='dark'] .scs-content{
 
 /* 閻庣數顢婇惁鑺ユ償閺囥垹鍔ラ柨娑欑婵?10px 闁汇劌瀚埞鏍儌閽樺鏁ㄩ柡鈧幆鎵閺夊牊鎸搁崣鍡涘矗鐢喚绀夐梺顒€鐏濋崢銈夊嫉閳ь剟宕ユ惔婵堫伇閻炴稑鏈粔鐑藉箒椤栨瑧鐭ょ紓鍌涚箞濞堫參鏌岀仦鍓х闁告垹鍎ゅ?*/
 .chat_conversationBody__vqCxY{padding-bottom:0!important}
-.chat-composer{padding-bottom:10px!important;background:#fff!important}
-.chat-disclaimer{background:#fff!important;position:relative;z-index:1}
+/* 原来写死 background: var(--bg-elevated, #fff) !important —— 深色主题下底部一整块白板就是这么来的。
+   改成走主题变量：深色 #0a0a0a / 浅色 #fff */
+.chat-composer{padding-bottom:10px!important;background:var(--bg-primary,#fff)!important}
+.chat-disclaimer{background:var(--bg-primary,#fff)!important;position:relative;z-index:1}
 
 /* 15 濞戞搩浜滈崹搴ㄥ礌閸濆嫭韬紒鎰椤宕ｉ敐鍕獥閻炴凹鍋呴搯闁告帒娴勭槐婵嬪绩鐟欏嫬鐏囬柤濂変簻婵晠骞戦姀锝庢斀闁挎稑鑻崣蹇涙焾閵娿儱璁查悷娆庣筏缁辨瑦绋夊鍛櫃闁告垼娅ｉ獮鍥╂偖椤愩儺姊块柟鍝勵槺濞堟垿濡寸仦绛嬪悁閻犱讲鍓濆Λ鈺勭疀濡炲皷鍋撳蹇曠 */
 .admin-shell .admin-tabs{
@@ -266,7 +271,7 @@ html[data-theme='dark'] .scs-content{
 }
 #wp-bottom-dock .generate-prompt-box{
   width:min(760px, calc(100vw - 40px))!important;
-  background:#fff!important; border-radius:14px!important;
+  background:var(--bg-elevated,#fff)!important; border-radius:14px!important;
   box-shadow:0 12px 32px rgba(15,15,16,.12)!important;
 }
 #wp-bottom-dock .generate-submit-row{
@@ -295,7 +300,7 @@ body.generate-dock-mode .generate-side-panel{padding-bottom:230px!important}
   max-height: calc(100dvh - 120px);
   overflow: auto;
   padding: 14px !important;
-  background: #fff !important;
+  background: var(--bg-elevated, #fff) !important;
   border: 1px solid rgba(0, 0, 0, .08) !important;
   border-radius: 14px !important;
   box-shadow: 0 18px 44px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .06) !important;
@@ -306,7 +311,7 @@ body.generate-dock-mode .generate-side-panel{padding-bottom:230px!important}
   width: 340px !important;
   height: 480px !important;
   max-height: calc(100dvh - 120px);
-  background: #fff !important;
+  background: var(--bg-elevated, #fff) !important;
   border: 1px solid rgba(0, 0, 0, .08) !important;
   border-radius: 14px !important;
   box-shadow: 0 18px 44px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .06) !important;
@@ -331,13 +336,13 @@ body.generate-dock-mode .generate-side-panel{padding-bottom:230px!important}
 }
 
 #admin-contact-chat-window > div:first-child {
-  background: #fff !important;
+  background: var(--bg-elevated, #fff) !important;
   border-bottom: 1px solid rgba(0, 0, 0, .08) !important;
   padding: 14px 16px !important;
 }
 
 #admin-contact-chat-window .AdminContactDock_chatMessages__w_VWk {
-  background: #f4f5f7 !important;
+  background: var(--bg-secondary, #f4f5f7) !important;
   border: 1px solid rgba(0, 0, 0, .07) !important;
   border-radius: 12px !important;
   margin: 12px !important;
@@ -346,7 +351,7 @@ body.generate-dock-mode .generate-side-panel{padding-bottom:230px!important}
 }
 
 #admin-contact-chat-window .AdminContactDock_chatMessages__w_VWk > div:not([data-support-msg]) {
-  background: #fff !important;
+  background: var(--bg-elevated, #fff) !important;
   border: 1px solid rgba(0, 0, 0, .06) !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .05) !important;
 }
@@ -357,7 +362,7 @@ body.generate-dock-mode .generate-side-panel{padding-bottom:230px!important}
 }
 
 #admin-contact-chat-window .AdminContactDock_chatComposer__PDTCX {
-  background: #fff !important;
+  background: var(--bg-elevated, #fff) !important;
   border-top: 1px solid rgba(0, 0, 0, .08) !important;
   padding: 10px 12px 12px !important;
   gap: 8px !important;
@@ -365,7 +370,7 @@ body.generate-dock-mode .generate-side-panel{padding-bottom:230px!important}
 
 #admin-contact-chat-window .AdminContactDock_chatComposer__PDTCX input {
   height: 38px !important;
-  background: #fff !important;
+  background: var(--bg-elevated, #fff) !important;
   border: 1px solid rgba(0, 0, 0, .14) !important;
   border-radius: 10px !important;
   padding: 0 12px !important;
@@ -674,33 +679,6 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 .mp-picker-modal::before{content:none!important}
 
 /* 模型弹窗：筛选下拉 */
-/* 模型弹窗里的筛选下拉。
-   原来只给了背景色/圆角，但没去掉浏览器的原生外观（appearance），
-   也没声明 color-scheme —— 展开时是系统白底下拉列表，在深色界面里非常突兀。
-   这里：去原生外观 + 自绘箭头 + color-scheme:dark 让展开的选项也是深色。 */
-.mp-modal-filter{
-  flex:none;
-  appearance:none;
-  -webkit-appearance:none;
-  padding:6px 26px 6px 11px;
-  border-radius:999px;
-  border:1px solid rgba(255,255,255,.14);
-  background-color:rgba(255,255,255,.04);
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a8adb8' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;
-  background-position:right 10px center;
-  background-size:10px 6px;
-  color:var(--text-primary,#ececef);
-  font-size:12px;
-  line-height:1.4;
-  cursor:pointer;
-  outline:none;
-  color-scheme:dark;
-  transition:border-color .15s ease, background-color .15s ease;
-}
-.mp-modal-filter:hover{border-color:rgba(255,255,255,.28);background-color:rgba(255,255,255,.07)}
-.mp-modal-filter:focus-visible{border-color:#ff58ae;box-shadow:0 0 0 3px rgba(255,88,174,.18)}
-.mp-modal-filter option{background:#1a1a1f;color:#ececef}
 .mp-modal-head{flex-wrap:nowrap;overflow:hidden}
 .mp-modal-head .mp-modal-search{min-width:120px}
 

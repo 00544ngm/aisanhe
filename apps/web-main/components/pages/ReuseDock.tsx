@@ -39,6 +39,86 @@ const kindOf = (m: CatalogModel): 'video' | 'image' | 'audio' => {
   return 'image';
 };
 
+/** 模型下拉：和生成页/模型弹窗同一套自定义下拉，不用原生 <select>（展开是系统浅色列表）。 */
+function ModelPicker({
+  models,
+  value,
+  onChange,
+}: {
+  models: CatalogModel[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState('');
+  const boxRef = React.useRef<HTMLDivElement | null>(null);
+  const current = models.find((m) => m.id === value);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown, true);
+    document.addEventListener('keydown', onEsc, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown, true);
+      document.removeEventListener('keydown', onEsc, true);
+    };
+  }, [open]);
+
+  const shown = query.trim()
+    ? models.filter((m) => `${m.name || ''} ${m.id}`.toLowerCase().includes(query.trim().toLowerCase()))
+    : models;
+
+  const label = (m: CatalogModel) =>
+    `${m.name || m.id}${m.perSecondBilling ? ` · ${m.priceCredits} 币/秒` : m.priceCredits != null ? ` · ${m.priceCredits} 币` : ''}`;
+
+  return (
+    <div ref={boxRef} style={{ position: 'relative' }}>
+      <button
+        type="button"
+        className="mp-filter-btn"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        style={{ maxWidth: 320, gap: 8 }}
+      >
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {current ? label(current) : '选择模型'}
+        </span>
+        <span className="mp-filter-caret" aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="mp-filter-panel" role="listbox" style={{ position: 'absolute', left: 0, bottom: 'calc(100% + 6px)', top: 'auto', width: 320, minWidth: 320 }}>
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索模型…"
+            style={{ margin: '2px 2px 6px', padding: '6px 8px', borderRadius: 7, border: '1px solid var(--border, rgba(0,0,0,.14))', background: 'var(--bg-secondary, rgba(0,0,0,.03))', color: 'inherit', fontSize: 12 }}
+          />
+          {shown.length ? shown.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="option"
+              aria-selected={m.id === value}
+              className={`mp-filter-row${m.id === value ? ' is-active' : ''}`}
+              onClick={() => { onChange(m.id); setOpen(false); setQuery(''); }}
+            >
+              {label(m)}
+            </button>
+          )) : (
+            <span style={{ padding: '8px 10px', fontSize: 12, color: 'var(--text-muted, #8a8d94)' }}>没有匹配的模型</span>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ReuseDock() {
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [models, setModels] = React.useState<CatalogModel[]>([]);
@@ -188,18 +268,7 @@ export function ReuseDock() {
         />
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <select
-            value={modelId}
-            onChange={(e) => setModelId(e.target.value)}
-            style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border, rgba(0,0,0,.15))', background: 'var(--bg-secondary, rgba(0,0,0,.03))', color: 'inherit', fontSize: 12.5, maxWidth: 320 }}
-          >
-            <option value="">选择模型</option>
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name || m.id}{m.perSecondBilling ? ` · ${m.priceCredits} 币/秒` : m.priceCredits != null ? ` · ${m.priceCredits} 币` : ''}
-              </option>
-            ))}
-          </select>
+          <ModelPicker models={models} value={modelId} onChange={setModelId} />
           {tabs.length ? <span style={{ fontSize: 11.5, color: 'var(--text-muted, #8a8d94)' }}>共 {models.length} 个模型</span> : null}
           <div style={{ flex: 1 }} />
           {msg ? <span style={{ fontSize: 11.5, color: 'var(--accent-pink, #e2408a)' }}>{msg}</span> : null}
