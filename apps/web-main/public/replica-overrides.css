@@ -166,7 +166,7 @@ body.generate-bottom-mode .generate-submit-row .generate-submit-button {
   position: sticky;
   bottom: 0;
   z-index: 20;
-  background: var(--bg-primary, #fff);
+  background: var(--bg-card, #141414);
   padding-top: 14px;
   padding-bottom: 10px;
   box-shadow: none;   /* 与页面同色，不需要投影，去掉后完全贴合 */
@@ -179,7 +179,7 @@ body.generate-bottom-mode .generate-submit-row .generate-submit-button {
   top: -22px;
   height: 22px;
   pointer-events: none;
-  background: var(--bg-primary, #fff);
+  background: var(--bg-card, #141414);
 }
 .chat_conversationBody__vqCxY.chat_welcomeBody__LuYO9 {
   padding-bottom: 10px;
@@ -887,4 +887,39 @@ html[data-theme='dark'] .projects-work-main div[style*="background:#f4f5f7"],
 html[data-theme='dark'] .projects-work-main div[style*="background: #f4f5f7"],
 html[data-theme='dark'] .projects-work-main [style*="background:#f4f5f7"] {
   background: var(--bg-secondary, #111) !important;
+}
+/* ---------- AI 助手的模型选择下拉 ----------
+   这个面板是 role="dialog" + 内联定位，背景来自官方样式（白色），
+   深色主题下是白底黑字的一小块，和周围完全脱节。只覆盖深色主题。 */
+html[data-theme='dark'] .chat-composer [role='dialog'],
+html[data-theme='dark'] .chat-main [role='dialog'] {
+  background: var(--bg-elevated, #1e1e1e) !important;
+  border-color: var(--border-subtle, #ffffff14) !important;
+  color: var(--text-primary, #f9fbfc) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55) !important;
+}
+html[data-theme='dark'] .chat-composer [role='dialog'] *,
+html[data-theme='dark'] .chat-main [role='dialog'] * {
+  color: inherit;
+}
+html[data-theme='dark'] .chat-composer [role='dialog'] [role='option']:hover,
+html[data-theme='dark'] .chat-main [role='dialog'] [role='option']:hover {
+  background: rgba(255, 255, 255, .07) !important;
+}
+html[data-theme='dark'] .chat-composer [role='dialog'] input,
+html[data-theme='dark'] .chat-main [role='dialog'] input {
+  background: var(--bg-secondary, #111) !important;
+  border-color: var(--border-subtle, #ffffff14) !important;
+  color: var(--text-primary, #f9fbfc) !important;
+}
+/* 聊天模型下拉里的模型条目是 <button>（内联 flex 布局，背景来自官方白底样式） */
+html[data-theme='dark'] .chat-composer [role='dialog'] button,
+html[data-theme='dark'] .chat-main [role='dialog'] button {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--text-primary, #f9fbfc) !important;
+}
+html[data-theme='dark'] .chat-composer [role='dialog'] button:hover,
+html[data-theme='dark'] .chat-main [role='dialog'] button:hover {
+  background: rgba(255, 255, 255, .07) !important;
 }
