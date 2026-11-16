@@ -727,44 +727,102 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
    一旦被 relative 覆盖，badge 高度就只剩文字那几十像素，幕布只能盖住顶上一小条。 */
 .generate-active-badge { position: relative; overflow: hidden; border-radius: 10px; }
 /* 从左到右扫过（不是从下往上）：宽度=进度，亮边在右缘，像一条正在推过去的扫描线 */
+/* ---------- 生成中的「帘幕揭示」----------
+   整块覆盖 + 右缘羽化 + 斜扫流光，帘幕后面是参考图的马赛克版。
+   全部纯 CSS（mask / gradient / transform），没有逐帧 JS —— 一个页面挂多张卡也不掉帧。
+   颜色走品牌粉；失败态换红色斜纹。 */
+
+/* 未揭示区：参考图放大 + 模糊 + 降饱和，做出「马赛克底」的信息量 */
+.generate-mosaic {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(14px) saturate(.7) brightness(.82);
+  transform: scale(1.15);
+  pointer-events: none;
+  z-index: 0;
+}
+
 .generate-active-curtain {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
   width: 0;
-  /* 整块铺满、像被"拉开"一样盖住卡片：左侧最实、越靠右越透。
-     不是一条细线在扫，而是已经覆盖过的区域整片都在。 */
-  background: linear-gradient(90deg, rgba(255, 88, 174, .46) 0%, rgba(255, 88, 174, .30) 70%, rgba(255, 88, 174, .16) 100%);
-  backdrop-filter: blur(1.5px) saturate(1.08);
-  -webkit-backdrop-filter: blur(1.5px) saturate(1.08);
-  box-shadow: inset -18px 0 24px -18px rgba(255, 88, 174, .85);
-  /* 220ms 推一次 + 线性过渡 = 匀速推进，不会一跳一跳 */
+  background: linear-gradient(90deg, rgba(255, 88, 174, .46) 0%, rgba(255, 88, 174, .30) 62%, rgba(255, 88, 174, .18) 100%);
+  /* 右缘羽化：硬边变软边，这是"帘幕"而不是"色块"的关键。
+     宽度很小时用 min() 收窄羽化，否则 3% 的幕布会被羽化吃掉看不见。 */
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - min(8px, 22%)), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - min(8px, 22%)), transparent 100%);
+  box-shadow: inset -16px 0 26px -18px rgba(255, 88, 174, .9);
+  /* 220ms 推一次 + 线性过渡 = 匀速推进 */
   transition: width .25s linear;
   pointer-events: none;
-  z-index: 0;
+  overflow: hidden;
+  z-index: 1;
 }
-/* 推进边：一条竖直光带，模糊一点，像纱被拨开的边沿 */
+
+/* 斜扫流光：一道 105° 细亮带循环掠过帘幕表面（不要做宽，宽了就成斜纹了） */
+.generate-active-curtain::before {
+  content: '';
+  position: absolute;
+  inset: -40% -160%;
+  background: linear-gradient(105deg, transparent 46%, rgba(255, 255, 255, .20) 50%, transparent 54%);
+  animation: curtain-sheen 2.6s linear infinite;
+}
+@keyframes curtain-sheen {
+  0% { transform: translateX(-55%); }
+  100% { transform: translateX(55%); }
+}
+
+/* 推进边：一条竖光带，标出帘幕当前推到哪 */
 .generate-active-curtain::after {
   content: '';
   position: absolute;
-  right: -10px;
+  right: 0;
   top: 0;
   bottom: 0;
-  width: 26px;
-  background: linear-gradient(90deg, rgba(255, 88, 174, .85), rgba(255, 88, 174, 0));
-  filter: blur(3px);
+  width: 5px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .95), rgba(255, 255, 255, 0));
+  filter: blur(.5px);
 }
-/* 文字/细条/百分比浮在幕布之上 */
-.generate-active-badge > *:not(.generate-active-curtain) { position: relative; z-index: 1; }
-/* 没有真实进度时（刚提交、上游还没回报百分比）让幕布轻微起伏，表示还在跑 */
+
+/* 文字/进度条浮在帘幕之上 */
+.generate-active-badge > *:not(.generate-active-curtain):not(.generate-mosaic) { position: relative; z-index: 2; }
+
+/* 没有真实进度时（刚提交、上游还没回报）让帘幕轻微起伏，表示还在跑 */
 .generate-active-curtain.is-idle { width: 14%; animation: generate-curtain-idle 1.8s ease-in-out infinite; }
 @keyframes generate-curtain-idle {
   0%, 100% { width: 14%; }
   50% { width: 30%; }
 }
+
+/* 失败：帘幕定在中途 + 红色斜纹，一眼看出"走到哪断的" */
+.generate-active-curtain.is-failed {
+  background: repeating-linear-gradient(-45deg,
+    rgba(255, 107, 107, .30) 0 6px,
+    rgba(255, 107, 107, .16) 6px 12px);
+  box-shadow: inset -16px 0 26px -18px rgba(255, 107, 107, .95);
+  transition: none;
+}
+.generate-active-curtain.is-failed::before { animation: none; opacity: 0; }
+.generate-active-curtain.is-failed::after { background: linear-gradient(180deg, rgba(255, 107, 107, 0), rgba(255, 107, 107, .95), rgba(255, 107, 107, 0)); }
+.generate-active-err {
+  position: relative;
+  z-index: 2;
+  margin: 2px 14px 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #ff8f8f;
+  text-align: center;
+}
+.generate-active-badge.is-failed .generate-active-label { color: #ff8f8f; }
+.generate-active-badge.is-failed .generate-active-pct { color: #ff8f8f; }
+
 @media (prefers-reduced-motion: reduce) {
   .generate-active-curtain.is-idle { animation: none; }
+  .generate-active-curtain::before { animation: none; opacity: 0; }
 }
 /* ---------- 模型弹窗的自定义筛选下拉（替代原生 select）----------
    Chrome 在 Windows 上会忽略 option 的 background/color，原生 select 展开永远是系统浅色列表，

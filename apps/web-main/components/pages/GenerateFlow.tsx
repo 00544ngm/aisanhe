@@ -306,6 +306,26 @@ export function GenerateFlow({
       }
       curtain.classList.toggle('is-idle', indeterminate);
       if (!indeterminate) curtain.style.width = `${Math.max(3, Math.min(100, pct)).toFixed(2)}%`;
+      // 记住当前进度：失败时把帘幕定在这个位置（而不是整块消失）
+      badge.dataset.pct = String(indeterminate ? 0 : Math.round(pct));
+
+      /* 未揭示区放一张「马赛克版」的参考图：
+         让用户看得出帘幕后面在生成什么，比一块纯色底有信息量。
+         用同一张图放大 + 模糊 + 降低饱和，纯 CSS，不额外请求。 */
+      const refUrl = (window.__referenceUrls ?? [])[0];
+      if (refUrl) {
+        let mosaic = badge.querySelector<HTMLElement>('.generate-mosaic');
+        if (!mosaic) {
+          mosaic = document.createElement('span');
+          mosaic.className = 'generate-mosaic';
+          mosaic.setAttribute('aria-hidden', 'true');
+          badge.insertBefore(mosaic, badge.firstChild);
+        }
+        if (mosaic.dataset.src !== refUrl) {
+          mosaic.style.backgroundImage = `url("${refUrl.replace(/"/g, '%22')}")`;
+          mosaic.dataset.src = refUrl;
+        }
+      }
     };
 
     const setFailed = (el: HTMLElement, rawText: string) => {
@@ -315,12 +335,39 @@ export function GenerateFlow({
          例如 "{\"error\":{\"code\":\"AccountOverdueError\",\"message\":\"...balance...\"}}"
          既暴露服务商、又是用户看不懂的 JSON。统一过一遍 errorText。 */
       const text = errorText(rawText);
+      const card = el.querySelector('.generate-creation-card');
+
+      /* 跑到一半失败：把帘幕定在当时的位置（红色 + 斜纹），让人一眼看出
+         "走到 62% 断了"，而不是整块清空只剩一行字。 */
+      const badge = slot.querySelector<HTMLElement>('.generate-active-badge');
+      const pct = Number(badge?.dataset.pct ?? 0);
+      if (badge && pct > 0) {
+        badge.classList.add('is-failed');
+        const curtain = badge.querySelector<HTMLElement>('.generate-active-curtain');
+        curtain?.classList.remove('is-idle');
+        curtain?.classList.add('is-failed');
+        if (curtain) curtain.style.width = `${Math.max(3, Math.min(100, pct)).toFixed(2)}%`;
+        const label = badge.querySelector('.generate-active-label');
+        if (label) label.textContent = '生成失败 · 已退还积分';
+        const pctEl = badge.querySelector('.generate-active-pct');
+        if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
+        badge.querySelector('.generate-active-track')?.remove();
+        if (!badge.querySelector('.generate-active-err')) {
+          const err = document.createElement('p');
+          err.className = 'generate-active-err';
+          err.textContent = text;
+          badge.appendChild(err);
+        }
+        card?.classList.remove('is-pending');
+        card?.classList.add('is-failed');
+        return;
+      }
+
       slot.innerHTML = '';
       slot.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;color:#ff6b6b;font-size:12.5px;line-height:1.55;word-break:break-word;';
       const box = document.createElement('div');
       box.textContent = text;
       slot.appendChild(box);
-      const card = el.querySelector('.generate-creation-card');
       card?.classList.remove('is-pending');
       card?.classList.add('is-failed');
     };
