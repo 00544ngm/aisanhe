@@ -400,10 +400,12 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
             ? 'audio'
             : /video/i.test(caps)
               ? 'video'
-              : 'image';          return {
+              : 'image';
+          return {
             // 去掉目录里的内部 id（wp_xxx / image-3 之类），界面上只留可读名称
             label: String(item.name || item.id).replace(/\s*[（(]\s*[a-z0-9][a-z0-9._-]{1,40}\s*[)）]\s*$/i, ''),
-            // 按秒计费的模型必须标出单位，否则"2.7 币"会被当成一次性的价格`r`n            price: `${item.priceCredits ?? 0} 币${item.perSecondBilling ? "/秒" : ""}`,
+            // 按秒计费的模型必须标出单位，否则"2.7 币"会被当成一次性的价格
+            price: `${item.priceCredits ?? 0} 币${item.perSecondBilling ? '/秒' : ''}`,
             value: item.id,
             tags: item.capabilities ?? [],
             kind,

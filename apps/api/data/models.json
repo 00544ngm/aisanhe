@@ -7118,7 +7118,7 @@
         "4K@60": 2.2
       },
       "proratesByDuration": false,
-      "perSecondBilling": true,
+      "perSecondBilling": false,
       "priceTiers": [
         {
           "inputs": {
@@ -8366,7 +8366,7 @@
       "priceCredits": 2,
       "priceByTier": null,
       "proratesByDuration": false,
-      "perSecondBilling": true,
+      "perSecondBilling": false,
       "priceTiers": [
         {
           "inputs": {},
