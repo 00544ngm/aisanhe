@@ -169,7 +169,7 @@ body.generate-bottom-mode .generate-submit-row .generate-submit-button {
   background: var(--bg-primary, #fff);
   padding-top: 14px;
   padding-bottom: 10px;
-  box-shadow: 0 -14px 22px -14px color-mix(in srgb, var(--text-primary, #0f0f10) 18%, transparent);
+  box-shadow: none;   /* 与页面同色，不需要投影，去掉后完全贴合 */
 }
 .chat_conversationBody__vqCxY .chat-composer::before {
   content: "";
