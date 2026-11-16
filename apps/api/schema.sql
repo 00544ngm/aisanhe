@@ -100,7 +100,8 @@ CREATE TABLE generations (
   model           TEXT NOT NULL,                             -- wp_xxxxxxxxxxxx
   prompt          TEXT NOT NULL,
   status          TEXT NOT NULL DEFAULT 'processing',        -- processing | done | failed
-  error           TEXT,
+  error           TEXT,                                      -- 给用户看的失败原因（不含上游原文）
+  error_kind      TEXT,                                      -- 失败分类：account/auth/bad_request/content/no_capacity/rate_limit/timeout/upstream
   progress        INTEGER NOT NULL DEFAULT 0,                -- 0..100
   output_type     TEXT NOT NULL,                             -- imageUrl | videoUrl
   ratio           TEXT,                                      -- 1:1 | 16:9 ...

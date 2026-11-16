@@ -19,6 +19,7 @@ import path from 'node:path';
 import { query, tx } from './db.js';
 import { renderLocal, writeMedia } from './render.js';
 import { localVideoProcess, localProcessKind } from './local-media.js';
+import { classifyUpstream, isRetryable, userTextOf, ERR } from './lib/upstream-errors.js';
 import { ffmpegAvailable, extractFrame } from './upscale.js';
 import { log } from './log.js';
 import { assertPublicUrl } from './v1-media.js';
@@ -553,23 +554,23 @@ async function succeed(gen, out, provider, workerId = null) {
 }
 
 /** 最终失败：标记 + 全额退款（文档：失败自动全额退回） */
-async function failAndRefund(gen, reason, workerId = null) {
+async function failAndRefund(gen, reason, workerId = null, kind = null) {
   const at = nowIso();
   let balance = null;
   let refunded = 0;
   let changed = false;
   await tx(async (c) => {
-    /* 参数个数必须跟着 SQL 走：workerId 为空时语句里只有 $1..$3，
-       以前固定传 4 个 → pg 报 "bind message supplies 4 parameters, but prepared statement requires 3"。
-       这条路径正是「对账/超时清扫」用的（不带 worker 上下文），
-       所以卡住的生成永远清不掉，用户一直看到"生成中"。 */
+    /* 参数个数必须跟着 SQL 走：workerId 为空时语句里没有 $5，
+       以前固定多传一个 → pg 报 "bind message supplies N parameters, but prepared statement requires M"。
+       这条路径正是「对账 / 超时清扫」用的（不带 worker 上下文），
+       一报错卡住的生成就永远清不掉，用户一直看到"生成中"。 */
     const updParams = workerId
-      ? [gen.id, String(reason).slice(0, 500), at, workerId]
-      : [gen.id, String(reason).slice(0, 500), at];
+      ? [gen.id, String(reason).slice(0, 500), at, kind, workerId]
+      : [gen.id, String(reason).slice(0, 500), at, kind];
     const upd = await c.query(
-      `UPDATE generations SET status='failed', error=$2, completed_at=$3, updated_at=$3
+      `UPDATE generations SET status='failed', error=$2, error_kind=$4, completed_at=$3, updated_at=$3
         WHERE id=$1 AND status NOT IN ('failed','cancelled','done')
-        ${workerId ? `AND EXISTS (SELECT 1 FROM jobs WHERE generation_id=$1 AND status='running' AND worker_id=$4)` : ''}`,
+        ${workerId ? `AND EXISTS (SELECT 1 FROM jobs WHERE generation_id=$1 AND status='running' AND worker_id=$5)` : ''}`,
       updParams
     );
     changed = upd.rowCount > 0;
@@ -689,6 +690,15 @@ async function runJob(job) {
   } catch (e) {
     if (e?.code === 'JOB_LEASE_LOST') return;
     const msg = String(e?.message || e);
+    /* 错误分类：4xx 类（欠费 / 鉴权 / 参数 / 内容不合规）重试也不会成功，
+       直接失败退款，别让用户白等三轮；5xx、超时、排队满才值得再试。 */
+    const kind = e?.kind ?? classifyUpstream({ status: e?.status, body: msg });
+    const retryable = e?.retryable ?? isRetryable(kind);
+    if (!retryable) {
+      log.error(`[pipeline] generation ${gen.id} failed (${kind}), 不重试:`, msg.slice(0, 300));
+      await failAndRefund(gen, userTextOf(kind), WORKER_ID, kind);
+      return;
+    }
     if (attempts < job.max_attempts) {
       await query(
         `UPDATE jobs SET status='pending',error=$2,worker_id=NULL,lease_expires_at=NULL
@@ -696,8 +706,8 @@ async function runJob(job) {
         [job.id, msg.slice(0, 500), WORKER_ID]
       );
     } else {
-      log.error(`[pipeline] generation ${gen.id} failed after ${attempts} attempts:`, msg);
-      await failAndRefund(gen, msg, WORKER_ID);
+      log.error(`[pipeline] generation ${gen.id} failed after ${attempts} attempts (${kind}):`, msg);
+      await failAndRefund(gen, userTextOf(kind), WORKER_ID, kind);
     }
   } finally {
     clearInterval(heartbeat);
