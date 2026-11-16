@@ -316,6 +316,34 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
     | { kind: 'edge'; x: number; y: number; id: string }
     | { kind: 'multi'; x: number; y: number; ids: string[] }
   >(null);
+
+  /**
+   * 右键菜单的关闭时机。
+   * 原来只有「点了某个菜单项」才会关 —— 左键点空白、按 Esc、滚动画布都不关，
+   * 菜单会一直挂在那儿，用户被迫必须选一项。
+   * 这里统一收口：点菜单外部 / 按 Esc / 画布开始移动，都关掉。
+   */
+  React.useEffect(() => {
+    if (!ctxMenu) return;
+    const onPointerDown = (e: Event) => {
+      const el = e.target as HTMLElement | null;
+      // 点在菜单自己身上就不管，交给按钮的 onClick 处理
+      if (el?.closest?.('[data-canvas-ctx-menu]')) return;
+      setCtxMenu(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCtxMenu(null);
+    };
+    // 捕获阶段监听：ReactFlow 自己也会监听 pointerdown，先一步关掉避免误触
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('mousedown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('mousedown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [ctxMenu]);
   const [sideTab, setSideTab] = React.useState<'outline' | 'assets' | 'history' | 'tasks'>('outline');
 
   /* ---- 素材库（官方 .canvas-library__*） ----
@@ -1789,7 +1817,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
               fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
               minZoom={0.25}
               maxZoom={2}
-              onMoveEnd={(_, vp) => setZoomPct(Math.round(vp.zoom * 100))}
+              onMoveStart={() => setCtxMenu(null)}
+      onMoveEnd={(_, vp) => setZoomPct(Math.round(vp.zoom * 100))}
               proOptions={{ hideAttribution: true }}
             >
               {/* 官方用 className 换成 radial-gradient 点阵，不用 variant="dots" */}
