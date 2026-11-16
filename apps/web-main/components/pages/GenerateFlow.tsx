@@ -297,9 +297,16 @@ export function GenerateFlow({
       badge.className = 'generate-active-badge';
       badge.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-secondary,#9aa6b2);font-size:13px;';
       const indeterminate = typeof pct !== 'number' || pct <= 0;
+      /* 已用时：第一次进 setPhase 就记下起点，之后每 220ms 更新时重算。
+         用户要看到"跑了多久 + 到哪了"，而不是只有一个光秃秃的百分比。 */
+      if (!el.dataset.startedAt) el.dataset.startedAt = String(Date.now());
+      const elapsedSec = Math.max(0, Math.round((Date.now() - Number(el.dataset.startedAt)) / 1000));
+      const pctText = indeterminate
+        ? `${elapsedSec}s · 准备中`
+        : `${elapsedSec}s · ${Math.round(pct)}%`;
       badge.innerHTML = `<span class="generate-active-label">${text}<i></i><i></i><i></i></span>`
         + `<span class="generate-active-track${indeterminate ? ' is-indeterminate' : ''}"><span class="generate-active-fill" style="width:${indeterminate ? 40 : Math.min(100, pct)}%"></span></span>`
-        + `<span class="generate-active-pct" style="font-variant-numeric:tabular-nums">${indeterminate ? '预计 10–20 秒' : Math.round(pct) + '%'}</span>`;
+        + `<span class="generate-active-pct" style="font-variant-numeric:tabular-nums">${pctText}</span>`;
       if (!existing) slot.appendChild(badge);
       /* 进度幕布：按百分比从卡片底部升起、一点点盖上来。
          原来只有一根 6px 的细条，视频动辄等十几秒，观感太弱。
@@ -356,8 +363,17 @@ export function GenerateFlow({
         const label = badge.querySelector('.generate-active-label');
         if (label) label.textContent = '生成失败 · 已退还积分';
         const pctEl = badge.querySelector('.generate-active-pct');
-        if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
-        badge.querySelector('.generate-active-track')?.remove();
+        if (pctEl) {
+          const secs = Math.max(0, Math.round((Date.now() - Number(el.dataset.startedAt ?? Date.now())) / 1000));
+          pctEl.textContent = `${secs}s · ${Math.round(pct)}%`;
+        }
+        // 进度条保留，定在中断的位置（原来直接 remove，失败后就看不出走到哪了）
+        const fill = badge.querySelector<HTMLElement>('.generate-active-fill');
+        if (fill) {
+          fill.style.width = `${Math.max(3, Math.min(100, pct))}%`;
+          fill.style.background = 'linear-gradient(90deg, #e05a5a, #ff8f8f)';
+        }
+        badge.querySelector('.generate-active-track')?.classList.remove('is-indeterminate');
         if (!badge.querySelector('.generate-active-err')) {
           const err = document.createElement('p');
           err.className = 'generate-active-err';
