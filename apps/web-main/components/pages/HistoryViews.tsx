@@ -1,4 +1,5 @@
 'use client';
+import { MediaThumb } from '@/components/pages/MediaThumb';
 import { useModelLabel } from '@/lib/model-labels';
 import { notify } from '@/lib/dialog';
 
@@ -153,7 +154,7 @@ export function HistoryViews() {
               >
                 <div style={{ width: 56, height: 38, borderRadius: 6, overflow: 'hidden', background: 'var(--overlay-2,#1b222c)', flexShrink: 0 }}>
                   {g.thumbUrl || g.resultUrl ? (
-                    <img src={g.thumbUrl || g.resultUrl || ''} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <MediaThumb src={g.thumbUrl || g.resultUrl || ''} />
                   ) : null}
                 </div>
                 <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 2 }}>

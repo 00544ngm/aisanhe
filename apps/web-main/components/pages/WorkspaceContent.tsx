@@ -5,6 +5,7 @@
 /* eslint-disable */
 import * as React from 'react';
 import { MosaicImage } from '@/components/ui/MosaicImage';
+import { MediaThumb } from '@/components/pages/MediaThumb';
 
 export function WorkspaceContent({
   userName = '',
@@ -207,13 +208,22 @@ export function WorkspaceContent({
                 </div>
                 {recent.length ? (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 222px))", gap: "12px", marginTop: "12px" }}>
-                    {recent.map((it, i) => (
-                      <div key={it.id || `recent-${i}`} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", overflow: "hidden", borderRadius: "15px", backgroundColor: "var(--bg-card-hover)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                        <MosaicImage className="work-tile-image" alt={it.title || ""} src={it.thumbUrl || it.resultUrl || ""} />
-                        <span style={{ position: "absolute", top: "6px", right: "6px", zIndex: 2, padding: "2px 6px", borderRadius: "6px", background: "rgba(0, 0, 0, 0.62)", color: "rgb(255, 255, 255)", fontSize: "10px", fontWeight: 600, lineHeight: "14px", pointerEvents: "none" }}>{it.kind || "作品"}</span>
-                        <span style={{ position: "absolute", bottom: "6px", left: "6px", maxWidth: "calc(100% - 12px)", zIndex: 2, padding: "2px 6px", borderRadius: "6px", background: "rgba(0, 0, 0, 0.62)", color: "rgb(255, 255, 255)", fontSize: "10px", fontWeight: 500, lineHeight: "14px", letterSpacing: "0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{it.badge || ""}</span>
-                      </div>
-                    ))}
+                    {recent.map((it, i) => {
+                      /* 视频记录不能当图片渲染：后端从来没生成过 thumbUrl，
+                         src 会落到 resultUrl（.mp4），<img> 无法解码视频 → 整块黑。
+                         统一交给 MediaThumb（客户端组件）按类型分流：
+                         它会给 <video> 加 preload=metadata + #t=0.1 画出首帧。
+                         注意这里必须是客户端组件 —— 本文件是服务端组件，
+                         直接写 <video onMouseEnter=...> 会报 "Event handlers cannot be passed"。 */
+                      const media = it.thumbUrl || it.resultUrl || '';
+                      return (
+                        <div key={it.id || `recent-${i}`} style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", overflow: "hidden", borderRadius: "15px", backgroundColor: "var(--bg-card-hover)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                          <MediaThumb className="work-tile-image" alt={it.title || ""} src={media} kind={it.kind} />
+                          <span style={{ position: "absolute", top: "6px", right: "6px", zIndex: 2, padding: "2px 6px", borderRadius: "6px", background: "rgba(0, 0, 0, 0.62)", color: "rgb(255, 255, 255)", fontSize: "10px", fontWeight: 600, lineHeight: "14px", pointerEvents: "none" }}>{it.kind || "作品"}</span>
+                          <span style={{ position: "absolute", bottom: "6px", left: "6px", maxWidth: "calc(100% - 12px)", zIndex: 2, padding: "2px 6px", borderRadius: "6px", background: "rgba(0, 0, 0, 0.62)", color: "rgb(255, 255, 255)", fontSize: "10px", fontWeight: 500, lineHeight: "14px", letterSpacing: "0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{it.badge || ""}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div style={{ marginTop: "12px", padding: "32px 20px", borderRadius: "14px", border: "1px dashed var(--border)", color: "var(--text-secondary)", fontSize: "13px", textAlign: "center" }}>

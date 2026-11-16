@@ -1,4 +1,5 @@
 'use client';
+import { MediaThumb } from '@/components/pages/MediaThumb';
 import { useModelLabel } from '@/lib/model-labels';
 
 import * as React from 'react';
@@ -115,7 +116,7 @@ export function ProjectAssets() {
                 >
                   <div style={{ aspectRatio: '16/10', borderRadius: 8, overflow: 'hidden', background: 'var(--overlay-2,#1b222c)' }}>
                     {a.thumbUrl || a.resultUrl ? (
-                      <MosaicImage alt="" src={a.thumbUrl || a.resultUrl || ''} />
+                      <MediaThumb src={a.thumbUrl || a.resultUrl || ''} kind={a.outputType} />
                     ) : null}
                   </div>
                   <span style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelLabel(a.model) || a.id}</span>
