@@ -196,34 +196,31 @@ export const CANVAS_CSS = `
   stroke-linecap: round;
   shape-rendering: geometricPrecision;
 }
-.canvas-fly-surface .react-flow__edge-path:not(.canvas-rainbow-edge) {
+.canvas-fly-surface .react-flow__edge-path:not(.canvas-rainbow-edge):not(.canvas-gradient-edge) {
   stroke: var(--mag-edge) !important;
 }
 
-/* 连线：贝塞尔曲线 + 流动虚线。
-   原来是 smoothstep 直角折线 + 深灰 #4b4e57，在深色画布上又硬又看不见。 */
+/* 渐变流光连线（见 gradient-edge.tsx）
+   —— 主线的 stroke 由每条边的 linearGradient 提供，这里只补流动高光与过渡。
+   注意：下面所有针对 .react-flow__edge-path 的 stroke !important 规则都必须排除
+   .canvas-gradient-edge，否则会把渐变覆盖成单色。 */
+@keyframes canvas-edge-spark {
+  to { stroke-dashoffset: -32; }
+}
+.canvas-fly-surface .canvas-edge-spark {
+  animation: canvas-edge-spark .75s linear infinite;
+}
+.canvas-fly-surface .react-flow__edge:hover .canvas-gradient-edge {
+  filter: drop-shadow(0 0 6px rgba(255, 88, 174, .5)) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas-fly-surface .canvas-edge-spark { animation: none; }
+}
+
+/* 正在拉线时（拖拽中）：亮青色流线，和已有的渐变边区分开 */
 @keyframes canvas-edge-flow {
   to { stroke-dashoffset: -14; }
 }
-.canvas-fly-surface .react-flow__edge-path:not(.canvas-rainbow-edge) {
-  stroke-width: 2 !important;
-  stroke-dasharray: 9 7;
-  stroke-linecap: round;
-  animation: canvas-edge-flow .9s linear infinite;
-  /* 极轻的辉光，让线"浮"在背景之上，而不是像一道刻痕 */
-  filter: drop-shadow(0 0 1.6px rgba(139, 147, 163, .38));
-  transition: stroke .18s ease, stroke-width .18s ease, filter .18s ease, opacity .18s ease;
-}
-/* 悬停 / 选中：品牌粉实线 + 明显辉光 */
-.canvas-fly-surface .react-flow__edge:hover .react-flow__edge-path:not(.canvas-rainbow-edge),
-.canvas-fly-surface .react-flow__edge.selected .react-flow__edge-path:not(.canvas-rainbow-edge) {
-  stroke: #ff58ae !important;
-  stroke-width: 2.6 !important;
-  stroke-dasharray: none;
-  filter: drop-shadow(0 0 5px rgba(255, 88, 174, .6));
-  animation: none;
-}
-/* 正在拉线时（拖拽中）用亮青色流线，和已有边区分开 */
 .canvas-fly-surface .react-flow__connection-path {
   stroke: #39d5ff !important;
   stroke-width: 2 !important;
@@ -233,8 +230,22 @@ export const CANVAS_CSS = `
   animation: canvas-edge-flow .6s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .canvas-fly-surface .react-flow__edge-path:not(.canvas-rainbow-edge),
   .canvas-fly-surface .react-flow__connection-path { animation: none; }
+}
+
+/* 旧规则：只作用于非渐变边（rainbow 除外） */
+.canvas-fly-surface .react-flow__edge-path:not(.canvas-rainbow-edge):not(.canvas-gradient-edge) {
+  stroke-width: 2 !important;
+  stroke-dasharray: 9 7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1.6px rgba(139, 147, 163, .38));
+}
+.canvas-fly-surface .react-flow__edge:hover .react-flow__edge-path:not(.canvas-rainbow-edge):not(.canvas-gradient-edge),
+.canvas-fly-surface .react-flow__edge.selected .react-flow__edge-path:not(.canvas-rainbow-edge):not(.canvas-gradient-edge) {
+  stroke: #ff58ae !important;
+  stroke-width: 2.6 !important;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 5px rgba(255, 88, 174, .6));
 }
 
 /* 媒体卡（官方值） */

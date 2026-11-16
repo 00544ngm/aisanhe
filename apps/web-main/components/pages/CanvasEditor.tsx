@@ -38,6 +38,7 @@ import {
   type CanvasModelOption,
 } from './canvas-editor/types';
 import { nodeTypes, toRFNodes, toRFEdges, iconBtn } from './canvas-editor/node-view';
+import { EDGE_TYPES } from './canvas-editor/gradient-edge';
 
 /**
  * 无限画布 —— 基于 **React Flow**（`@xyflow/react`）的节点编辑器
@@ -1573,6 +1574,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
               panOnDrag={panMode}
               selectionOnDrag={!panMode}
               nodeTypes={nodeTypes}
+              edgeTypes={EDGE_TYPES}
               fitView
               fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
               minZoom={0.25}

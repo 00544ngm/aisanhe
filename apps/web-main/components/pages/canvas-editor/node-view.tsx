@@ -578,15 +578,13 @@ export function toRFEdges(list: CanvasEdge[]): Edge[] {
     // 入端 handle 的实际 id 是 in-${index}-${slot}（见上面的 Handle 定义），
     // 写成 'in-0' 会让 React Flow 找不到目标 handle，整条边被静默丢弃。
     targetHandle: e.targetHandle || 'in-0-0',
-    /* 用贝塞尔曲线而不是 smoothstep 直角折线：折线在画布上又硬又丑，
-       curvature 控制弯曲程度，0.3 大约是「一眼看出是曲线但不夸张」的比例。 */
-    type: 'default',
-    pathOptions: { curvature: 0.3 },
+    /* 渐变流光边：由 gradient-edge.tsx 渲染（每条边按自己的起止坐标生成渐变，
+       从上游粉渐变到下游青蓝，并叠一条流动高光）。curvature 在那个组件里给 0.3。 */
+    type: 'gradient',
     /* 不再用 React Flow 自带的 animated（它会把 dasharray 写死成 5 并加自己的 keyframes），
-       流动效果统一由 style.ts 里的 canvas-edge-flow 控制，避免两套动画互相覆盖。
-       颜色也交给 CSS（--mag-edge / 选中粉），这里只留线宽，否则 inline style 会压过主题色。 */
+       流动效果统一由 gradient-edge / style.ts 控制。颜色也交给渐变，这里只留线宽。 */
     animated: false,
-    markerEnd: { type: MarkerType.ArrowClosed, width: 15, height: 15, color: '#8b93a3' },
+    markerEnd: { type: MarkerType.ArrowClosed, width: 15, height: 15, color: '#39d5ff' },
     style: { strokeWidth: 2 },
   }));
 }
