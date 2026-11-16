@@ -71,15 +71,30 @@ export function ReferenceUploads() {
     };
 
     const updateCount = (input: HTMLInputElement) => {
-      const grid = input.closest('.generate-reference-grid') || input.closest('section');
-      if (!grid) return;
-      const section = input.closest('section') || grid;
+      const section = input.closest('section');
+      if (!section) return;
       const countEl = section.querySelector<HTMLElement>('.generate-reference-count');
       if (!countEl) return;
+
+      /* 视频页的「参考视频 / 音频」是一行两段计数（"视频数/10 · 音频数/10"），
+         这两组在同一个 <section> 里。原来直接数整个 section 的缩略图，
+         于是传 2 个视频会显示成 3/10 —— 把音频的也算进视频了。这里按分组各数各的。 */
+      const group = input.closest('[data-reference-media-group]');
+      if (group) {
+        const countIn = (kind: string) =>
+          section.querySelectorAll(`[data-reference-media-group="${kind}"] [data-ref-thumb]`).length;
+        const maxOf = (kind: string) => {
+          const g = section.querySelector(`[data-reference-media-group="${kind}"]`);
+          return g ? g.querySelectorAll('input[type="file"]').length || 10 : 10;
+        };
+        countEl.textContent = `${countIn('video')}/${maxOf('video')} · ${countIn('audio')}/${maxOf('audio')}`;
+        return;
+      }
+
+      const grid = input.closest('.generate-reference-grid') || section;
       const current = countEl.textContent || '';
       const max = (current.split('/')[1] || '').trim() || '4';
-      const used = grid.querySelectorAll('[data-ref-thumb]').length;
-      countEl.textContent = `${used}/${max}`;
+      countEl.textContent = `${grid.querySelectorAll('[data-ref-thumb]').length}/${max}`;
     };
 
     /** 浏览器端先压到 1600px、JPEG 0.86，手机上动辄 5MB 的原图不必原样上传 */

@@ -544,7 +544,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 1" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 1" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
@@ -562,7 +562,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 2" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 2" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
@@ -580,7 +580,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 3" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 3" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
@@ -598,7 +598,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 4" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 4" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
@@ -616,7 +616,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 5" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 5" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
@@ -634,7 +634,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 6" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 6" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
@@ -652,7 +652,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 7" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 7" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
@@ -670,7 +670,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 8" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 8" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
@@ -688,7 +688,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 9" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 9" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
@@ -706,7 +706,7 @@ export function GenerateContent() {
                       <div className="generate-reference-media-slot">
                         <div className="generate-reference-media-tile is-compact">
                           <label>
-                            <input accept="video/mp4,video/quicktime" multiple aria-label="视频 10" type="file" />
+                            <input accept="video/mp4" multiple aria-label="视频 10" type="file" />
                             <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-film" aria-hidden="true">
                               <rect width={18} height={18} x="3" y="3" rx="2"></rect>
                               <path d="M7 3v18"></path>
