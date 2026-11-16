@@ -25,7 +25,9 @@ export const CANVAS_CSS = `
   --mag-text: #d7d9de;
   --mag-muted: #8a8d94;
   --mag-border: #303238;
-  --mag-edge: #4b4e57;
+  /* 连线颜色：原来是 #4b4e57，在深色画布上几乎看不见（对比度太低）。
+     提到灰蓝 #8b93a3，配合流动虚线，既看得清又不抢主体。 */
+  --mag-edge: #8b93a3;
   --mag-float-solid: #1c1d21;
   --mag-menu-border: rgba(255, 255, 255, 0.1);
   /* 左侧面板展开时，空画布引导要让开它，避免卡片压到面板上 */
@@ -188,7 +190,7 @@ export const CANVAS_CSS = `
   vector-effect: non-scaling-stroke;
 }
 
-/* 边：1.6px，颜色走 --mag-edge */
+/* 边：1.6px 实线（会被下面的流动样式覆盖成 2px 虚线） */
 .canvas-fly-surface .react-flow__edge-path {
   stroke-width: 1.6px;
   stroke-linecap: round;
@@ -196,6 +198,38 @@ export const CANVAS_CSS = `
 }
 .canvas-fly-surface .react-flow__edge-path:not(.canvas-rainbow-edge) {
   stroke: var(--mag-edge) !important;
+}
+
+/* 连线动效：虚线沿路径流动，表示"数据在往下游走"。
+   原来的 1.6px 静态灰线在深色画布上几乎看不见，用户反馈"连线看不清/没质感"。 */
+@keyframes canvas-edge-flow {
+  to { stroke-dashoffset: -14; }
+}
+.canvas-fly-surface .react-flow__edge-path:not(.canvas-rainbow-edge) {
+  stroke-width: 2 !important;
+  stroke-dasharray: 8 6;
+  animation: canvas-edge-flow .85s linear infinite;
+  transition: stroke .18s ease, stroke-width .18s ease, opacity .18s ease;
+}
+/* 悬停 / 选中：变成品牌粉实线并发光，一眼看出当前操作的是哪条线 */
+.canvas-fly-surface .react-flow__edge:hover .react-flow__edge-path:not(.canvas-rainbow-edge),
+.canvas-fly-surface .react-flow__edge.selected .react-flow__edge-path:not(.canvas-rainbow-edge) {
+  stroke: #ff58ae !important;
+  stroke-width: 2.4 !important;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 4px rgba(255, 88, 174, .55));
+  animation: none;
+}
+/* 正在连线时（拖拽中）用亮青色，和已有边区分开 */
+.canvas-fly-surface .react-flow__connection-path {
+  stroke: #39d5ff !important;
+  stroke-width: 2 !important;
+  stroke-dasharray: 6 5;
+  animation: canvas-edge-flow .6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas-fly-surface .react-flow__edge-path:not(.canvas-rainbow-edge),
+  .canvas-fly-surface .react-flow__connection-path { animation: none; }
 }
 
 /* 媒体卡（官方值） */

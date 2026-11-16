@@ -575,11 +575,16 @@ export function toRFEdges(list: CanvasEdge[]): Edge[] {
     source: e.source,
     target: e.target,
     sourceHandle: e.sourceHandle || 'out-0',
-    targetHandle: e.targetHandle || 'in-0',
+    // 入端 handle 的实际 id 是 in-${index}-${slot}（见上面的 Handle 定义），
+    // 写成 'in-0' 会让 React Flow 找不到目标 handle，整条边被静默丢弃。
+    targetHandle: e.targetHandle || 'in-0-0',
     type: 'smoothstep',
-    animated: true,
-    markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-    style: { stroke: 'rgba(120,160,255,0.7)', strokeWidth: 2 },
+    /* 不再用 React Flow 自带的 animated（它会把 dasharray 写死成 5 并加自己的 keyframes），
+       流动效果统一由 style.ts 里的 canvas-edge-flow 控制，避免两套动画互相覆盖。
+       颜色也交给 CSS（--mag-edge / 选中粉），这里只留线宽，否则 inline style 会压过主题色。 */
+    animated: false,
+    markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: '#8b8f99' },
+    style: { strokeWidth: 2 },
   }));
 }
 

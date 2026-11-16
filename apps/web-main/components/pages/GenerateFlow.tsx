@@ -268,6 +268,17 @@ export function GenerateFlow({
         + `<span class="generate-active-track${indeterminate ? ' is-indeterminate' : ''}"><span class="generate-active-fill" style="width:${indeterminate ? 40 : Math.min(100, pct)}%"></span></span>`
         + `<span class="generate-active-pct" style="font-variant-numeric:tabular-nums">${indeterminate ? '预计 10–20 秒' : pct + '%'}</span>`;
       if (!existing) slot.appendChild(badge);
+      /* 进度幕布：按百分比从卡片底部升起、一点点盖上来。
+         原来只有一根 6px 的细条，视频动辄等十几秒，观感太弱。
+         幕布是绝对定位的渐变块，高度 = 进度，顶部一条亮边，用 transition 平滑推进。 */
+      let curtain = badge.querySelector<HTMLElement>('.generate-active-curtain');
+      if (!curtain) {
+        curtain = document.createElement('span');
+        curtain.className = 'generate-active-curtain';
+        badge.insertBefore(curtain, badge.firstChild);
+      }
+      curtain.classList.toggle('is-idle', indeterminate);
+      if (!indeterminate) curtain.style.height = `${Math.max(3, Math.min(100, pct))}%`;
     };
 
     const setFailed = (el: HTMLElement, text: string) => {

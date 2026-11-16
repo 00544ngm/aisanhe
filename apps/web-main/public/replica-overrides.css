@@ -727,3 +727,31 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 @media (prefers-reduced-motion: reduce) {
   .app-brand-logo { animation: none !important; }
 }
+/* ---------- 生成中：进度幕布（按百分比从底部升起）----------
+   原来的细条太弱：视频要等十几秒，用户看不出"到哪了"。
+   幕布用渐变块 + 顶部亮边，高度跟进度走，transition 让推进平滑不跳。 */
+.generate-active-badge { position: relative !important; overflow: hidden; border-radius: 10px; }
+.generate-active-curtain {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: linear-gradient(180deg, rgba(255, 88, 174, .30), rgba(255, 88, 174, .10));
+  border-top: 2px solid rgba(255, 88, 174, .85);
+  box-shadow: 0 -8px 22px rgba(255, 88, 174, .22);
+  transition: height .6s cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+/* 文字/细条/百分比浮在幕布之上 */
+.generate-active-badge > *:not(.generate-active-curtain) { position: relative; z-index: 1; }
+/* 没有真实进度时（刚提交、上游还没回报百分比）让幕布轻微起伏，表示还在跑 */
+.generate-active-curtain.is-idle { height: 9%; animation: generate-curtain-idle 1.8s ease-in-out infinite; }
+@keyframes generate-curtain-idle {
+  0%, 100% { height: 9%; }
+  50% { height: 17%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .generate-active-curtain.is-idle { animation: none; }
+}

@@ -97,6 +97,12 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [preview, setPreview] = React.useState<Gen | null>(null);
+  /* 媒体加载失败的卡片：视频偶发拿不到（签名过期、Range 失败、上游还在落盘），
+     原来直接显示浏览器的破图图标，看起来像"生成失败"。这里兜一层，给出可点的提示。 */
+  const [brokenMedia, setBrokenMedia] = React.useState<Record<string, true>>({});
+  const markBroken = React.useCallback((id: string) => {
+    setBrokenMedia((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  }, []);
   const searchRef = React.useRef<HTMLInputElement | null>(null);
 
   const load = React.useCallback(async () => {
@@ -431,7 +437,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                     <div className="generate-creation-card" style={{ cursor: 'pointer', aspectRatio: isVideo ? '9 / 16' : '3 / 4', position: 'relative', overflow: 'hidden' }}>
                       {isAudio && media ? (
                         <audio controls src={media} style={{ position: 'absolute', inset: 'auto 8px 8px', width: 'calc(100% - 16px)' }} />
-                      ) : isVideo && media ? (
+                      ) : isVideo && media && !brokenMedia[item.id] ? (
                         <video
                           src={item.thumbUrl ? media : `${media}#t=0.5`}
                           poster={item.thumbUrl || undefined}
@@ -439,6 +445,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                           loop
                           playsInline
                           preload="metadata"
+                          onError={() => markBroken(item.id)}
                           onLoadedMetadata={(event) => {
                             const v = event.currentTarget;
                             // 跳过片头黑场，直接把首帧定到 0.5s
@@ -446,6 +453,19 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                           }}
                           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: '#111' }}
                         />
+                      ) : brokenMedia[item.id] ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBrokenMedia((prev) => { const next = { ...prev }; delete next[item.id]; return next; });
+                            window.setTimeout(() => setPreview(item), 120);
+                          }}
+                          style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, border: 'none', background: 'var(--overlay-6)', color: 'var(--text-muted, #999)', fontSize: 12, cursor: 'pointer' }}
+                        >
+                          <span style={{ fontSize: 18, opacity: .7 }}>▶</span>
+                          <span>视频已生成</span>
+                          <span style={{ opacity: .7 }}>点击预览 / 播放</span>
+                        </button>
                       ) : media ? (
                         <div style={{ position: 'absolute', inset: 0 }}>
                           <MosaicImage alt="" src={media} />
