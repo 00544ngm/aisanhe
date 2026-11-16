@@ -1,3 +1,4 @@
+import { sellForSync } from '../lib/pricing.js';
 import { Router } from 'express';
 import { optimizePrompt } from '../lib/prompt.js';
 import { effectiveModels, applyOverride } from '../lib/model-price.js';
@@ -46,7 +47,23 @@ export function createGenerateRouter(ctx) {
     } catch {
       routeOfModel = new Map();
     }
-    send(res, 200, { models: models.map((m) => ({ ...m, route: routeOfModel.get(m.id) || '' })) });
+    /* 卖价以定价引擎为准：成本 × 倍率（见 lib/pricing.js）。
+       没录成本的模型退回目录里的 priceCredits，前端只认 priceCredits 一个字段就行。
+       与扣费侧 priceCreditsOf 用同一个 sellForSync，保证「看到的价 = 扣的钱」。 */
+    send(res, 200, {
+      models: models.map((m) => {
+        const engineSell = sellForSync(m.id);
+        // 分档定价的模型（按 duration × quality 出档位）保留原档位，不能被单一引擎价覆盖
+        const tiers = m.priceTiers || [];
+        const hasRealTiers = tiers.some((t) => t && t.inputs && Object.keys(t.inputs).length > 0);
+        return {
+          ...m,
+          priceCredits:
+            !hasRealTiers && engineSell !== null && Number.isFinite(engineSell) ? engineSell : m.priceCredits,
+          route: routeOfModel.get(m.id) || '',
+        };
+      }),
+    });
   });
   r.get('/generate/availability', requireAuth, (req, res) => send(res, 200, { w1: { usable: true } }));
 

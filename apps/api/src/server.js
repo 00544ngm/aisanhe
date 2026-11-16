@@ -42,6 +42,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 
 import { log, installCrashHandlers, runWithRequestContext } from './log.js';
+import { sellForSync, markupForSync, warmCosts } from './lib/pricing.js';
 
 const PORT = Number(process.env.PORT || 3200);
 // AUTH_SECRET 必须显式提供：曾经有 'dev-only-change-me' 兜底，等于把 JWT 签名密钥
@@ -255,22 +256,43 @@ async function rateLimit(bucket, key, max, windowMs) {
 function priceCreditsOf(model, inputs = {}) {
   // 管理台改价写在 model_overrides：先套用有效价，再按档位/基础价计算
   const eff = applyOverride(model);
+  /* 定价引擎：成本价 / 已定售价（见 lib/pricing.js）。
+     两个坑必须避开：
+       1) 有些模型是**分档定价**（h3-1 按 duration × quality 出 48 个档位，
+          4 秒 480p=3.2、15 秒 2k=45）。这种模型绝不能被单一引擎价覆盖，
+          否则分档全废、贵档按便宜档收钱。
+       2) 引擎算出来的价可能是 1.44 币这种，× 10 = 14.4 credits 塞不进 integer 列。
+          统一四舍五入到整 credits。
+     用局部变量而不是往 eff 上赋值：applyOverride 在没有 override 时直接返回
+     原 model 对象，往它身上写属性可能静默失败（之前引擎算出 1.44、扣费还是 0.8）。 */
+  const engineSell = sellForSync(model?.id ?? eff.id);
+  const engineMarkup = markupForSync(model?.id ?? eff.id);
+  const tiers = eff.priceTiers || [];
+  const hasRealTiers = tiers.some((t) => t && t.inputs && Object.keys(t.inputs).length > 0);
+  /* 分档模型：不能用单一价覆盖（会毁掉 48 个档位），但要按倍率整体抬起来，
+     保住「4 秒便宜、15 秒 2k 贵」的相对结构。 */
+  const tierScale = hasRealTiers && engineMarkup ? engineMarkup : 1;
+  const pricedBase = !hasRealTiers && engineSell !== null && Number.isFinite(engineSell) ? engineSell : null;
   // 实测口径：目录里的 priceCredits 是「币」，网页端积分 = priceCredits × 10
   // （线上样例：priceCredits 8 → 网页端 Generation.cost = 80）
   const base = (() => {
-    const tiers = eff.priceTiers || [];
     for (const tier of tiers) {
       const spec = tier.inputs || {};
       const ok = Object.entries(spec).every(([k, v]) => String(inputs[k] ?? '') === String(v));
-      if (ok && Object.keys(spec).length) return tier.priceCredits ?? eff.priceCredits ?? 0;
+      if (ok && Object.keys(spec).length) {
+        const raw = pricedBase ?? tier.priceCredits ?? eff.priceCredits ?? 0;
+        return tierScale === 1 ? raw : raw * tierScale;
+      }
     }
-    return eff.priceCredits ?? 0;
+    const raw = pricedBase ?? eff.priceCredits ?? 0;
+    return hasRealTiers ? raw : raw;
   })();
   /* 按秒计费：单价 × 时长。
      不能只算单价 —— 前端展示时会乘 duration（GenerateFlow 里 base *= duration），
      两边口径必须一致，否则用户看到 16 币、实际只扣 3 币，按秒的模型全是倒贴。 */
   const secs = eff.perSecondBilling ? Math.max(1, Number(inputs.duration) || 1) : 1;
-  return Math.round(base * secs * BALANCE_UNIT * 100) / 100;
+  // credits 是整数列，14.4 这种必须收成 14，否则下单直接 500
+  return Math.round(base * secs * BALANCE_UNIT);
 }
 
 /** 余额扣减 + 流水（事务内调用） */
@@ -886,6 +908,16 @@ app.listen(PORT, () => {
     generateRouter.reconcileStuckGenerations().catch((e) => log.error('generate.reconcile.tick', { err: e }));
   }, 60_000);
   if (reconcileTimer.unref) reconcileTimer.unref();
+  /* 定价引擎的成本表预热：priceCreditsOf 是同步的（在扣费事务里算钱），
+     所以启动时把 model_pricing 灌进内存，之后每 30 秒随缓存 TTL 自然刷新。
+     灌不进去也不影响启动，只是买价退回目录价。 */
+  warmCosts()
+    .then((n) => log.info('pricing.warm', { modelsWithCost: n }))
+    .catch((e) => log.error('pricing.warm.failed', { err: e?.message }));
+  const priceTimer = setInterval(() => {
+    warmCosts().catch((e) => log.error('pricing.warm.tick', { err: e?.message }));
+  }, 30_000);
+  if (priceTimer.unref) priceTimer.unref();
   // setTimeout 入队，进程在窗口内重启会让记录永久卡在 processing 且已扣费
   generateRouter.reconcileStuckGenerations().catch((e) => log.error('generate.reconcile.boot', { err: e }));
   log.info('server.listening', { port: PORT });
