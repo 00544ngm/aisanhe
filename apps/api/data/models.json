@@ -2,7 +2,7 @@
   "models": [
     {
       "id": "wp_6b4279201440",
-      "name": "GPT Image 2 Pro",
+      "name": "GPT Image 2 Pro · 文生/单图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -66,7 +66,7 @@
     },
     {
       "id": "wp_5c591fc484bd",
-      "name": "MiniMax H3 · Max Turbo",
+      "name": "MiniMax H3 · Max Turbo · 文生/单图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -184,7 +184,7 @@
     },
     {
       "id": "wp_189eb4eceacf",
-      "name": "MiniMax H3 · Fast",
+      "name": "MiniMax H3 · Fast · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -383,7 +383,7 @@
     },
     {
       "id": "video-8",
-      "name": "SD 2.0 · 933",
+      "name": "SD 2.0 · 933 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -835,7 +835,7 @@
     },
     {
       "id": "wp_f627a8a75831",
-      "name": "SD 2.0 · Fast",
+      "name": "SD 2.0 · Fast · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -1190,7 +1190,7 @@
     },
     {
       "id": "wp_f31fb9623492",
-      "name": "SD 2.0 · Mini",
+      "name": "SD 2.0 · Mini · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -1545,7 +1545,7 @@
     },
     {
       "id": "wp_5bd2f79e1d8e",
-      "name": "SD 2.5",
+      "name": "SD 2.5 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -2365,7 +2365,7 @@
     },
     {
       "id": "image-2",
-      "name": "GPT Image 2 · 单图",
+      "name": "GPT Image 2 · 单图版 · 文生/单图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -2465,7 +2465,7 @@
     },
     {
       "id": "image-3",
-      "name": "GPT Image 2 · 多图",
+      "name": "GPT Image 2 · 多图版 · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -2619,7 +2619,7 @@
     },
     {
       "id": "image-4",
-      "name": "Banana 2 · 多图",
+      "name": "Banana 2 · 多图版 · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -2784,7 +2784,7 @@
     },
     {
       "id": "image-8",
-      "name": "Banana 2 Lite · 图生",
+      "name": "Banana 2 Lite · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -2936,7 +2936,7 @@
     },
     {
       "id": "wp_4141ec27fca9",
-      "name": "Grok 1.5",
+      "name": "Grok 1.5 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -3033,7 +3033,7 @@
     },
     {
       "id": "wp_a4f5de6f0c3a",
-      "name": "MiniMax H3 · 2K",
+      "name": "MiniMax H3 · 2K · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -3180,7 +3180,7 @@
     },
     {
       "id": "wp_ed5c0e398d99",
-      "name": "Wan 3",
+      "name": "Wan 3 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4056,7 +4056,7 @@
     },
     {
       "id": "wp_d14a7dee4701",
-      "name": "SD 2.0 · 720P",
+      "name": "SD 2.0 · 720P · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4289,7 +4289,7 @@
     },
     {
       "id": "w3-tiao",
-      "name": "Wan 3 · 720/1080",
+      "name": "Wan 3 · 720/1080 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4909,7 +4909,7 @@
     },
     {
       "id": "wp_a19373bb2812",
-      "name": "Wan 3 · 快速",
+      "name": "Wan 3 · 快速 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -5529,7 +5529,7 @@
     },
     {
       "id": "wp_eff197dab335",
-      "name": "Seedance 2.0 · 标准",
+      "name": "Seedance 2.0 · 标准 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -5638,7 +5638,7 @@
     },
     {
       "id": "video-11",
-      "name": "Seedance 2.0 · 备线",
+      "name": "Seedance 2.0 · 备线 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -5993,7 +5993,7 @@
     },
     {
       "id": "video-12",
-      "name": "Seedance 2.5 · 备线",
+      "name": "Seedance 2.5 · 备线 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -6813,7 +6813,7 @@
     },
     {
       "id": "wp_06f6c8c2171a",
-      "name": "GPT Image 2",
+      "name": "GPT Image 2 · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -6884,7 +6884,7 @@
     },
     {
       "id": "wp_071802523a79",
-      "name": "GPT Image 2.5 Flare",
+      "name": "GPT Image 2.5 Flare · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -6955,7 +6955,7 @@
     },
     {
       "id": "wp_11a9e2a7c7fd",
-      "name": "GPT Image 2.5 Sunburst",
+      "name": "GPT Image 2.5 Sunburst · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -7026,7 +7026,7 @@
     },
     {
       "id": "wp_0efc708f2b5b",
-      "name": "Nano Banana 2 Lite",
+      "name": "Nano Banana 2 Lite · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -7099,7 +7099,7 @@
     },
     {
       "id": "wp_371f05874c47",
-      "name": "视频增强 · 标准",
+      "name": "视频增强 · 标准 · 视频生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -7237,7 +7237,7 @@
     },
     {
       "id": "h3-1",
-      "name": "Seedance 1.0 Pro",
+      "name": "Seedance 1.0 Pro · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -7796,7 +7796,7 @@
     },
     {
       "id": "h3-vip",
-      "name": "Seedance 1.0 Pro · 高清",
+      "name": "Seedance 1.0 Pro · 高清 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8355,7 +8355,7 @@
     },
     {
       "id": "wp_2528df860327",
-      "name": "视频转白膜",
+      "name": "视频转白膜 · 视频生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8384,7 +8384,7 @@
     },
     {
       "id": "wp_d68cd101e951",
-      "name": "ElevenLabs 音效",
+      "name": "ElevenLabs 音效 · 文生",
       "outputTypes": [
         "audioUrl"
       ],
@@ -8451,7 +8451,7 @@
     },
     {
       "id": "wp_9dac56a5d185",
-      "name": "Seedance 2.0 · 480P 全参",
+      "name": "Seedance 2.0 · 480P 全参 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8686,7 +8686,7 @@
     },
     {
       "id": "wp_adf7896d24f8",
-      "name": "Seedance 2.0 · 720P 人脸",
+      "name": "Seedance 2.0 · 720P 人脸 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8903,7 +8903,7 @@
     },
     {
       "id": "wp_3bfedfa8ca68",
-      "name": "Seedance 2.0 · 720P 全参",
+      "name": "Seedance 2.0 · 720P 全参 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -9152,7 +9152,7 @@
     },
     {
       "id": "wp_4ca6287acb9a",
-      "name": "Seedance 2.5 · 720P 全参 Pro",
+      "name": "Seedance 2.5 · 720P 全参 Pro · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -9687,7 +9687,7 @@
     },
     {
       "id": "wp_a1cb4e98a158",
-      "name": "Grok 1.5 · 480/720",
+      "name": "Grok 1.5 · 480/720 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -9814,7 +9814,7 @@
     },
     {
       "id": "wp_2893bc6aadd4",
-      "name": "Seedance 2.0 · 720P 标准",
+      "name": "Seedance 2.0 · 720P 标准 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -10031,7 +10031,7 @@
     },
     {
       "id": "wp_3f8ee4c23dfc",
-      "name": "Seedance 2.5 · 720P 全参",
+      "name": "Seedance 2.5 · 720P 全参 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -10611,7 +10611,7 @@
     },
     {
       "id": "gpt-image-2-1K",
-      "name": "GPT Image 2 · 1K",
+      "name": "GPT Image 2 · 1K · 文生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -10662,7 +10662,7 @@
     },
     {
       "id": "gemini-3-pro-image",
-      "name": "Gemini 3 Pro Image",
+      "name": "Gemini 3 Pro Image · 文生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -10703,7 +10703,7 @@
     },
     {
       "id": "seedance-2.0-fast-480p",
-      "name": "Seedance 2.0 Fast · 480P",
+      "name": "Seedance 2.0 Fast · 480P · 文生/单图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -10768,7 +10768,7 @@
     },
     {
       "id": "seedance-2.0-fast-720p-c2",
-      "name": "Seedance 2.0 Fast · 720P",
+      "name": "Seedance 2.0 Fast · 720P · 文生/单图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -10833,7 +10833,7 @@
     },
     {
       "id": "seedance-2.0-720p-c2",
-      "name": "Seedance 2.0 · 720P",
+      "name": "Seedance 2.0 · 720P · 文生/单图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -10898,7 +10898,7 @@
     },
     {
       "id": "seedance-2.0-720p-c3",
-      "name": "Seedance 2.0 · 720P 备",
+      "name": "Seedance 2.0 · 720P 备 · 文生/单图生",
       "outputTypes": [
         "videoUrl"
       ],
