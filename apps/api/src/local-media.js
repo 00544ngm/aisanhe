@@ -42,8 +42,14 @@ export function localProcessKind(modelId) {
 
 function refsOf(gen) {
   try {
-    const a = JSON.parse(gen.reference_urls || '[]');
-    return Array.isArray(a) ? a.filter(Boolean).map(String) : [];
+    // reference_urls 是 JSONB，pg 返回的已经是数组；对数组 JSON.parse 会抛错被吞掉 → 参考素材全丢。
+    const raw = gen.reference_urls;
+    const a = Array.isArray(raw)
+      ? raw
+      : typeof raw === 'string'
+        ? (() => { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })()
+        : [];
+    return a.filter(Boolean).map(String);
   } catch {
     return [];
   }

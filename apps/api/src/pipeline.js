@@ -179,11 +179,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function refsOf(gen) {
   try {
-    const a = JSON.parse(gen.reference_urls || '[]');
-    return Array.isArray(a) ? a.filter(Boolean).map((r) => {
+    /* reference_urls 是 JSONB 列，pg 驱动返回时**已经是数组**（不是字符串）。
+       原来一律 JSON.parse()，遇到数组直接抛 "Unexpected token o" 被 catch 吞掉，
+       于是 refs 永远是 []：ARK_VID_I2V 从没被选中过，带图的请求也全按文生视频跑。
+       这里同时兼容 数组 / JSON 字符串 / null。 */
+    const raw = gen.reference_urls;
+    const list = Array.isArray(raw)
+      ? raw
+      : typeof raw === 'string'
+        ? (() => { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })()
+        : [];
+    return list.filter(Boolean).map((r) => {
       const inlined = inlineRefIfLocal(r);
       return inlined !== r ? inlined : publicRef(r);
-    }) : [];
+    });
   } catch { return []; }
 }
 
