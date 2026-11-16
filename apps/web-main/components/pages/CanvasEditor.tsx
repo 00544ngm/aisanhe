@@ -458,15 +458,25 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
      Delete|deleteKeyCode|onNodesDelete|removeNode|Backspace 零命中，
      节点悬浮工具条也不存在，导致用户建了节点就再也删不掉（实测按 Delete 无反应）。 */
   const deleteSelected = React.useCallback(() => {
-    const selected = rfNodes.filter((n) => n.selected);
-    if (selected.length === 0) { flash('请先选中要删除的节点'); return; }
+    /* 原来只删节点（rfNodes.filter(n => n.selected)），选中的**连线**完全没处理 ——
+       于是点中一条线按 Delete 毫无反应。这里两种一起删。 */
+    const selectedNodes = rfNodes.filter((n) => n.selected);
+    const selectedEdges = rfEdges.filter((e) => e.selected);
+    if (selectedNodes.length === 0 && selectedEdges.length === 0) {
+      flash('请先选中要删除的节点或连线');
+      return;
+    }
     pushHistory();
-    const ids = new Set(selected.map((n) => n.id));
+    const ids = new Set(selectedNodes.map((n) => n.id));
+    const edgeIds = new Set(selectedEdges.map((e) => e.id));
     setRfNodes((ns) => ns.filter((n) => !ids.has(n.id)));
-    setRfEdges((es) => es.filter((e) => !ids.has(e.source) && !ids.has(e.target)));
+    setRfEdges((es) => es.filter((e) => !ids.has(e.source) && !ids.has(e.target) && !edgeIds.has(e.id)));
     markDirty();
-    flash(`已删除 ${selected.length} 个节点`);
-  }, [rfNodes, pushHistory]);
+    const bits = [];
+    if (ids.size) bits.push(`${ids.size} 个节点`);
+    if (edgeIds.size) bits.push(`${edgeIds.size} 条连线`);
+    flash(`已删除 ${bits.join('、')}`);
+  }, [rfNodes, rfEdges, pushHistory]);
 
   /** 把素材库里的文件加到画布（官方 .canvas-library__tile 的点击行为） */
   const addAssetToCanvas = (u: { url: string; mime: string }) => {
@@ -775,12 +785,63 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
   };
 
   /* ---------------- 拖放素材 ---------------- */
+  /**
+   * 落点命中哪个节点。拖到节点上就应该**填进那个节点**，
+   * 而不是在 200,200 旁边又长出一个新节点 —— 用户明确指的是那个位置。
+   * 优先用 ReactFlow 的 getIntersectingNodes（它按节点实际测量尺寸算），
+   * 拿不到测量值时退回按 data.w/h 估的矩形判断。
+   */
+  const nodeAtPoint = React.useCallback(
+    (clientX: number, clientY: number): Node | null => {
+      let flow: { x: number; y: number };
+      try {
+        flow = rf.screenToFlowPosition({ x: clientX, y: clientY });
+      } catch {
+        return null;
+      }
+      try {
+        const hit = rf.getIntersectingNodes({ x: flow.x, y: flow.y, width: 1, height: 1 });
+        if (hit.length) return hit[0] as Node;
+      } catch {
+        /* 老版本没有这个方法，走下面的矩形判断 */
+      }
+      for (const n of rfNodes) {
+        const w = Number((n.data as any)?.w) || Number(n.width) || 294;
+        const h = Number((n.data as any)?.h) || Number(n.height) || 200;
+        if (flow.x >= n.position.x && flow.x <= n.position.x + w && flow.y >= n.position.y && flow.y <= n.position.y + h) {
+          return n;
+        }
+      }
+      return null;
+    },
+    [rf, rfNodes],
+  );
+
+  /** 把一份素材写进指定节点（替换它现有的 url/kind/标题），而不是新建 */
+  const fillNodeWith = React.useCallback(
+    (targetId: string, url: string, kind: string, label: string) => {
+      pushHistory();
+      setRfNodes((ns) =>
+        ns.map((n) =>
+          n.id === targetId
+            ? { ...n, data: { ...(n.data as any), kind, url, text: label } }
+            : n,
+        ),
+      );
+      markDirty();
+      flash(`已放入节点：${label}`);
+    },
+    [pushHistory, markDirty],
+  );
+
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setDropping(false);
     const dt = e.dataTransfer;
     if (!dt) return;
     const files = Array.from(dt.files || []);
+    // 落点上的节点：有就填进去，没有才新建
+    const dropTarget = files.length ? nodeAtPoint(e.clientX, e.clientY) : null;
     if (files.length === 0) {
       const uri = dt.getData('text/uri-list') || dt.getData('text/plain');
       if (uri && /^https?:\/\//.test(uri.trim())) {
@@ -790,6 +851,12 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
           : /\.(mp3|wav|m4a|ogg|aac|flac)(\?|\s|$)/i.test(url)
             ? 'audio'
             : 'image';
+        // 拖 URL 到节点上同理：填进去
+        const hit = nodeAtPoint(e.clientX, e.clientY);
+        if (hit) {
+          fillNodeWith(hit.id, url, kind, url.split('/').pop() || '素材');
+          return;
+        }
         const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
         setRfNodes((ns) => [
           ...ns,
@@ -802,6 +869,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
     let offset = 0;
     for (const f of files) {
       flash(`正在上传 ${f.name}…`, 8000);
+
       try {
         /* 这里原来用 FormData 发 multipart/form-data，服务端 /api/upload 是拿
            原始字节流的魔术字节去嗅探真实类型（JPEG=FFD8FF、PNG=89504E47…），
@@ -827,19 +895,24 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
             : /\.(png|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?)(\?|\s|$)/i.test(probe)
               ? 'image'
               : 'text';
-        const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-        setRfNodes((ns) => [
-          ...ns,
-          { id, type: 'canvasNode', position: { x: 200 + offset, y: 200 + offset }, data: { kind, text: f.name, url, w: 294 } as unknown as Record<string, unknown> },
-        ]);
-        offset += 24;
-        markDirty();
+        // 落点上有节点 → 填进那个节点；否则才新建
+        if (dropTarget) {
+          fillNodeWith(dropTarget.id, url, kind, f.name);
+        } else {
+          const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+          setRfNodes((ns) => [
+            ...ns,
+            { id, type: 'canvasNode', position: { x: 200 + offset, y: 200 + offset }, data: { kind, text: f.name, url, w: 294 } as unknown as Record<string, unknown> },
+          ]);
+          offset += 24;
+          markDirty();
+        }
       } catch (err: any) {
         flash(`上传 ${f.name} 失败：${err?.message || e}`, 4000);
         return;
       }
     }
-    flash(`已加入 ${files.length} 个素材节点`);
+    flash(dropTarget ? `已放入节点：${files.map((f) => f.name).join('、')}` : `已加入 ${files.length} 个素材节点`);
   };
 
   /* ---------------- 运行节点 / 运行全图 ---------------- */
