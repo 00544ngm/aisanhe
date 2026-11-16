@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { optimizePrompt } from '../lib/prompt.js';
-import { effectiveModels } from '../lib/model-price.js';
+import { effectiveModels, applyOverride } from '../lib/model-price.js';
 
 /**
  * 生成域：模型目录 / 历史 / 提交 / 状态查询 / 回收站 / 提示词优化（9 条）。
@@ -107,7 +107,9 @@ export function createGenerateRouter(ctx) {
     const { modelId, inputs, referenceNames, outputType, projectId } = body || {};
     if (!modelId) return { status: 400, body: { error: '请选择模型' } };
     if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) return { status: 400, body: { error: '请输入参数' } };
-    const model = MODELS.find((m) => m.id === modelId);
+    // 套用管理台改价/改名的同时，也要拒绝已停用的模型（直连 API 也不能绕过）
+    const model = applyOverride(MODELS.find((m) => m.id === modelId));
+    if (model && model.enabled === false) return { status: 404, body: { error: FAIL.notFound } };
     if (!model) return { status: 404, body: { error: FAIL.notFound } };
     if (!(model.outputTypes || []).includes(outputType)) return { status: 400, body: { error: FAIL.badOutput } };
     // 音频模型（ElevenLabs 音效）目前没有可用的上游通道：直接拒绝，避免扣费后回落成本地图片。

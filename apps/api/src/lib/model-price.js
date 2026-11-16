@@ -36,5 +36,10 @@ export function applyOverride(model) {
 
 export async function effectiveModels(models) {
   await refreshModelOverrides();
-  return models.map(applyOverride);
+  /* 管理台「停用」的模型不能出现在目录里。
+     原来只做了 applyOverride（把 enabled=false 挂到对象上），但没人读它 ——
+     于是后台点停用完，生成页照样能看到、能选、能提交。这里直接过滤掉。 */
+  return models
+    .map(applyOverride)
+    .filter((m) => m && m.enabled !== false);
 }
