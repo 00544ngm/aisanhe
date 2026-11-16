@@ -100,7 +100,7 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       button.append(valueEl, caret);
       host.replaceChildren(button);
 
-      let options: Array<{ label: string; value: string; price?: string; tags?: string[]; kind?: string }> = [];
+      let options: Array<{ label: string; value: string; price?: string; tags?: string[]; kind?: string; route?: string }> = [];
       let current = '';
       let panel: HTMLDivElement | null = null;
       let backdrop: HTMLDivElement | null = null;
@@ -160,10 +160,6 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
           return String(raw);
         };
         const list = panel.querySelector('.mp-modal-list') || panel;
-        const guessProvider = (label: string) => {
-          const m = /^(GPT|Grok|Seedream|Nano|Kling|Sora|Veo|Flux|Midjourney|Banana|香蕉|可灵|即梦)/i.exec(label.trim());
-          return m ? m[1] : '其他';
-        };
         // 特性筛选：目录里 capabilities 是 text-to-image / images-to-image / mixed-to-video 这类技术标签，
         // 名称里还带着 Fast / Turbo / Pro 之类的版本词，两边一起匹配才对得上用户看到的「参考图 / 快速 / 高清」
         const featMatch = (tags?: string[], label = '') => {
@@ -176,7 +172,7 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         };
         let visible = options.slice();
         if (query) visible = visible.filter((o) => o.label.toLowerCase().includes(query));
-        if (filterProvider) visible = visible.filter((o) => guessProvider(o.label) === filterProvider);
+        if (filterProvider) visible = visible.filter((o) => (o.route || '') === filterProvider);
         if (filterFeat) visible = visible.filter((o) => featMatch(o.tags, o.label));
         if (filterKind) visible = visible.filter((o) => (o.kind || '') === filterKind);
         const priceNum = (p?: string) => {
@@ -256,10 +252,24 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         closeBtn.addEventListener('click', () => close());
         head.append(title);
 
+        /* 路线筛选：只显示「路线一/二/三…」，绝不出现厂商名。
+           选项从模型目录里实际带回来的 route 动态生成（原来写死 GPT/Grok/Seedream
+           再按名字前缀猜，是假筛选，跟真实渠道完全无关）。 */
         const providerSel = document.createElement('select');
         providerSel.className = 'mp-modal-filter';
-        ['', 'GPT', 'Grok', 'Seedream'].forEach((p) => providerSel.appendChild(new Option(p || '全部服务商', p)));
+        const fillRoutes = () => {
+          const routes = Array.from(new Set(options.map((o) => o.route).filter(Boolean) as string[]))
+            .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+          const keep = filterProvider;
+          providerSel.innerHTML = '';
+          providerSel.appendChild(new Option('全部路线', ''));
+          for (const r of routes) providerSel.appendChild(new Option(r, r));
+          providerSel.value = routes.includes(keep) ? keep : '';
+          if (providerSel.value !== keep) filterProvider = providerSel.value;
+        };
+        fillRoutes();
         providerSel.addEventListener('change', () => { filterProvider = providerSel.value; renderRows(); });
+        providerSel.addEventListener('focus', fillRoutes);
         head.appendChild(providerSel);
 
         const featSel = document.createElement('select');
@@ -397,6 +407,7 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
             value: item.id,
             tags: item.capabilities ?? [],
             kind,
+            route: (item as { route?: string }).route || '',
             credits: Number(item.priceCredits ?? 0),
           };
         })

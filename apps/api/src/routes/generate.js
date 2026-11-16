@@ -20,7 +20,33 @@ export function createGenerateRouter(ctx) {
   r.get('/generate/models', requireAuth, async (req, res) => {
     // 管理台改价 / 停用 / 改名要立即反映到生成页
     const models = await effectiveModels(MODELS).catch(() => MODELS);
-    send(res, 200, { models });
+    /* 给每个模型附上它实际走哪条「路线」（providers.route_label）。
+       前端模型弹窗的筛选就靠这个，只显示路线编号，不出现厂商名。
+       一个模型可能被多条渠道覆盖，按 providers 的上线顺序先到先得 ——
+       与 pipeline.pickProviders 的优先顺序一致，所以看到的就是它真正会走的线。 */
+    let routeOfModel = new Map();
+    try {
+      const { rows } = await q(
+        `SELECT id, COALESCE(NULLIF(route_label, ''), name) AS route, models
+           FROM providers WHERE status = 'active' ORDER BY created_at, id`,
+      );
+      for (const p of rows) {
+        let list = [];
+        try {
+          list = JSON.parse(p.models || '[]');
+        } catch {
+          // 兼容历史上没有引号的 [wp_a,wp_b] 写法
+          list = String(p.models || '').replace(/[\[\]"]/g, '').split(',').map((s) => s.trim()).filter(Boolean);
+        }
+        if (!Array.isArray(list)) list = [];
+        for (const mid of list) {
+          if (!routeOfModel.has(mid)) routeOfModel.set(mid, p.route);
+        }
+      }
+    } catch {
+      routeOfModel = new Map();
+    }
+    send(res, 200, { models: models.map((m) => ({ ...m, route: routeOfModel.get(m.id) || '' })) });
   });
   r.get('/generate/availability', requireAuth, (req, res) => send(res, 200, { w1: { usable: true } }));
 
