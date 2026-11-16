@@ -17,7 +17,12 @@ export function ReferenceUploads() {
     window.__referenceUrls = window.__referenceUrls || [];
     window.__referenceInputs = window.__referenceInputs || {};
 
-    const wired: Array<[HTMLInputElement, (e: Event) => void]> = [];
+    const wired: Array<{
+      input: HTMLInputElement;
+      handler: (e: Event) => void;
+      label: HTMLLabelElement | null;
+      labelHandler: ((e: Event) => void) | null;
+    }> = [];
 
     const renderThumbs = (input: HTMLInputElement, url: string) => {
       const slot = (input.closest('label') as HTMLElement | null) || input.parentElement;
@@ -214,16 +219,18 @@ export function ReferenceUploads() {
         input.addEventListener('change', handler);
         // 有些浏览器里 file input 的 label 关联会失效（点了没反应），显式补一次 click
         const label = input.closest('label');
+        let labelHandler: ((e: Event) => void) | null = null;
         if (label && label.dataset.uploadClickWired !== '1') {
           label.dataset.uploadClickWired = '1';
-          label.addEventListener('click', (e) => {
+          labelHandler = (e: Event) => {
             if (e.target === input) return;
             if ((e.target as HTMLElement).closest('[data-ref-thumb]')) return;
             e.preventDefault();
             input.click();
-          });
+          };
+          label.addEventListener('click', labelHandler);
         }
-        wired.push([input, handler]);
+        wired.push({ input, handler, label, labelHandler });
       }
     };
 
@@ -264,7 +271,18 @@ export function ReferenceUploads() {
       mo.disconnect();
       document.removeEventListener('click', guardSubmit, true);
       document.removeEventListener('click', resetOnTab, true);
-      for (const [el, fn] of wired) el.removeEventListener('change', fn);
+      for (const w of wired) {
+        w.input.removeEventListener('change', w.handler);
+        if (w.labelHandler) w.label?.removeEventListener('click', w.labelHandler);
+        /* 关键：必须把标记一起清掉。
+           切生成模块（图片↔视频↔音频）时 React 会复用这些 file input 节点，
+           标记留着 → 下次挂载的 attach() 看到 uploadWired='1' 直接 continue 跳过绑定，
+           元素上就再也没有 change 监听器：点加号、选完文件，什么都不会发生。
+           表现就是「第一次能传，切一次模块以后再也传不上」。 */
+        delete w.input.dataset.uploadWired;
+        if (w.label) delete w.label.dataset.uploadClickWired;
+      }
+      wired.length = 0;
     };
   }, []);
 
