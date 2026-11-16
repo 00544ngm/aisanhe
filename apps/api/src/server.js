@@ -879,6 +879,13 @@ app.listen(PORT, () => {
   log.prune(); // 启动时清一次过期归档
   loadRateBuckets(); // 恢复重启前仍在窗口内的限流计数（见 rateLimit 上方边界说明）
   // 重启对账：见 routes/generate.js 的 reconcileStuckGenerations —— 提交后靠
+  /* 对账：把停在 processing 的生成收尾（超过 10 分钟 → 标失败并全额退款）。
+     原来只在启动时跑一次 —— 于是运行期间卡住的任务要等到下次重启才有人管，
+     用户就一直看着「生成中…」，积分也不退。改成每分钟跑一次。 */
+  const reconcileTimer = setInterval(() => {
+    generateRouter.reconcileStuckGenerations().catch((e) => log.error('generate.reconcile.tick', { err: e }));
+  }, 60_000);
+  if (reconcileTimer.unref) reconcileTimer.unref();
   // setTimeout 入队，进程在窗口内重启会让记录永久卡在 processing 且已扣费
   generateRouter.reconcileStuckGenerations().catch((e) => log.error('generate.reconcile.boot', { err: e }));
   log.info('server.listening', { port: PORT });

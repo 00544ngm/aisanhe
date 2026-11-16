@@ -559,11 +559,18 @@ async function failAndRefund(gen, reason, workerId = null) {
   let refunded = 0;
   let changed = false;
   await tx(async (c) => {
+    /* 参数个数必须跟着 SQL 走：workerId 为空时语句里只有 $1..$3，
+       以前固定传 4 个 → pg 报 "bind message supplies 4 parameters, but prepared statement requires 3"。
+       这条路径正是「对账/超时清扫」用的（不带 worker 上下文），
+       所以卡住的生成永远清不掉，用户一直看到"生成中"。 */
+    const updParams = workerId
+      ? [gen.id, String(reason).slice(0, 500), at, workerId]
+      : [gen.id, String(reason).slice(0, 500), at];
     const upd = await c.query(
       `UPDATE generations SET status='failed', error=$2, completed_at=$3, updated_at=$3
         WHERE id=$1 AND status NOT IN ('failed','cancelled','done')
         ${workerId ? `AND EXISTS (SELECT 1 FROM jobs WHERE generation_id=$1 AND status='running' AND worker_id=$4)` : ''}`,
-      [gen.id, String(reason).slice(0, 500), at, workerId]
+      updParams
     );
     changed = upd.rowCount > 0;
     if (!changed) return;
@@ -584,10 +591,14 @@ async function failAndRefund(gen, reason, workerId = null) {
     }
   });
   if (workerId && !changed) return { refunded: 0, balance: null };
+  // 同上：job 的收尾也要按 workerId 是否存在来配参数
+  const jobParams = workerId
+    ? [gen.id, at, String(reason).slice(0, 500), workerId]
+    : [gen.id, at, String(reason).slice(0, 500)];
   await query(
     `UPDATE jobs SET status='failed',finished_at=$2,error=$3,lease_expires_at=NULL
      WHERE generation_id=$1 ${workerId ? 'AND worker_id=$4' : ''}`,
-    [gen.id, at, String(reason).slice(0, 500), workerId]
+    jobParams
   );
   await notifySettled(gen.id);
   return { refunded, balance };
