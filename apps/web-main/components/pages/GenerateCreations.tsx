@@ -34,6 +34,7 @@ type Gen = {
   quality?: string | null;
   duration?: string | null;
   createdAt?: string;
+  referenceUrls?: string[] | null;
   mediaExpiresAt?: string | null;
   mediaDeletedAt?: string | null;
   isFavorite?: boolean;
@@ -578,6 +579,127 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
 }
 
 /** 点击作品后的站内预览：图片/视频/音频都在当前页放大查看，不再新开一个裸文件标签页。 */
+/**
+ * 把一个已有素材「灌回」工作台。
+ *
+ * 两个入口复用同一个函数：
+ *   source='original' → 用当初上传的参考图 + 原提示词（二次优化）
+ *   source='result'   → 用这张生成结果当新的参考图（新图复用）
+ *
+ * 关键：图已经在服务器上了（/uploads 或 /media-cache），**不再重复上传**，
+ * 直接把缩略图塞进槽位并写进 window.__referenceInputs，让现有提交链路带上它。
+ * 全程不跳页 —— 生成页就地回填左侧面板；别的页面由调用方弹出底部工作台。
+ */
+function injectReferenceThumb(url: string): boolean {
+  /* 按素材类型选槽位：视频结果不能塞进图片槽位（image_url 收不了 mp4），
+     音频同理。图片槽位自带 data-ref-slot-kind，视频/音频槽位没有，用同类 input 的序号推。 */
+  const kindOf = /\.(mp4|webm|mov)(\?|$)/i.test(url) ? 'video' : /\.(mp3|wav|ogg)(\?|$)/i.test(url) ? 'audio' : 'image';
+
+  let tile: HTMLElement | null = null;
+  let host: HTMLElement | null = null;
+  let slotKey = 'image_url';
+
+  if (kindOf === 'image') {
+    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-ref-slot-kind^="image_url"]'));
+    tile = tiles.find((t) => !t.querySelector('[data-ref-thumb]')) ?? tiles[0] ?? null;
+    if (!tile) return false;
+    host = tile.querySelector('label');
+    slotKey = tile.getAttribute('data-ref-slot-kind') || 'image_url';
+  } else {
+    const inputs = Array.from(document.querySelectorAll<HTMLInputElement>(`input[type="file"][accept*="${kindOf}"]`));
+    if (!inputs.length) return false;
+    const free = inputs.find((i) => !i.closest('label')?.querySelector('[data-ref-thumb]'));
+    const input = free ?? inputs[0];
+    host = input.closest('label');
+    const idx = inputs.indexOf(input);
+    slotKey = idx === 0 ? `${kindOf}_url` : `${kindOf}_url_${idx + 1}`;
+  }
+  if (!host) return false;
+
+  host.querySelectorAll('[data-ref-thumb]').forEach((n) => n.remove());
+  const icon = host.querySelector('svg');
+  if (icon) (icon as SVGElement).style.display = 'none';
+  host.style.position = 'relative';
+
+  const wrap = document.createElement('div');
+  wrap.dataset.refThumb = url;
+  wrap.style.cssText = 'position:absolute;inset:0;border-radius:8px;overflow:hidden;background:#f3f4f6';
+  if (kindOf === 'image') {
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '参考图';
+    img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+    wrap.appendChild(img);
+  } else {
+    const name = document.createElement('span');
+    name.textContent = decodeURIComponent(url.split('/').pop() || url).slice(0, 24);
+    name.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:4px;font-size:9px;line-height:1.2;text-align:center;color:#555;word-break:break-all';
+    wrap.appendChild(name);
+  }
+
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.textContent = '×';
+  x.setAttribute('aria-label', '移除参考素材');
+  x.style.cssText = 'position:absolute!important;top:3px!important;right:3px!important;width:16px!important;height:16px!important;min-height:0!important;border:none!important;border-radius:50%!important;background:rgba(17,17,17,.55)!important;color:#fff!important;font-size:11px!important;line-height:16px!important;padding:0!important;cursor:pointer!important;display:flex!important;align-items:center!important;justify-content:center!important';
+  x.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    wrap.remove();
+    if (icon) (icon as SVGElement).style.display = '';
+    if (slotKey && window.__referenceInputs) delete window.__referenceInputs[slotKey];
+    window.__referenceUrls = (window.__referenceUrls || []).filter((u) => u !== url);
+  });
+  wrap.appendChild(x);
+  host.appendChild(wrap);
+
+  window.__referenceInputs = window.__referenceInputs || {};
+  window.__referenceInputs[slotKey] = url;
+  window.__referenceUrls = window.__referenceUrls || [];
+  if (!window.__referenceUrls.includes(url)) window.__referenceUrls.push(url);
+  return true;
+}
+
+function fillPrompt(prompt?: string): boolean {
+  if (!prompt) return false;
+  const el = document.querySelector<HTMLElement>('.generate-prompt-textarea');
+  if (!el) return false;
+  el.textContent = prompt;
+  el.classList.remove('rich-empty');
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+
+function reuseIntoWorkspace(
+  opts: { imageUrl?: string | null; prompt?: string; model?: string; ratio?: string; quality?: string },
+  source: 'original' | 'result',
+): void {
+  const hasWorkspace = Boolean(document.querySelector('.generate-prompt-textarea'));
+  if (!hasWorkspace) {
+    /* 当前页面没有工作台（首页 / 我的项目 / 我的资产 …）。
+       用户要求：不要跳去生成页，也不要跑去电商那边 —— 由调用方弹底部工作台。
+       这里把素材暂存到 sessionStorage，底部工作台读它来初始化。 */
+    try {
+      window.sessionStorage.setItem('wangpai.reuse.draft', JSON.stringify({
+        imageUrl: opts.imageUrl || '',
+        prompt: opts.prompt || '',
+        model: opts.model || '',
+        ratio: opts.ratio || '',
+        quality: opts.quality || '',
+        source,
+      }));
+    } catch { /* 隐私模式忽略 */ }
+    window.dispatchEvent(new CustomEvent('wangpai:reuse-draft'));
+    return;
+  }
+
+  fillPrompt(opts.prompt);
+  if (opts.imageUrl) injectReferenceThumb(opts.imageUrl);
+  showToast(source === 'original' ? '已填回工作台：原参考图 + 提示词' : '已把这张图设为参考图');
+  const target = document.querySelector('.generate-prompt-textarea');
+  target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
 function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => void; onDeleted?: (id: string) => void }) {
   const modelLabel = useModelLabel();
   const media = item.resultUrl || item.thumbUrl || '';
@@ -672,19 +794,21 @@ function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => 
           {media && !isVideo && !isAudio ? (
             <button
               type="button"
-              onClick={() => {
-                const absolute = new URL(media, window.location.origin).href;
-                try {
-                  window.sessionStorage.setItem('wangpai.ec.edit', JSON.stringify({ url: absolute, prompt: item.prompt || '' }));
-                } catch {
-                  /* 隐私模式下忽略，仍会进入电商页 */
-                }
-                onClose();
-                window.location.assign('/ecommerce');
-              }}
+              onClick={() => { void reuseIntoWorkspace({ imageUrl: item.referenceUrls?.[0] ?? null, prompt: item.prompt, model: item.model, ratio: item.ratio ?? undefined, quality: item.quality ?? undefined }, 'original'); }}
+              title={item.referenceUrls?.[0] ? '把当初上传的参考图 + 原提示词填回工作台' : '这张图没有参考图，将只回填提示词与参数'}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: 'inherit', background: 'transparent', border: '1px solid var(--overlay-15, rgba(255,255,255,.15))', cursor: 'pointer' }}
+            >
+              复用原图
+            </button>
+          ) : null}
+          {media ? (
+            <button
+              type="button"
+              onClick={() => { void reuseIntoWorkspace({ imageUrl: media, prompt: item.prompt, model: item.model, ratio: item.ratio ?? undefined, quality: item.quality ?? undefined }, 'result'); }}
+              title="把这张生成结果当作新的参考图，填回工作台继续创作"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: '#fff', background: '#e2408a', border: '1px solid #e2408a', cursor: 'pointer' }}
             >
-              二次编辑
+              用这张图
             </button>
           ) : null}
           {media ? (
