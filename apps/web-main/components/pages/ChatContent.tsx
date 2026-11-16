@@ -278,9 +278,15 @@ export function ChatContent({
                               {when ? <span>{when}</span> : null}
                             </div>
                             <div
+                              data-chat-bubble="1"
                               style={{
                                 display: 'grid', gap: 8, padding: '11px 15px', fontSize: 14, color: '#1f2126',
                                 wordBreak: 'break-word',
+                                /* 显式给行高：不写的话会继承外层，字体加载前后行高会跳，
+                                   最后一行正好被气泡底边切掉（截图就是这个现象） */
+                                lineHeight: 1.8,
+                                /* 气泡高度由内容撑开，永远不要裁内容 */
+                                overflow: 'visible',
                                 borderRadius: mine ? '14px 14px 4px 14px' : '4px 14px 14px 14px',
                                 background: mine ? '#ffe9f4' : '#f6f7f9',
                                 border: mine ? '1px solid #ffd0e6' : '1px solid #eceef2',

@@ -181,8 +181,18 @@ body.generate-bottom-mode .generate-submit-row .generate-submit-button {
   pointer-events: none;
   background: var(--bg-card, #141414);
 }
+/* AI 助手消息被底部输入框裁掉一截。
+   原先这条把 padding-bottom 从 112px 压到 10px —— 但输入框是**浮在底部**的，
+   112px 正是给它让位的。压掉之后消息直接延伸到输入框下面，最后一行被盖住。
+   现在恢复让位空间，同时不再垂直居中（消息多时居中会把内容往下顶）。 */
 .chat_conversationBody__vqCxY.chat_welcomeBody__LuYO9 {
-  padding-bottom: 10px;
+  padding-bottom: 112px;
+  justify-content: flex-start;
+}
+/* 消息区自己成为滚动容器：flex 子项要能真正收缩，否则溢出被父级裁掉 */
+.chat_threadArea__0StVR {
+  overflow-y: auto;
+  min-height: 0;
 }
 
 /* 閺夊牊鎸搁崣鍡涘础閿涘嫬顣婚柡鍫墲闂娾晠鎯冮崟顔煎壒闁哄拋鍨抽弫銈嗙?--bg-card闁挎稑濂旂徊鐐交濞嗗酣鍤嬮柡瀣缂傛捇鏌岀仦鍓ф⒕闁哄牆顦悾鐐▕?CSS 闁告瑦锕㈤崳娲晬?   闁煎啿鏈▍娆戔偓鍦仱濡绢垶寮伴鐐╁亾韫囨梹顫栭柣銊ュ缁辨繂鈽夐崼鐔剁礀濞村吋鐭划鐘诲础閿涘嫬顣婚梺鎻掔焸閳ь剙绻愰崵顓㈠级閵夛絺鍋撻崒婵堢闂佹彃鐭佽棢濞戞挸绉归埀顒€绻戝Σ鎴炴償閺団€愁棌濞戞挸瀛╁鎸庢綇楠炲簱鍋?*/
@@ -1022,4 +1032,34 @@ html[data-theme='dark'] .chat-main [role='dialog'] button:hover {
 .generate-active-hint {
   opacity: 0.72;
   font-weight: 500;
+}
+/* AI 助手消息气泡：内联样式里已经写了 lineHeight 和 overflow，
+   这里再用 !important 兜一层 —— 万一哪个主题样式把行高压回去，
+   至少不会出现"最后一行被气泡底边切掉一半"。
+   同时给段落上下各留 1px，避免字体 descender 被 border 吃掉。 */
+/* 中文的字体 descent 比 line-height 预留的更大，最后一行会顶出气泡底边
+   （放大截图能看到第二行文字的下半截落在白底之外）。
+   给段落留 5px 底部余量，气泡本身也不靠底部 padding 卡死内容。 */
+[data-chat-bubble="1"] {
+  overflow: visible !important;
+  line-height: 1.8 !important;
+  padding-bottom: 14px !important;
+}
+[data-chat-bubble="1"] > p {
+  margin: 0 !important;
+  line-height: 1.8 !important;
+  padding-bottom: 5px;
+}
+/* 气泡配色跟随主题。
+   ChatContent 里写死的是浅色（#f6f7f9 底 / #1f2126 字 / #ffe9f4 用户气泡），
+   深色主题下就是几块刺眼的白板。这里按 data-role 分开覆盖。 */
+html[data-theme='dark'] [data-chat-bubble="1"] {
+  background: var(--bg-elevated, #1e1e1e) !important;
+  color: var(--text-primary, #f9fbfc) !important;
+  border-color: var(--border-subtle, rgba(255,255,255,.12)) !important;
+  box-shadow: none !important;
+}
+html[data-theme='dark'] [data-role='user'] [data-chat-bubble="1"] {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, var(--bg-elevated, #1e1e1e)) !important;
+  border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 35%, transparent) !important;
 }
