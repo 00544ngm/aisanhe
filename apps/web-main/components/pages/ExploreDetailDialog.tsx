@@ -56,7 +56,6 @@ export function ExploreDetailDialog() {
   const [posts, setPosts] = React.useState<Array<{ media: PostMedia; id: string }>>([]);
   const [zoom, setZoom] = React.useState(100);
   const [similarOpen, setSimilarOpen] = React.useState(false);
-  const [following, setFollowing] = React.useState(false);
 
   React.useEffect(() => {
     const tiles = Array.from(document.querySelectorAll<HTMLElement>('.explore-tile'));
@@ -216,13 +215,9 @@ export function ExploreDetailDialog() {
               <strong>{media.author}</strong>
               <span>{media.when}</span>
             </div>
-            <button
-              type="button"
-              className="explore-detail-follow"
-              onClick={() => setFollowing((v) => !v)}
-            >
-              {following ? '已关注' : '关注'}
-            </button>
+            {/* 「关注」先移除：后端没有 follows 表也没有关注接口，
+                原来那个 onClick 只翻本地 state（刷新就复原），是假按钮。
+                等作者/关注体系做起来再接，见 docs/tech-debt.md。 */}
           </div>
           <div className="explore-detail-panel-scroll">
             <div className="explore-detail-engagement">

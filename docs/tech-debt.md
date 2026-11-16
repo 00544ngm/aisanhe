@@ -49,3 +49,21 @@
 
 剩余边界：还需要在 PostgreSQL 双实例环境实际验证租约竞争、进程崩溃和上游超时；Redis 共享限流
 与独立 worker 部署尚未完成，不能仅凭单实例自动化测试宣称多实例验收完成。
+
+## 5. 社区作品详情里几个交互当年没做完
+
+弹窗是 `apps/web-main/components/pages/ExploreDetailDialog.tsx`。2026-11 这一轮做 UI 一致性
+排查时逐个点了按钮，按「真能用 / 假能用 / 少后端」分了一下：
+
+| 交互 | 当前状态 | 要做成什么 |
+|---|---|---|
+| ~~关注~~ | **已移除**。原来 `onClick` 只是 `setFollowing(v=>!v)`，纯本地 state，刷新就复原 | 需要 `follows` 表（follower_id / followee_id / created_at）+ `POST /users/:id/follow`、`DELETE`；`/explore` 列表要带 `isFollowing` |
+| ❤ 点赞 | **按钮在、没接**。后端 `POST /explore/:id/like` 是现成的（content.js），前端那个 `<button>` 连 `onClick` 都没有 | 接上去：乐观更新 + 失败回滚；列表里的 `likes` 数据要跟着回写 |
+| 分享 | 能复制链接（`navigator.clipboard.writeText`），但**没有任何反馈** | 复制后弹 toast「链接已复制」；没有 clipboard 权限时降级成显示可复制的输入框 |
+| 重新生成 / 生成视频 | 两个按钮跳转目标**完全相同**（都是 `/generate?type=video&sourcePost=…`） | 二者取其一，或者让「生成视频」带上原图当参考（`referenceUrl=…`），区别开 |
+| 相似图片 ▼ | 能展开，里面只有一句「相似图片由站点后端按向量检索生成，复刻版未接入」 | 要么接向量检索（需要 embedding 服务 + 相似度索引），要么把这个入口收起来，别让用户白点 |
+
+优先级建议：**点赞 > 分享反馈 > 合并重复按钮 > 关注体系 > 相似图片**。
+前三个是纯前端小改，关注要建表，相似图片要引入向量服务，成本递增。
+
+补充：这些都不影响生成主链路，属于社区侧的完善项。
