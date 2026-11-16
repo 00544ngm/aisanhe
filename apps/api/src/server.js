@@ -266,7 +266,11 @@ function priceCreditsOf(model, inputs = {}) {
     }
     return eff.priceCredits ?? 0;
   })();
-  return Math.round(base * BALANCE_UNIT * 100) / 100;
+  /* 按秒计费：单价 × 时长。
+     不能只算单价 —— 前端展示时会乘 duration（GenerateFlow 里 base *= duration），
+     两边口径必须一致，否则用户看到 16 币、实际只扣 3 币，按秒的模型全是倒贴。 */
+  const secs = eff.perSecondBilling ? Math.max(1, Number(inputs.duration) || 1) : 1;
+  return Math.round(base * secs * BALANCE_UNIT * 100) / 100;
 }
 
 /** 余额扣减 + 流水（事务内调用） */

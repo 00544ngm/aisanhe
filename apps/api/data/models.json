@@ -10700,6 +10700,266 @@
           "default": "1:1"
         }
       ]
+    },
+    {
+      "id": "seedance-2.0-fast-480p",
+      "name": "Seedance 2.0 Fast · 480P",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "image-to-video"
+      ],
+      "priceCredits": 2.7,
+      "perSecondBilling": true,
+      "proratesByDuration": true,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 2.7
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长",
+          "required": true,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图（需公网直链）",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "seedance-2.0-fast-720p-c2",
+      "name": "Seedance 2.0 Fast · 720P",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "image-to-video"
+      ],
+      "priceCredits": 3.24,
+      "perSecondBilling": true,
+      "proratesByDuration": true,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 3.24
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长",
+          "required": true,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图（需公网直链）",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "seedance-2.0-720p-c2",
+      "name": "Seedance 2.0 · 720P",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "image-to-video"
+      ],
+      "priceCredits": 4.14,
+      "perSecondBilling": true,
+      "proratesByDuration": true,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 4.14
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长",
+          "required": true,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图（需公网直链）",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "seedance-2.0-720p-c3",
+      "name": "Seedance 2.0 · 720P 备",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "image-to-video"
+      ],
+      "priceCredits": 4.14,
+      "perSecondBilling": true,
+      "proratesByDuration": true,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 4.14
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长",
+          "required": true,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图（需公网直链）",
+          "required": false
+        }
+      ]
     }
   ]
 }
