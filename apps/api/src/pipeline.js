@@ -180,8 +180,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function refsOf(gen) {
   try {
     const a = JSON.parse(gen.reference_urls || '[]');
-    return Array.isArray(a) ? a.filter(Boolean).map(publicRef) : [];
+    return Array.isArray(a) ? a.filter(Boolean).map((r) => {
+      const inlined = inlineRefIfLocal(r);
+      return inlined !== r ? inlined : publicRef(r);
+    }) : [];
   } catch { return []; }
+}
+
+/**
+ * 本地媒体 → base64 data URI。
+ *
+ * 为什么需要：参考图给上游时统一拼成 PUBLIC_BASE_URL + 签名，但开发环境的文件只在
+ * 本机 var/uploads 下，公网域名（默认 https://aisanhe.com）根本拿不到 —— 上游拉图失败后
+ * 会**静默忽略参考图**，于是"传了图、生成的视频却完全不按图来"，还查不出错。
+ * 这里对本地存在的图片直接内联成 data URI（火山的 image_url / OpenAI 的 image 都支持），
+ * 彻底不依赖公网可达。仅内联图片且 < 8MB，视频/音频仍走 URL（体积太大）。
+ */
+const INLINE_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+function inlineRefIfLocal(url) {
+  try {
+    const raw = String(url || '').trim();
+    if (!/^\/(?:uploads|media-cache)\/[A-Za-z0-9._-]+$/.test(raw)) return url;
+    const file = path.join(VAR_DIR, raw);
+    if (!fs.existsSync(file)) return url;
+    const st = fs.statSync(file);
+    if (!st.isFile() || st.size > 8 * 1024 * 1024) return url;
+    const ext = path.extname(file).slice(1).toLowerCase();
+    const mime = INLINE_MIME[ext];
+    if (!mime) return url;
+    return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`;
+  } catch {
+    return url;
+  }
 }
 
 /**
