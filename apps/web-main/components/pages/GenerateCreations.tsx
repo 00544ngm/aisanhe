@@ -792,6 +792,27 @@ function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => 
             {removing ? '删除中…' : '删除'}
           </button>
           {media && !isVideo && !isAudio ? (
+            /* 二次编辑：带着这张图去电商模块做编辑。
+               跳电商是预期行为；将来电商模块接入权限后，无权限的用户不显示这个按钮
+               （权限校验在电商侧做，这里先保持能跳）。 */
+            <button
+              type="button"
+              onClick={() => {
+                const absolute = new URL(media, window.location.origin).href;
+                try {
+                  window.sessionStorage.setItem('wangpai.ec.edit', JSON.stringify({ url: absolute, prompt: item.prompt || '' }));
+                } catch {
+                  /* 隐私模式下忽略，仍会进入电商页 */
+                }
+                onClose();
+                window.location.assign('/ecommerce');
+              }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: 'inherit', background: 'transparent', border: '1px solid var(--overlay-15, rgba(255,255,255,.15))', cursor: 'pointer' }}
+            >
+              二次编辑
+            </button>
+          ) : null}
+          {media && !isVideo && !isAudio ? (
             <button
               type="button"
               onClick={() => { void reuseIntoWorkspace({ imageUrl: item.referenceUrls?.[0] ?? null, prompt: item.prompt, model: item.model, ratio: item.ratio ?? undefined, quality: item.quality ?? undefined }, 'original'); }}
