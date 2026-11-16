@@ -455,11 +455,14 @@ async function callProvider(provider, gen) {
   if (style0 === 'lingjing' && /video/i.test(String(gen.output_type || ''))) return callLingjingVideo(provider, gen);
   const key = provider.credential_ref ? process.env[provider.credential_ref] : null;
   const style = String(provider.style || 'wangpai');
-  const url = style === 'openai'
+  /* 灵境的图片接口与 OpenAI 兼容（/v1/images/generations），视频才走独立的 /v1/videos。
+     所以这里不能只认 style==='openai' —— 否则 lingjing 会打到 /v1/generations，直接 404。 */
+  const openaiCompatible = style === 'openai' || style === 'lingjing';
+  const url = openaiCompatible
     ? `${provider.base_url.replace(/\/$/, '')}/images/generations`
     : `${provider.base_url.replace(/\/$/, '')}/generations`;
   const refs = refsOf(gen);
-  const body = style === 'openai'
+  const body = openaiCompatible
     ? {
       model: OPENAI_MODEL_MAP[gen.model] || gen.model, prompt: gen.prompt, n: 1, size: '1024x1024', response_format: 'url',
       ...(refs.length ? { image: refs[0] } : {}),
