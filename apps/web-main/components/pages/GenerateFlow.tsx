@@ -239,6 +239,30 @@ export function GenerateFlow({
     };
 
     const pollTimers = new Set<ReturnType<typeof setInterval>>();
+    /* 按时间估算的进度推进器。
+       为什么需要：火山等上游多数不回报中间进度（generations.progress 恒为 0），
+       幕布只能一直"呼吸"，看不出到底跑到哪了。这里拿历史平均耗时按已过时间推算，
+       220ms 推一次、最多到 95%，等真正完成时再补满 —— 观感上是一条匀速推进的扫描，
+       而不是卡在原地。 */
+    const estimateTimers = new Map<HTMLElement, number>();
+    const stopEstimate = (el: HTMLElement) => {
+      const t = estimateTimers.get(el);
+      if (t) {
+        window.clearInterval(t);
+        estimateTimers.delete(el);
+      }
+    };
+    const startEstimate = (el: HTMLElement, kind: 'video' | 'image' | 'audio') => {
+      stopEstimate(el);
+      const estMs = kind === 'video' ? 62_000 : kind === 'audio' ? 25_000 : 16_000;
+      const startedAt = Date.now();
+      const tick = () => {
+        const pct = Math.min(95, ((Date.now() - startedAt) / estMs) * 100);
+        setPhase(el, '生成中', pct);
+      };
+      tick();
+      estimateTimers.set(el, window.setInterval(tick, 220) as unknown as number);
+    };
     const _tile: HTMLElement | null = null;
 
     const makeTile = (prompt: string) => {
@@ -269,7 +293,7 @@ export function GenerateFlow({
       const indeterminate = typeof pct !== 'number' || pct <= 0;
       badge.innerHTML = `<span class="generate-active-label">${text}<i></i><i></i><i></i></span>`
         + `<span class="generate-active-track${indeterminate ? ' is-indeterminate' : ''}"><span class="generate-active-fill" style="width:${indeterminate ? 40 : Math.min(100, pct)}%"></span></span>`
-        + `<span class="generate-active-pct" style="font-variant-numeric:tabular-nums">${indeterminate ? '预计 10–20 秒' : pct + '%'}</span>`;
+        + `<span class="generate-active-pct" style="font-variant-numeric:tabular-nums">${indeterminate ? '预计 10–20 秒' : Math.round(pct) + '%'}</span>`;
       if (!existing) slot.appendChild(badge);
       /* 进度幕布：按百分比从卡片底部升起、一点点盖上来。
          原来只有一根 6px 的细条，视频动辄等十几秒，观感太弱。
@@ -281,7 +305,7 @@ export function GenerateFlow({
         badge.insertBefore(curtain, badge.firstChild);
       }
       curtain.classList.toggle('is-idle', indeterminate);
-      if (!indeterminate) curtain.style.width = `${Math.max(3, Math.min(100, pct))}%`;
+      if (!indeterminate) curtain.style.width = `${Math.max(3, Math.min(100, pct)).toFixed(2)}%`;
     };
 
     const setFailed = (el: HTMLElement, rawText: string) => {
@@ -342,9 +366,11 @@ export function GenerateFlow({
         const gen = (body?.generation ?? null) as Generation | null;
         if (!gen) return;
         if (gen.status === 'processing') {
-          setPhase(el, '生成中', gen.progress);
+          // 上游多半不回报真实进度（恒为 0）：估算推进器在跑，别用 0 把它盖回"呼吸"态
+          if (typeof gen.progress === 'number' && gen.progress > 0) setPhase(el, '生成中', gen.progress);
           return;
         }
+        stopEstimate(el);
         clearInterval(timer);
         pollTimers.delete(timer);
         if (gen.status === 'done') {
@@ -414,6 +440,8 @@ export function GenerateFlow({
           }
           const gen = body.generation as Generation;
           setPhase(el, '生成中', gen.progress ?? 0);
+          // 交给估算推进器接管（火山等上游的 progress 恒为 0）
+          startEstimate(el, kindOfModel(model));
           poll(gen.id, el);
         }
       } finally {

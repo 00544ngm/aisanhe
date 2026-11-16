@@ -730,7 +730,9 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 /* ---------- 生成中：进度幕布（按百分比从底部升起）----------
    原来的细条太弱：视频要等十几秒，用户看不出"到哪了"。
    幕布用渐变块 + 顶部亮边，高度跟进度走，transition 让推进平滑不跳。 */
-.generate-active-badge { position: relative !important; overflow: hidden; border-radius: 10px; }
+/* 不要用 !important 锁死 position：setPhase 里给 badge 设的是 inline 的 absolute + inset:0，
+   一旦被 relative 覆盖，badge 高度就只剩文字那几十像素，幕布只能盖住顶上一小条。 */
+.generate-active-badge { position: relative; overflow: hidden; border-radius: 10px; }
 /* 从左到右扫过（不是从下往上）：宽度=进度，亮边在右缘，像一条正在推过去的扫描线 */
 .generate-active-curtain {
   position: absolute;
@@ -738,12 +740,27 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   top: 0;
   bottom: 0;
   width: 0;
-  background: linear-gradient(90deg, rgba(255, 88, 174, .10), rgba(255, 88, 174, .34));
-  border-right: 2px solid rgba(255, 88, 174, .9);
-  box-shadow: 8px 0 22px rgba(255, 88, 174, .22);
-  transition: width .55s cubic-bezier(.22, 1, .36, 1);
+  /* 整块铺满、像被"拉开"一样盖住卡片：左侧最实、越靠右越透。
+     不是一条细线在扫，而是已经覆盖过的区域整片都在。 */
+  background: linear-gradient(90deg, rgba(255, 88, 174, .46) 0%, rgba(255, 88, 174, .30) 70%, rgba(255, 88, 174, .16) 100%);
+  backdrop-filter: blur(1.5px) saturate(1.08);
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.08);
+  box-shadow: inset -18px 0 24px -18px rgba(255, 88, 174, .85);
+  /* 220ms 推一次 + 线性过渡 = 匀速推进，不会一跳一跳 */
+  transition: width .25s linear;
   pointer-events: none;
   z-index: 0;
+}
+/* 推进边：一条竖直光带，模糊一点，像纱被拨开的边沿 */
+.generate-active-curtain::after {
+  content: '';
+  position: absolute;
+  right: -10px;
+  top: 0;
+  bottom: 0;
+  width: 26px;
+  background: linear-gradient(90deg, rgba(255, 88, 174, .85), rgba(255, 88, 174, 0));
+  filter: blur(3px);
 }
 /* 文字/细条/百分比浮在幕布之上 */
 .generate-active-badge > *:not(.generate-active-curtain) { position: relative; z-index: 1; }
