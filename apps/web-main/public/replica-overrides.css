@@ -1063,3 +1063,136 @@ html[data-theme='dark'] [data-role='user'] [data-chat-bubble="1"] {
   background: color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, var(--bg-elevated, #1e1e1e)) !important;
   border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 35%, transparent) !important;
 }
+/* ===== 登录页：左表单 + 右视频 =====
+   原先是一个居中的单列卡片，背景贴了张静态 poster。改成左右分栏：
+   左栏深色面板放表单，右栏播首页那段 hero-1 视频，只做视觉不承载信息。 */
+.login-split {
+  display: grid;
+  grid-template-columns: minmax(420px, 46%) 1fr;
+  min-height: 100vh;
+  background: #08090b;
+  color: #e8eaee;
+}
+
+/* ---- 左栏 ---- */
+.login-split__pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 32px 20px;
+  background: #0a0b0d;
+  border-right: 1px solid rgba(255, 255, 255, .07);
+}
+.login-split__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 6px 10px 6px 6px;
+  margin-left: -6px;
+  border-radius: 8px;
+  color: rgba(232, 234, 238, .62);
+  font-size: 13px;
+  text-decoration: none;
+  transition: background-color .12s ease, color .12s ease;
+}
+.login-split__back:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+
+.login-split__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 388px;
+  margin: 0 auto;
+  padding: 24px 0 32px;
+}
+
+.login-split__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  margin-bottom: 26px;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-decoration: none;
+}
+.login-split__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #ff58ae, #8b5cf6);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.login-split__intro h1 {
+  margin: 0 0 6px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.login-split__intro p {
+  margin: 0 0 22px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: rgba(232, 234, 238, .55);
+}
+.login-split__legal {
+  margin-top: 18px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: rgba(232, 234, 238, .42);
+}
+.login-split__legal a { color: rgba(232, 234, 238, .78); text-decoration: underline; }
+.login-split__foot {
+  text-align: center;
+  font-size: 11.5px;
+  color: rgba(232, 234, 238, .3);
+}
+
+/* ---- 右栏：视频 ---- */
+.login-split__visual {
+  position: relative;
+  overflow: hidden;
+  background: #06070a;
+}
+.login-split__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 右侧压暗一点，避免视频太亮抢左侧表单的注意力 */
+.login-split__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(10, 11, 13, .92) 0%, rgba(10, 11, 13, .35) 26%, rgba(10, 11, 13, .12) 100%),
+    linear-gradient(0deg, rgba(6, 7, 10, .55), transparent 42%);
+  pointer-events: none;
+}
+
+/* 表单在深色面板里统一成深色输入框 */
+.login-split input,
+.login-split textarea {
+  background: rgba(255, 255, 255, .05) !important;
+  border-color: rgba(255, 255, 255, .12) !important;
+  color: #e8eaee !important;
+}
+.login-split input::placeholder { color: rgba(232, 234, 238, .32) !important; }
+
+/* 窄屏：视频没意义还费流量，直接收起右栏 */
+@media (max-width: 860px) {
+  .login-split { grid-template-columns: 1fr; }
+  .login-split__visual { display: none; }
+  .login-split__pane { border-right: 0; }
+}

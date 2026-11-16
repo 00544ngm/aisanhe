@@ -8,10 +8,10 @@ import { resolveSession } from '@/lib/server-data';
 /**
  * /login —— 独立登录页（无应用壳）
  *
- * 与改造前的区别：
- *   1. 从 `(app)` 分组挪到 `(auth)` 分组，不再渲染 AppFrame 的侧边栏/顶栏；
- *   2. 不再挂 `LoginContent`（那是"登录态下抓的线上工作台 DOM"，对匿名访客是错的背景）；
- *   3. 登录表单居中成卡片，而不是浮在右下角的浮层。
+ * 布局：左右分栏
+ *   左：深色面板，返回链接 + 品牌 + 表单 + 条款
+ *   右：首页同款视频（hero-1）当背景，弱化遮罩，纯视觉
+ * 窄屏（<860px）隐藏右栏，只留表单 —— 视频在手机上既费流量又没意义。
  *
  * 已登录访客仍然直接送工作台（与线上一致）。
  * 强制动态渲染 + `Cache-Control: no-store`（见 next.config.mjs），避免登录页 HTML 被缓存。
@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: '登录 · SanHe AI',
-  description: '登录或注册SanHe AI账号。',
+  description: '登录或注册 SanHe AI 账号。',
   robots: { index: false, follow: false },
 };
 
@@ -30,69 +30,53 @@ export default async function LoginPage() {
   if (session.user) redirect('/workspace');
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 22,
-        padding: '48px 20px',
-        background:
-          'linear-gradient(180deg, rgba(10,12,10,.72), rgba(10,12,10,.86)), url(/media/hero/hero-1-poster.webp) center/cover no-repeat, var(--bg-base, #0b0b0f)',
-        color: 'var(--text-primary, #e6e6e6)',
-      }}
-    >
-      <Link
-        href="/"
-        aria-label="返回首页"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 10,
-          textDecoration: 'none',
-          color: 'inherit',
-          fontSize: 20,
-          fontWeight: 700,
-          letterSpacing: '.5px',
-        }}
-      >
-        <span
-          aria-hidden="true"
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: 9,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--accent-pink, #ff58ae)',
-            color: '#fff',
-            fontSize: 15,
-            fontWeight: 800,
-          }}
-        >
-          三
-        </span>
-        SanHe AI
-      </Link>
-
-      <div style={{ textAlign: 'center', lineHeight: 1.6 }}>
-        <div style={{ fontSize: 20, fontWeight: 600 }}>登录后开始创作</div>
-        <div style={{ fontSize: 13, opacity: 0.6, marginTop: 4 }}>
-          一句话生成视频与图片，作品和记录都留在同一个工作台
-        </div>
-      </div>
-
-      <LoginForm variant="page" />
-
-      <div style={{ fontSize: 12, opacity: 0.5 }}>
-        继续即表示同意本站服务条款与隐私政策 ·{' '}
-        <Link href="/" style={{ color: 'inherit', textDecoration: 'underline' }}>
-          先随便逛逛
+    <main className="login-split">
+      {/* ---------------- 左：表单 ---------------- */}
+      <section className="login-split__pane">
+        <Link href="/" className="login-split__back" aria-label="返回首页">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          返回首页
         </Link>
-      </div>
+
+        <div className="login-split__body">
+          {/* 品牌：固定 SANHE AI。这里以前是抓取站点留下的名字，容易串到别的品牌上。 */}
+          <Link href="/" className="login-split__brand" aria-label="SanHe AI 首页">
+            <span className="login-split__mark" aria-hidden="true">三</span>
+            <span>SANHE AI</span>
+          </Link>
+
+          <div className="login-split__intro">
+            <h1>登录后开始创作</h1>
+            <p>一句话生成视频与图片，作品和记录都留在同一个工作台</p>
+          </div>
+
+          <LoginForm variant="page" />
+
+          <div className="login-split__legal">
+            继续即表示同意本站服务条款与隐私政策 ·{' '}
+            <Link href="/">先随便逛逛</Link>
+          </div>
+        </div>
+
+        <div className="login-split__foot">© 2025-2026 SANHE AI · 保留所有权利</div>
+      </section>
+
+      {/* ---------------- 右：视频 ---------------- */}
+      <aside className="login-split__visual" aria-hidden="true">
+        <video
+          className="login-split__video"
+          src="/api/landing-video/hero-1?inline=1"
+          poster="/media/hero/hero-1-poster.webp"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+        />
+        <span className="login-split__veil" />
+      </aside>
     </main>
   );
 }
