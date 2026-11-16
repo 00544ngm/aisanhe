@@ -341,7 +341,29 @@ export function GenerateFlow({
       }
     };
 
-    const setFailed = (el: HTMLElement, rawText: string) => {
+    /* 失败原因分类 → 下一步该干什么。
+       所有失败都显示同一句话，用户不知道能做什么：
+       欠费/auth 类换个模型可能就行；参数类要改提示词；限流/超时等一会儿再来。 */
+    const failHint = (kind?: string | null) => {
+      switch (String(kind || '')) {
+        case 'account':
+        case 'auth':
+          return '换个模型试试，或联系客服';
+        case 'bad_request':
+        case 'content':
+          return '调整提示词或参数后重试';
+        case 'rate_limit':
+        case 'no_capacity':
+          return '当前排队较多，稍等片刻再试';
+        case 'timeout':
+        case 'upstream':
+          return '上游响应超时，可稍后重试';
+        default:
+          return '可以重试，或换个模型';
+      }
+    };
+
+    const setFailed = (el: HTMLElement, rawText: string, kind?: string | null) => {
       const slot = el.querySelector<HTMLElement>('[data-slot="media"]');
       if (!slot) return;
       /* 上游原始报错不能直接印给用户：
@@ -378,6 +400,11 @@ export function GenerateFlow({
           const err = document.createElement('p');
           err.className = 'generate-active-err';
           err.textContent = text;
+          // 后面跟一句「下一步能做什么」，按 error_kind 区分
+          const hint = document.createElement('span');
+          hint.className = 'generate-active-hint';
+          hint.textContent = ` · ${failHint(kind)}`;
+          err.appendChild(hint);
           badge.appendChild(err);
         }
         card?.classList.remove('is-pending');
@@ -450,7 +477,7 @@ export function GenerateFlow({
              于是轮询到失败后卡片看着还在跑，还印着上游 JSON 原文，
              必须刷新页面才变成失败态（刷新走的是作品列表那条正常渲染路径）。
              失败就走 setFailed：换成失败样式 + errorText 过滤后的用户文案。 */
-          setFailed(el, gen.errorMessage ?? gen.error ?? '');
+          setFailed(el, gen.errorMessage ?? gen.error ?? '', (gen as any).errorKind);
           setState((s) => ({ ...s, phase: 'failed', error: gen.error }));
         }
       }, 1000);

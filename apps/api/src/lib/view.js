@@ -15,6 +15,9 @@ export function genOf(g) {
   return {
     id: g.id, type: g.type, model: g.model, prompt: g.prompt, status: g.status, error: g.error,
     progress: g.progress, resultUrl: signMediaUrl(g.result_url), resultUrls: g.result_urls, thumbUrl: signMediaUrl(g.thumb_url),
+    /* 失败原因分类：前端据此给「换个模型 / 改提示词 / 稍后重试」的不同建议，
+       否则所有失败都显示同一句话，用户不知道下一步该干什么。 */
+    errorKind: g.error_kind ?? null,
     outputType: g.output_type, ratio: g.ratio, quality: g.quality, duration: g.duration,
     cost: g.cost_credits, projectId: g.project_id, createdAt: g.created_at,
     completedAt: g.completed_at, updatedAt: g.updated_at, deletedAt: g.deleted_at,
