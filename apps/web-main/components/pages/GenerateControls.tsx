@@ -191,8 +191,20 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       let filterKind = '';
       let sortMode = '';
 
+      /* 弹窗跟着「滚动 / 窗口尺寸变化」关闭，避免它跟页面内容脱节。
+         但有两种情况不能关：
+           1) 滚动发生在弹窗内部（用户在翻列表）
+           2) 刚点过筛选下拉 —— 筛完列表会从几十行变几行，页面高度骤降会触发一次
+              window 级 scroll，以前就被这个误判成"页面滚了"，于是选中一个筛选项
+              整个模型弹窗直接消失。
+         用一个短时间窗忽略这种"由我们自己的 DOM 变化引起的滚动"。 */
+      let ignoreScrollUntil = 0;
       const onViewportChange = (event: Event) => {
-        if (panel && event.type === 'scroll' && panel.contains(event.target as Node)) return;
+        if (event.type === 'scroll') {
+          if (Date.now() < ignoreScrollUntil) return;
+          if (document.querySelector('.mp-filter-panel')) return;   // 筛选面板开着时别关
+          if (panel && panel.contains(event.target as Node)) return;
+        }
         close();
       };
       let tip: HTMLDivElement | null = null;
@@ -215,7 +227,13 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       };
       /* 自定义筛选下拉的关闭器：弹窗关闭时要一并收掉，否则会残留在 body 上 */
       const filterClosers: Array<() => void> = [];
+      /* 选完筛选项的一小段时间内，拒绝任何来源的 close()。
+         原因：选中筛选项会重建列表（几十行 → 几行），页面高度骤降会触发 scroll、
+         间接触发过几次"点外部就关"。调用栈在压缩后不可靠，与其逐个堵，
+         不如在这里加一道时间窗守卫 —— 300ms 足够让这一轮事件走完。 */
+      let suppressCloseUntil = 0;
       const close = (restoreFocus = false) => {
+        if (Date.now() < suppressCloseUntil) return;
         hideTip();
         filterClosers.forEach((fn) => fn());
         const hadFocus = Boolean(panel && panel.contains(document.activeElement));
@@ -232,6 +250,8 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         if (restoreFocus || hadFocus) button.focus({ preventScroll: true });
       };
       const renderRows = () => {
+        // 重建列表会改变页面高度、触发一次 window scroll，先屏蔽掉，避免误关弹窗
+        ignoreScrollUntil = Date.now() + 400;
         if (!panel) return;
         // 目录里的 capabilities 是 text-to-image / images-to-image / mixed-to-video 这类技术标签，
         // 悬停时翻成中文看一眼就懂
@@ -309,7 +329,13 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         if (panel) { close(); return; }
         backdrop = document.createElement('div');
         backdrop.className = 'mp-backdrop';
-        backdrop.addEventListener('click', () => close());
+        /* 点遮罩关闭弹窗 —— 但筛选下拉面板是浮在 body 上的独立层，
+           点它里面的选项时不能算"点了遮罩"，否则选一个筛选项整个弹窗就没了。 */
+        backdrop.addEventListener('click', (event) => {
+          const t = event.target as Element | null;
+          if (t && typeof t.closest === 'function' && t.closest('.mp-filter-panel')) return;
+          close();
+        });
         document.body.appendChild(backdrop);
 
         panel = document.createElement('div');
@@ -395,6 +421,7 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
               row.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
+                suppressCloseUntil = Date.now() + 300;   // 见 close() 里的守卫说明
                 value = it.value;
                 renderLabel();
                 closeMenu();
@@ -402,11 +429,19 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
               });
               panelEl.appendChild(row);
             }
-            document.body.appendChild(panelEl);
+            /* 关键：面板挂进模型弹窗内部，而不是 document.body。
+               挂 body 时它是独立的一层，点击选项的后续事件容易和遮罩/滚动监听打架
+               （现象就是"选一个筛选项，整个模型弹窗消失"）。
+               放进弹窗内部后，事件天然被弹窗吞掉，层级也简单了。 */
+            const host = panel;
+            if (!host) return;
+            host.appendChild(panelEl);
             const r = btn.getBoundingClientRect();
+            const pr = host.getBoundingClientRect();
             const w = panelEl.getBoundingClientRect().width;
-            panelEl.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
-            panelEl.style.top = `${Math.round(r.bottom + 6)}px`;
+            panelEl.style.position = 'absolute';
+            panelEl.style.left = `${Math.max(8, Math.min(r.left - pr.left, pr.width - w - 8))}px`;
+            panelEl.style.top = `${Math.round(r.bottom - pr.top + 6)}px`;
             btn.setAttribute('aria-expanded', 'true');
             document.addEventListener('mousedown', onDocDown, true);
             document.addEventListener('keydown', onEsc, true);
