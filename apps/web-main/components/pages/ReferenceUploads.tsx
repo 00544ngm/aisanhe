@@ -78,8 +78,55 @@ export function ReferenceUploads() {
     };
 
     /** 浏览器端先压到 1600px、JPEG 0.86，手机上动辄 5MB 的原图不必原样上传 */
+    const UPLOADABLE = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+    // 这些扩展名后端不认（魔数嗅探会 415），必须先转成 JPEG。
+    // 注意不能只看 file.type：部分系统给 .heic 的 type 是空字符串，只看 type 会漏过去。
+    const CONVERT_EXT = ['heic', 'heif', 'avif', 'bmp', 'tif', 'tiff', 'jfif'];
     const compress = async (file: File): Promise<File> => {
-      if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
+      const extOf = ((file.name || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || '';
+      const isConvertExt = CONVERT_EXT.includes(extOf);
+      // 完全不是图片（视频/音频）→ 原样上传，走后端视频/音频分支
+      if (!file.type.startsWith('image/') && !isConvertExt) return file;
+      if (file.type === 'image/gif') return file;
+
+      const needsConvert = isConvertExt || !UPLOADABLE.includes(file.type);
+
+      /* 相册里选出来的 HEIC / AVIF / BMP / TIFF：后端只收 png/jpg/webp/gif 的魔数，
+         直接传必然 415「unsupported mime type」。这里先用浏览器解码再转成 JPEG：
+           - Safari 能解 HEIC、Chrome 能解 AVIF → 转码成功，用户无感
+           - Chrome 解不了 HEIC → 明确告诉用户换 JPG/PNG，而不是丢一句 HTTP 415 */
+      const toJpeg = async (bitmap: ImageBitmap, quality: number) => {
+        const edge = Math.max(bitmap.width, bitmap.height);
+        const scale = Math.min(1, 1600 / edge);
+        const w = Math.max(1, Math.round(bitmap.width * scale));
+        const h = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        // 透明底（PNG/AVIF 常见）铺白，否则转 JPEG 会变黑
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        return blob ? new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : null;
+      };
+
+      if (needsConvert) {
+        let bitmap: ImageBitmap | null = null;
+        try {
+          bitmap = await createImageBitmap(file);
+          const out = await toJpeg(bitmap, 0.92);
+          if (out) return out;
+        } catch {
+          throw new Error(`这个格式（${file.type || '未知'}）浏览器解不了，请先转成 JPG 或 PNG 再上传`);
+        } finally {
+          bitmap?.close?.();
+        }
+        throw new Error('图片转码失败，请换一张 JPG/PNG 试试');
+      }
+
       try {
         const bitmap = await createImageBitmap(file);
         const edge = Math.max(bitmap.width, bitmap.height);
@@ -88,18 +135,10 @@ export function ReferenceUploads() {
           bitmap.close?.();
           return file;
         }
-        const w = Math.max(1, Math.round(bitmap.width * scale));
-        const h = Math.max(1, Math.round(bitmap.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) { bitmap.close?.(); return file; }
-        ctx.drawImage(bitmap, 0, 0, w, h);
+        const out = await toJpeg(bitmap, 0.86);
         bitmap.close?.();
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
-        if (!blob || blob.size >= file.size) return file;
-        return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+        if (!out || out.size >= file.size) return file;
+        return out;
       } catch {
         return file;
       }
