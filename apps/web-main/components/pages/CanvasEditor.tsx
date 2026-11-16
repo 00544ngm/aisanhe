@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaThumb } from '@/components/pages/MediaThumb';
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -1825,7 +1826,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                                   onClick={() => addAssetToCanvas(u)}
                                 >
                                   <span className="canvas-media-preview">
-                                    <img alt={`素材预览：${u.name}`} loading="lazy" src={u.url} />
+                                    {/* 素材库里也有视频，<img src=".mp4"> 只会白块，按 mime 分流 */}
+                                    <MediaThumb alt={`素材预览：${u.name}`} src={u.url} kind={u.mime} hoverPlay={false} />
                                   </span>
                                   <span className="canvas-library__add" aria-hidden="true">
                                     <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

@@ -4,6 +4,7 @@ import { useModelLabel } from '@/lib/model-labels';
 import * as React from 'react';
 import raw from '@/data/assets-items.json';
 import { MosaicImage } from '@/components/ui/MosaicImage';
+import { MediaThumb } from '@/components/pages/MediaThumb';
 
 /**
  * 我的素材 grid (`/assets`) with filter, search and pagination.
@@ -248,7 +249,8 @@ function AssetCard({ item }: { item: Item }) {
     <div data-asset-card={item.id} data-asset-kind={item.kind} data-asset-title={item.title} data-asset-model={item.model} data-asset-media={item.media} data-asset-video={item.video || ""} data-asset-date={item.date || ""} data-asset-expiry={item.expiry || ""} data-asset-favourite={item.favourite ? "1" : "0"} data-asset-prompt={item.prompt || ""} data-asset-task-id={item.taskId || ""} data-asset-format={item.format || (item.kind === "Video" ? "MP4" : item.kind === "Image" ? "PNG" : "")} className="assets-card AssetsGallery_card__ZPN_D" style={{ opacity: 1, transform: 'none', transition: 'opacity 0.45s, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.2s' }}>
       <div className="assets-card-media AssetsGallery_cover__ujldG">
         {}
-        <MosaicImage alt={item.title} src={item.media} />
+        {/* 视频的 media 是 .mp4，塞进 <img> 只会得到一块空白 —— 交给 MediaThumb 按 kind 分流 */}
+        <MediaThumb alt={item.title} src={item.media} kind={item.kind} />
         <span className="assets-card-type-badge">
           <svg xmlns="http://www.w3.org/2000/svg" width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-image" aria-hidden="true">
             <rect width={18} height={18} x="3" y="3" rx="2" ry="2"></rect>
