@@ -111,20 +111,34 @@ export function ApiKeysInteractive() {
   }, [router]);
 
   React.useEffect(() => {
-    const root = document.querySelector<HTMLElement>('.page_createKey__0nYtE');
-    if (!root || root.dataset.wired === '1') return;
+    /* 原来用 .page_createKey__0nYtE 这种 CSS Modules 哈希类名当锚点 —
+       哈希随构建变、类名一换整段就 return，表现就是「创建 API Key」点了没反应。
+       改成从 aria-controls 这个语义属性反找容器，稳定得多；哈希选择器只留作兜底。 */
+    const trigger0 =
+      document.querySelector<HTMLButtonElement>('button[aria-controls="create-api-key-form"]')
+      ?? document.querySelector<HTMLButtonElement>('[class*=createKey] button');
+    if (!trigger0) return;
+    const root = trigger0.closest<HTMLElement>('[class*=createKey]') ?? trigger0.parentElement ?? document.body;
+    if (root.dataset.wired === '1') return;
     root.dataset.wired = '1';
 
-    const trigger = root.querySelector<HTMLButtonElement>('button[aria-controls="create-api-key-form"]');
-    const form = root.querySelector<HTMLFormElement>('#create-api-key-form');
-    const input = form?.querySelector<HTMLInputElement>('input.page_input__cnOsN');
-    const submit = form?.querySelector<HTMLButtonElement>('button.page_primary__FWZy7');
+    const trigger = trigger0;
+    const form =
+      root.querySelector<HTMLFormElement>('#create-api-key-form')
+      ?? (document.getElementById('create-api-key-form') as HTMLFormElement | null);
+    const input = form?.querySelector<HTMLInputElement>('input:not([type=hidden]):not([type=checkbox])');
+    const submit =
+      form?.querySelector<HTMLButtonElement>('button[type="submit"]')
+      ?? Array.from(form?.querySelectorAll<HTMLButtonElement>('button') ?? []).find((btn) =>
+        /创建|生成|确定|保存/.test(btn.textContent ?? ''),
+      );
     const cancel = Array.from(form?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
       (btn) => btn !== submit,
     );
-    const table = document.querySelector<HTMLTableSectionElement>('table.page_keyTable__amlrE tbody');
-    const count = document.querySelector<HTMLElement>('.page_count__sOfnH');
-    const template = table?.querySelector<HTMLTableRowElement>('tr.page_keyRow__5HF_t');
+    // 这几个是纯展示元素，拿不到就用空处理，不要因为找不到整段 return（那会让按钮彻底失效）
+    const table = document.querySelector<HTMLTableSectionElement>('table tbody');
+    const count = document.querySelector<HTMLElement>('[class*=count]');
+    const template = table?.querySelector<HTMLTableRowElement>('tr');
 
     if (!form || !trigger) return;
 

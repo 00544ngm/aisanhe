@@ -29,6 +29,26 @@ export function AdminContactDock() {
   const [data, setData] = React.useState<ContactSettings | null>(null);
   const [expanded, setExpanded] = React.useState(false);
   const [wechatOpen, setWechatOpen] = React.useState(false);
+
+  /* Next.js 开发模式会往 body 里插一个空的 <nextjs-portal>（0x0、无内容），
+     它的 pointer-events 是 auto，正好压在右下角悬浮球的位置上，
+     真实鼠标点击全被它接走 —— 表现就是"客服按钮怎么点都没反应"。
+     CSS 选不中它的 shadow 宿主，只能在 JS 里贴个内联样式。
+     生产构建没有这个元素，跑不到这段。 */
+  React.useEffect(() => {
+    const neutralize = () => {
+      document.querySelectorAll('nextjs-portal').forEach((el) => {
+        const node = el as HTMLElement;
+        const shadowEmpty = !node.shadowRoot || node.shadowRoot.childNodes.length === 0;
+        if (!node.textContent?.trim() && shadowEmpty) {
+          node.style.pointerEvents = 'none';
+        }
+      });
+    };
+    neutralize();
+    const timer = window.setInterval(neutralize, 1500);
+    return () => window.clearInterval(timer);
+  }, []);
   const [telegramOpen, setTelegramOpen] = React.useState(false);
   const [chatOpen, setChatOpen] = React.useState(false);
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
@@ -238,7 +258,14 @@ export function AdminContactDock() {
           onPointerUp={onDragEnd}
           onPointerCancel={onDragEnd}
           onClick={(event) => {
-            if (dragRef.current?.moved) {
+            /* 原来只靠 dragRef.current?.moved 判断"这次是不是拖拽"——
+               只要 dragRef 里残留了上一次的 moved=true（比如 pointerdown 没触发、
+               或 onDragEnd 的 0ms 重置还没执行），这一次点击就会被当成拖拽吞掉，
+               表现就是悬浮球怎么点都不展开。
+               改成：先读一次、**立刻清空**，再决定要不要展开。 */
+            const wasDrag = dragRef.current?.moved === true;
+            dragRef.current = null;
+            if (wasDrag) {
               event.preventDefault();
               return;
             }

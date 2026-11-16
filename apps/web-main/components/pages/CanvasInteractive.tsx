@@ -197,7 +197,10 @@ export function CanvasInteractive() {
   }
 
   // ---------------- 新建空间 ----------------
-    const newBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) => {
+    /* 注意用 filter 拿全部、不要用 find 拿第一个：
+       页面上既有顶部「新建/新空间」，也有展示区的「空白画布」大按钮，
+       find 只会给第一个绑定事件，剩下那个点了完全没反应（实测就是这个问题）。 */
+    const newBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).filter((b) => {
       const t = (b.textContent ?? '').trim();
       const a = b.getAttribute('aria-label') ?? '';
       // 线上按钮文案是「新空间」，早期只匹配了「新建」导致点了没反应
@@ -221,7 +224,7 @@ export function CanvasInteractive() {
         await notify(`新建失败：${err?.message || err}`);
       }
     };
-    newBtn?.addEventListener('click', onNew);
+    newBtns.forEach((btn) => btn.addEventListener('click', onNew));
 
     document.addEventListener('click', onFavClick, true);
     document.addEventListener('click', onMoreClick, true);
@@ -245,7 +248,7 @@ export function CanvasInteractive() {
       document.removeEventListener('click', onTagsClick, true);
       document.removeEventListener('click', onQuickGenerate, true);
       document.removeEventListener('click', onAnyClick);
-      newBtn?.removeEventListener('click', onNew);
+      newBtns.forEach((btn) => btn.removeEventListener('click', onNew));
       closeMenu();
     };
   }, [router]);

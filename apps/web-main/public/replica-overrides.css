@@ -1010,3 +1010,10 @@ html[data-theme='dark'] .chat-composer [role='dialog'] button:hover,
 html[data-theme='dark'] .chat-main [role='dialog'] button:hover {
   background: rgba(255, 255, 255, .07) !important;
 }
+/* ---------- Next.js dev 注入的 <nextjs-portal> 空壳会吃掉点击 ----------
+   开发模式下 Next 会往 body 里塞一个 0x0、内容为空的 <nextjs-portal>，
+   但它 pointer-events 是 auto，正好压在右下角客服悬浮球的位置上，
+   于是真实鼠标点击全被它接走 —— 表现就是"客服按钮怎么点都没反应"。
+   让空壳不接收事件，同时保留它内部的 dev overlay 可交互。 */
+/* 它对 nextjs-portal 无效（shadow DOM 宿主），所以改成把悬浮球抬到它上面 */
+.AdminContactDock_toggle__VBsBz { z-index: 2147483000 !important; }
