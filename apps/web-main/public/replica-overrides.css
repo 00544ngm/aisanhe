@@ -674,18 +674,33 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 .mp-picker-modal::before{content:none!important}
 
 /* 模型弹窗：筛选下拉 */
+/* 模型弹窗里的筛选下拉。
+   原来只给了背景色/圆角，但没去掉浏览器的原生外观（appearance），
+   也没声明 color-scheme —— 展开时是系统白底下拉列表，在深色界面里非常突兀。
+   这里：去原生外观 + 自绘箭头 + color-scheme:dark 让展开的选项也是深色。 */
 .mp-modal-filter{
   flex:none;
-  padding:6px 10px;
+  appearance:none;
+  -webkit-appearance:none;
+  padding:6px 26px 6px 11px;
   border-radius:999px;
   border:1px solid rgba(255,255,255,.14);
-  background:rgba(255,255,255,.04);
-  color:inherit;
+  background-color:rgba(255,255,255,.04);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a8adb8' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 10px center;
+  background-size:10px 6px;
+  color:var(--text-primary,#ececef);
   font-size:12px;
+  line-height:1.4;
   cursor:pointer;
   outline:none;
+  color-scheme:dark;
+  transition:border-color .15s ease, background-color .15s ease;
 }
-.mp-modal-filter:hover{border-color:rgba(255,255,255,.28)}
+.mp-modal-filter:hover{border-color:rgba(255,255,255,.28);background-color:rgba(255,255,255,.07)}
+.mp-modal-filter:focus-visible{border-color:#ff58ae;box-shadow:0 0 0 3px rgba(255,88,174,.18)}
+.mp-modal-filter option{background:#1a1a1f;color:#ececef}
 .mp-modal-head{flex-wrap:nowrap;overflow:hidden}
 .mp-modal-head .mp-modal-search{min-width:120px}
 
@@ -773,3 +788,22 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
 @media (prefers-reduced-motion: reduce) {
   .generate-active-curtain.is-idle { animation: none; }
 }
+/* ---------- 生成页的时长 / 比例 / 清晰度下拉（原生 select）----------
+   这三处 .mp-trigger 一直用浏览器默认外观：系统白底下拉列表 + 系统箭头，
+   在深色界面里非常跳。统一去掉原生外观、换成自绘箭头，并声明 color-scheme:dark
+   让展开后的选项也跟着深色。 */
+select.mp-trigger {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a8adb8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 9px center !important;
+  background-size: 9px 6px !important;
+  padding-right: 24px !important;
+  color-scheme: dark;
+  cursor: pointer;
+}
+select.mp-trigger:hover { border-color: rgba(255, 255, 255, .28); }
+select.mp-trigger:focus-visible { outline: none; border-color: #ff58ae; box-shadow: 0 0 0 3px rgba(255, 88, 174, .18); }
+select.mp-trigger option { background: #1a1a1f; color: #ececef; }
