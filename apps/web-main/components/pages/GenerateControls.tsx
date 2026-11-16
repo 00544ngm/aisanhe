@@ -439,9 +439,15 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
             const r = btn.getBoundingClientRect();
             const pr = host.getBoundingClientRect();
             const w = panelEl.getBoundingClientRect().width;
+            const h = panelEl.getBoundingClientRect().height;
             panelEl.style.position = 'absolute';
             panelEl.style.left = `${Math.max(8, Math.min(r.left - pr.left, pr.width - w - 8))}px`;
-            panelEl.style.top = `${Math.round(r.bottom - pr.top + 6)}px`;
+            /* 弹窗容器是 overflow:hidden，向下展开超出就会被裁掉。
+               下方空间不够时改成向上翻，盖住按钮上方。 */
+            const spaceBelow = pr.bottom - r.bottom;
+            panelEl.style.top = spaceBelow < h + 12
+              ? `${Math.round(Math.max(8, r.top - pr.top - h - 6))}px`
+              : `${Math.round(r.bottom - pr.top + 6)}px`;
             btn.setAttribute('aria-expanded', 'true');
             document.addEventListener('mousedown', onDocDown, true);
             document.addEventListener('keydown', onEsc, true);
