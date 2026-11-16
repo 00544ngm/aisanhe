@@ -44,23 +44,104 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         return modelKind === kind;
       });
     };
-    const makeSelect = (host: HTMLElement, label: string, onChange: (value: string) => void) => {
-      const select = document.createElement('select');
-      select.className = 'mp-trigger';
-      select.setAttribute('aria-label', label);
-      select.style.cssText = 'min-height:36px;padding:0 10px;border:1px solid var(--border,#444);border-radius:8px;background:var(--bg-card,#181818);color:inherit;max-width:100%';
-      host.replaceChildren(select);
-      select.addEventListener('change', () => onChange(select.value));
-      return select;
+    /* 生成页的时长 / 画幅 / 清晰度下拉。
+       同样不能用原生 <select>：Chrome on Windows 会忽略 option 样式，
+       展开一律是系统浅色列表。这里用 button + 绝对定位面板，和模型弹窗的筛选同一套做法。 */
+    type CustomSelect = {
+      el: HTMLButtonElement;
+      setOptions: (options: Array<{ label: string; value: string }>, value: string) => void;
+      getValue: () => string;
     };
-    const setOptions = (select: HTMLSelectElement, options: Array<{ label: string; value: string; price?: string }>, value: string) => {
-      const rendered = options.map((option) => ({ label: option.price ? `${option.price} · ${option.label}` : option.label, value: option.value }));
-      const signature = JSON.stringify(rendered);
-      if (select.dataset.signature !== signature) {
-        select.replaceChildren(...rendered.map((option) => new Option(option.label, option.value, false, option.value === value)));
-        select.dataset.signature = signature;
+    const makeSelect = (host: HTMLElement, label: string, onChange: (value: string) => void): CustomSelect => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mp-trigger mp-trigger-custom';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('aria-haspopup', 'listbox');
+      btn.setAttribute('aria-expanded', 'false');
+      const valueEl = document.createElement('span');
+      valueEl.className = 'mp-trigger-value';
+      const caret = document.createElement('span');
+      caret.className = 'mp-filter-caret';
+      caret.setAttribute('aria-hidden', 'true');
+      btn.append(valueEl, caret);
+      host.replaceChildren(btn);
+
+      let value = '';
+      let items: Array<{ label: string; value: string }> = [];
+      let panelEl: HTMLDivElement | null = null;
+
+      const renderValue = () => {
+        const hit = items.find((i) => i.value === value);
+        valueEl.textContent = hit ? hit.label : (items[0]?.label ?? '');
+      };
+      const onDocDown = (event: MouseEvent) => {
+        const t = event.target as Node | null;
+        if (panelEl && t && !panelEl.contains(t) && !btn.contains(t)) closeMenu();
+      };
+      const onEsc = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') { event.stopPropagation(); closeMenu(); }
+      };
+      function closeMenu() {
+        panelEl?.remove();
+        panelEl = null;
+        btn.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('mousedown', onDocDown, true);
+        document.removeEventListener('keydown', onEsc, true);
       }
-      select.value = value;
+      const openMenu = () => {
+        if (panelEl) { closeMenu(); return; }
+        panelEl = document.createElement('div');
+        panelEl.className = 'mp-filter-panel';
+        panelEl.setAttribute('role', 'listbox');
+        for (const it of items) {
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'mp-filter-row' + (it.value === value ? ' is-active' : '');
+          row.setAttribute('role', 'option');
+          row.setAttribute('aria-selected', it.value === value ? 'true' : 'false');
+          row.textContent = it.label;
+          row.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            value = it.value;
+            renderValue();
+            closeMenu();
+            onChange(value);
+          });
+          panelEl.appendChild(row);
+        }
+        document.body.appendChild(panelEl);
+        const r = btn.getBoundingClientRect();
+        const w = panelEl.getBoundingClientRect().width;
+        // 空间不够就往上翻，别被视口底部裁掉
+        const below = window.innerHeight - r.bottom;
+        const h = panelEl.getBoundingClientRect().height;
+        panelEl.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+        panelEl.style.top = below < h + 12 ? `${Math.round(Math.max(8, r.top - h - 6))}px` : `${Math.round(r.bottom + 6)}px`;
+        btn.setAttribute('aria-expanded', 'true');
+        document.addEventListener('mousedown', onDocDown, true);
+        document.addEventListener('keydown', onEsc, true);
+      };
+      btn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openMenu();
+      });
+
+      return {
+        el: btn,
+        setOptions: (options, nextValue) => {
+          const signature = JSON.stringify(options);
+          if (signature !== btn.dataset.signature) {
+            items = options.slice();
+            btn.dataset.signature = signature;
+          }
+          value = nextValue;
+          renderValue();
+        },
+        getValue: () => value,
+      };
     };
     const makePicker = (host: HTMLElement, label: string, onChange: (value: string) => void) => {
       if (!document.getElementById('mp-picker-style')) {
@@ -523,14 +604,14 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       const aspectField = (model.inputs || []).find((field) => field.id === 'aspect_ratio' || field.id === 'ratio');
       if (aspectWrap && aspectSelect) {
         aspectWrap.style.display = aspectField ? '' : 'none';
-        if (aspectField?.options?.length) setOptions(aspectSelect, aspectField.options.map((value) => ({ label: value, value })), String(state.inputs[aspectField.id] || aspectField.default || 'auto'));
+        if (aspectField?.options?.length) aspectSelect.setOptions(aspectField.options.map((value) => ({ label: value, value })), String(state.inputs[aspectField.id] || aspectField.default || 'auto'));
       }
 
       const fields = parameterFields();
       qualitySelects.forEach(({ host, select }, index) => {
         const field = fields[index];
         host.style.display = field ? '' : 'none';
-        if (field?.options?.length) setOptions(select, field.options.map((value) => ({ label: `${value}${field.id === 'duration' ? 's' : ''}`, value })), String(state.inputs[field.id] || field.default || ''));
+        if (field?.options?.length) select.setOptions(field.options.map((value) => ({ label: `${value}${field.id === 'duration' ? 's' : ''}`, value })), String(state.inputs[field.id] || field.default || ''));
       });
 
       const strong = main.querySelector('.generate-count-stepper strong');

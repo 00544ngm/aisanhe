@@ -871,3 +871,26 @@ select.mp-trigger option { background: #1a1a1f; color: #ececef; }
 .mp-filter-row:hover { background: rgba(255, 255, 255, .07); }
 .mp-filter-row.is-active { background: rgba(255, 88, 174, .16); color: #ff9ecb; }
 @media (prefers-reduced-motion: reduce) { .mp-filter-panel { animation: none; } }
+/* 生成页的自定义下拉按钮（替代原生 select，样式承接 .mp-trigger 的尺寸） */
+button.mp-trigger-custom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border, #444);
+  border-radius: 8px;
+  background: var(--bg-card, #181818);
+  color: inherit;
+  font: inherit;
+  max-width: 100%;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: none !important;
+  transition: border-color .15s ease;
+}
+button.mp-trigger-custom:hover { border-color: rgba(255, 255, 255, .28); }
+button.mp-trigger-custom[aria-expanded="true"] { border-color: rgba(255, 88, 174, .55); }
+.mp-trigger-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
