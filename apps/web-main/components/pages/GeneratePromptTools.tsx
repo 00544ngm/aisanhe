@@ -59,9 +59,11 @@ export function GeneratePromptTools() {
           t.classList.contains('is-active'),
         );
         const tab = (tabEl?.textContent ?? '图像').trim();
-        const target = /图像|image/i.test(tab) ? 'image' : 'video';
+        /* 按当前 tab 判定扩写目标：图像补构图/光线，视频补运镜，音频补语气/语速。
+           以前音频页也被当成 video，会补进"运镜、镜头"这类完全无关的词。 */
+        const target = /图像|image/i.test(tab) ? 'image' : /音频|audio/i.test(tab) ? 'audio' : 'video';
         const body: Record<string, unknown> = { target, modelId, prompt };
-        if (target !== 'image') body.durationSec = 5; // 后端要求视频目标时长是 4-15 的整数
+        if (target === 'video') body.durationSec = 5; // 后端要求视频目标时长是 4-15 的整数
 
         const res = await fetch('/api/generate/optimize-prompt', {
           method: 'POST',

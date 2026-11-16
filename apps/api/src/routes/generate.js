@@ -289,7 +289,8 @@ export function createGenerateRouter(ctx) {
     const OPTIMIZE_COST = 2;
     if (!modelId) return err(res, 400, '请选择模型');
     if (!prompt || !String(prompt).trim()) return err(res, 400, '请输入提示词');
-    if (target !== 'image' && !Number.isInteger(durationSec))
+    // 只有视频目标需要时长（4-15 秒整数）；音频/图片不需要
+    if (target === 'video' && !Number.isInteger(durationSec))
       return err(res, 400, '目标时长须为 4-15 秒整数');
     if (req.user.credits < OPTIMIZE_COST)
       return err(res, 402, FAIL.insufficient, { stage: 'precheck' });

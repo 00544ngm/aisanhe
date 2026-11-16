@@ -146,7 +146,7 @@ export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}
               <div className="generate-prompt-box" style={{ position: "relative" }}>
                 <div className="generate-prompt-textarea rich-prompt rich-empty" role="textbox" aria-multiline="true" aria-label="提示词" data-placeholder="描述你想要生成的音频" contentEditable="true" spellCheck="false"></div>
                 <div className="generate-prompt-foot">
-                  <button className="generate-ai-toggle" type="button" aria-disabled="true">
+                  <button className="generate-ai-toggle is-live" type="button" title="AI 把一句话扩写成完整的提示词（消耗 2 积分）" data-optimize-prompt="1">
                     <svg xmlns="http://www.w3.org/2000/svg" width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-sparkles" aria-hidden="true">
                       <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path>
                       <path d="M20 2v4"></path>

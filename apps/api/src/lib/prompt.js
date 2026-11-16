@@ -43,10 +43,21 @@ const FILL_VIDEO = [
   ['quality', 'high detail, stable motion'],
 ];
 
+/* 音频（语音生成）要补的是「怎么念」，不是「怎么拍」：
+   情绪、语速、停顿、音色、场景用途。画面类词表套上来会把提示词带偏。 */
+const FILL_AUDIO = [
+  ['shot', 'clear articulation, natural pacing'],
+  ['light', 'warm friendly tone'],
+  ['style', 'conversational delivery'],
+  ['quality', 'clean recording, no background noise'],
+];
+
 const DEFAULT_NEGATIVE_IMAGE =
   'blurry, low resolution, watermark, text artifacts, extra fingers, distorted face, oversaturated';
 const DEFAULT_NEGATIVE_VIDEO =
   'flicker, frame jitter, morphing artifacts, watermark, subtitles, abrupt cut';
+const DEFAULT_NEGATIVE_AUDIO =
+  'clipping, background noise, echo, monotone, robotic voice, abrupt cut';
 
 /**
  * 归一化：把各种分隔符统一成 ", "，去掉重复短语与空项。
@@ -63,13 +74,13 @@ function normalizeTerms(input) {
 
 /**
  * @param {string} rawPrompt 用户原始提示词
- * @param {{ target?: 'image'|'video', maxChars?: number }} [options]
+ * @param {{ target?: 'image'|'video'|'audio', maxChars?: number }} [options]
  * @returns {{ prompt: string, added: string[], skipped: string[] }}
  *   added   本次真正补进去的短语
  *   skipped 用户已写过因而跳过的要素名（便于前端告知「你已写了光线，未重复添加」）
  */
 export function optimizePrompt(rawPrompt, options = {}) {
-  const target = options.target === 'video' ? 'video' : 'image';
+  const target = options.target === 'video' ? 'video' : options.target === 'audio' ? 'audio' : 'image';
   const maxChars = Number(options.maxChars) > 0 ? Number(options.maxChars) : 1200;
 
   const original = String(rawPrompt || '').trim();
@@ -77,7 +88,7 @@ export function optimizePrompt(rawPrompt, options = {}) {
   const has = {};
   for (const [name, re] of Object.entries(FACETS)) has[name] = re.test(original);
 
-  const fill = target === 'video' ? FILL_VIDEO : FILL_IMAGE;
+  const fill = target === 'video' ? FILL_VIDEO : target === 'audio' ? FILL_AUDIO : FILL_IMAGE;
   const added = [];
   const skipped = [];
   for (const [facet, phrase] of fill) {
@@ -94,7 +105,7 @@ export function optimizePrompt(rawPrompt, options = {}) {
 
   // 负面词单独一段：用户的正文里已经有了就不动，避免把用户的负面词挤到正文里
   if (!has.negative) {
-    const negative = target === 'video' ? DEFAULT_NEGATIVE_VIDEO : DEFAULT_NEGATIVE_IMAGE;
+    const negative = target === 'video' ? DEFAULT_NEGATIVE_VIDEO : target === 'audio' ? DEFAULT_NEGATIVE_AUDIO : DEFAULT_NEGATIVE_IMAGE;
     prompt += `\nnegative: ${negative}`;
   }
 
