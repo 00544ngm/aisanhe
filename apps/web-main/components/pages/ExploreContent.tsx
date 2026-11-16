@@ -67,7 +67,7 @@ export function ExploreContent({
           <div className="explore-scroll-area">
             <div style={{ columns: "280px 4", gap: "16px" }}>
               {items.map((it, i) => (
-              <div className="explore-tile" key={it.id || `explore-tile-${i}`}>
+              <div className="explore-tile" key={it.id || `explore-tile-${i}`} data-post={it.id || ''} data-likes={String(it.likeCount ?? 0)} data-liked={it.liked ? '1' : ''}>
                 <div className="explore-tile-media" style={{ aspectRatio: "16 / 10" }}>
                   <video src={it.resultUrl || ""} poster={it.thumbUrl || ""} playsInline preload="metadata" style={{ position: "absolute", inset: "0px", width: "100%", height: "100%", objectFit: "cover" }}></video>
                   {it.featured && (

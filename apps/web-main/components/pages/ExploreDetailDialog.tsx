@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { showToast } from '@/components/app/Toast';
 
 /**
  * Community post viewer (`/explore`) — the dialog that opens when a tile is
@@ -34,7 +35,9 @@ function readTile(tile: HTMLElement): PostMedia {
   const video = tile.querySelector('video');
   const img = tile.querySelector('img');
   const text = (tile.textContent ?? '').replace(/\s+/g, ' ').trim();
-  const likes = (tile.querySelector('button span')?.textContent ?? '').trim();
+  /* 优先读 tile 上的 data-likes —— 之前是拿 querySelector('button span') 猜的，
+     tile 里根本没有那个结构，于是所有作品都显示 1。 */
+  const likes = tile.dataset.likes || (tile.querySelector('button span')?.textContent ?? '').trim();
   return {
     type: video ? 'video' : 'image',
     media: video?.getAttribute('src') ?? img?.getAttribute('src') ?? '',
@@ -56,6 +59,9 @@ export function ExploreDetailDialog() {
   const [posts, setPosts] = React.useState<Array<{ media: PostMedia; id: string }>>([]);
   const [zoom, setZoom] = React.useState(100);
   const [similarOpen, setSimilarOpen] = React.useState(false);
+  /* 点赞的乐观更新状态：切换作品时清空，回到用 tile 上读到的原始数 */
+  const [likeBusy, setLikeBusy] = React.useState(false);
+  const [likeState, setLikeState] = React.useState<{ liked: boolean; count: number } | null>(null);
 
   React.useEffect(() => {
     const tiles = Array.from(document.querySelectorAll<HTMLElement>('.explore-tile'));
@@ -79,6 +85,9 @@ export function ExploreDetailDialog() {
   }, []);
 
   const close = React.useCallback(() => setIndex(null), []);
+
+  // 换到另一条作品时，点赞状态要回到那条作品自己的数据
+  React.useEffect(() => { setLikeState(null); setLikeBusy(false); }, [index]);
 
   React.useEffect(() => {
     if (index === null) return;
@@ -221,19 +230,55 @@ export function ExploreDetailDialog() {
           </div>
           <div className="explore-detail-panel-scroll">
             <div className="explore-detail-engagement">
-              <button type="button" className="explore-detail-plain-action">
+              <button
+                type="button"
+                className="explore-detail-plain-action"
+                /* 点赞：后端 POST /explore/:id/like 是现成的（toggle，返回最新 liked/likes）。
+                   这个按钮原来连 onClick 都没有，纯装饰。
+                   做乐观更新：先改界面，失败再回滚，别让用户盯着没反应的按钮。 */
+                onClick={async () => {
+                  if (likeBusy) return;
+                  const base = likeState ?? { liked: false, count: Number(media.likes) || 0 };
+                  setLikeState({ liked: !base.liked, count: Math.max(0, base.count + (base.liked ? -1 : 1)) });
+                  setLikeBusy(true);
+                  try {
+                    const res = await fetch(`/api/explore/${encodeURIComponent(id)}/like`, { method: 'POST' });
+                    const d = (await res.json().catch(() => ({}))) as any;
+                    if (!res.ok) throw new Error(d?.error || `HTTP ${res.status}`);
+                    /* 后端这个接口返回的是 likeCount（不是 likes），读错字段会让数字永远是 0 */
+                    setLikeState({
+                      liked: Boolean(d.liked),
+                      count: Number(d.likeCount ?? d.likes ?? 0),
+                    });
+                    showToast(d.liked ? '已点赞' : '已取消点赞');
+                  } catch (e: any) {
+                    setLikeState(base);
+                    showToast(`点赞失败：${e?.message || e}`);
+                  } finally {
+                    setLikeBusy(false);
+                  }
+                }}
+                aria-pressed={likeState?.liked ?? false}
+                style={likeState?.liked ? { color: 'var(--accent-pink, #ff58ae)' } : undefined}
+              >
                 <span>
-                  <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill={likeState?.liked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path>
                   </svg>
                 </span>
-                {media.likes}
+                {likeState?.count ?? media.likes}
               </button>
               <button
                 type="button"
                 className="explore-detail-plain-action"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(window.location.href);
+                /* 分享原来复制了但一声不响，用户不知道成没成。 */
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(window.location.href);
+                    showToast('链接已复制');
+                  } catch {
+                    showToast('复制失败，请手动复制地址栏链接');
+                  }
                 }}
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
