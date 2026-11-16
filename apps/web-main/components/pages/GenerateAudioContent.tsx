@@ -5,7 +5,6 @@
  
 import * as React from 'react';
 import type { ToolbarCounts } from './GenerateImageContent';
-import { AudioTour } from './AudioTour';
 import { GenerateCreations } from './GenerateCreations';
 import { WorkbenchToggle } from './GenerateWorkbench';
 
@@ -14,6 +13,30 @@ export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}
   return (
     <>
       <div className="generate-shell" data-layout="sidebar" style={{ display: "grid" }}>
+      {/* 语音生成暂时没有任何可用模型（音频上游还没接），直接给一条明确说明，
+          而不是让用户对着一堆空的下拉框和「生成」按钮发愣。 */}
+      <div
+        role="status"
+        style={{
+          gridColumn: '1 / -1',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          margin: '0 0 12px',
+          padding: '12px 16px',
+          borderRadius: 12,
+          border: '1px solid var(--border-subtle, rgba(0,0,0,.1))',
+          background: 'var(--bg-card-hover, rgba(0,0,0,.03))',
+          color: 'var(--text-primary, inherit)',
+          fontSize: 13,
+          lineHeight: 1.6,
+        }}
+      >
+        <span aria-hidden="true" style={{ fontSize: 16 }}>🔇</span>
+        <span>
+          <strong>语音生成模型尚未开放</strong>，敬请期待。现在可以先用「视频生成」「图像生成」。
+        </span>
+      </div>
         <div className="generate-left-col">
           <aside className="generate-side-panel" data-layout="sidebar" aria-label="生成设置">
             <div className="generate-media-tabs" data-block="tabs" aria-label="媒体类型">
@@ -128,11 +151,14 @@ export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}
             <section className="generate-control-section" data-block="model">
               <div className="generate-control-label">模型</div>
               <div className="mp-root">
-                <button className="mp-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+                <button className="mp-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" disabled title="暂无可用模型">
                   <span className="mp-trigger-icon" style={{ width: "22px", height: "22px", borderRadius: "5px", overflow: "hidden", justifyContent: "center" }}>
                     <img src="/logo.png" alt="" width={22} height={22} style={{ display: "block", objectFit: "contain", filter: "var(--brand-logo-filter)" }} />
                   </span>
-                  <span className="mp-trigger-label" title="ElevenLabs 音效">ElevenLabs 音效</span>
+                  {/* 这里原来是写死的「ElevenLabs 音效」。音频模型已全部下架（上游没接），
+                      接口 /api/generate/models 已经不返回任何音频模型，
+                      留着这个名字会让用户以为能选、其实选了也用不了。 */}
+                  <span className="mp-trigger-label" title="暂无可用模型">暂无可用模型</span>
                   <svg xmlns="http://www.w3.org/2000/svg" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-chevron-down mp-trigger-chevron" aria-hidden="true">
                     <path d="m6 9 6 6 6-6"></path>
                   </svg>
@@ -383,7 +409,9 @@ export function GenerateAudioContent({ counts }: { counts?: ToolbarCounts } = {}
                     <p>用文字描述生成音效、环境音与配乐</p>
                   </div>
                 </div>
-                <AudioTour />
+                {/* 引导浮层（AudioTour）会弹出「ElevenLabs 音效 0.8 币」的示意卡，
+                    可音频模型已经全部下架，这张卡只会让人以为能选。
+                    等音频上游接好、模型重新上架时再把 <AudioTour /> 放回来。 */}
                 <span className="generate-sr-only">创作预览，生成的图片会显示在这里。</span>
               </div>
             </div>

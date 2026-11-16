@@ -1,5 +1,6 @@
 'use client';
 
+import { showToast } from '@/components/app/Toast';
 import * as React from 'react';
 import { buildInputs, pickModel, type CatalogModel } from './GenerateFlow';
 
@@ -752,6 +753,15 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
     };
 
     const onClick = (event: Event) => {
+      /* 语音生成没有可用模型（音频上游未接入），点这个 tab 只会在空目录里打转。
+         拦下来给一句明确提示，不跳走。 */
+      const mediaTab = (event.target as HTMLElement | null)?.closest?.('.generate-media-tab') as HTMLElement | null;
+      if (mediaTab && mediaTab.getAttribute('data-media') === 'audio') {
+        event.preventDefault();
+        event.stopPropagation();
+        showToast('语音生成模型尚未开放，敬请期待');
+        return;
+      }
       const el = event.target as HTMLElement;
 
       // 「底部」：把提示词框与生成条改成吸底布局（生成页三种类型共用）

@@ -8,6 +8,7 @@ import { useLang } from '@/lib/lang';
 import {  shellLabel } from '@/lib/shell-labels';
 import { FlightCoin } from './FlightCoin';
 import { ReuseDock } from '@/components/pages/ReuseDock';
+import { showToast } from '@/components/app/Toast';
 import {
   LucideBell,
   LucideBuilding2,
@@ -100,10 +101,19 @@ function NavRow({ item, active, collapsed = false, soft = false }: { item: NavIt
   const router = useRouter();
   const t = (label: string) => shellLabel(label, lang);
   const warm = () => router.prefetch(item.href);
+  /* 语音生成目前没有任何可用模型（音频上游还没接），点进去只会看到空目录。
+     这里统一拦截，给一句明确的话，而不是让用户进到一个空白页。 */
+  const blockAudio = item.href.includes('type=audio');
+  const onLinkClick = (e: React.MouseEvent) => {
+    if (!blockAudio) return;
+    e.preventDefault();
+    showToast('语音生成模型尚未开放，敬请期待');
+  };
   return (
     <Link
       href={item.href}
       prefetch={false}
+      onClick={onLinkClick}
       onMouseEnter={warm}
       onFocus={warm}
       aria-label={t(item.label)}
@@ -343,7 +353,14 @@ export function AppSidebar({
                 key={href}
                 role="menuitem"
                 href={href}
-                onClick={() => setCreateOpen(false)}
+                onClick={(e) => {
+                  if (href.includes('type=audio')) {
+                    e.preventDefault();
+                    showToast('语音生成模型尚未开放，敬请期待');
+                    return;
+                  }
+                  setCreateOpen(false);
+                }}
                 style={{ display: 'flex', alignItems: 'center', gap: 10, height: 34, padding: '0 10px', borderRadius: 8, color: 'var(--text-primary)', fontSize: 13, textDecoration: 'none' }}
               >
                 <Icon width={15} height={15} />
