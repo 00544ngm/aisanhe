@@ -23,20 +23,46 @@ export function createStorageRouter(ctx) {
 
   const r = Router();
 
-  // 内容嗅探表：`re` 跑在 latin1 解码的前 16 字节上，所以二进制签名照常匹配
+  /* 嗅探窗口：原来是 16 字节，够二进制签名用，但 SVG 是文本格式 ——
+     一行 XML 声明加一行注释就能把那 16 字节占满，<svg 还没出现。
+     放到 512 字节，既容得下 SVG 的头部声明，也不会明显多吃内存。 */
+  const HEAD_BYTES = 512;
+
+  // 内容嗅探表：`re` 跑在 latin1 解码的头部字节上
+  /* 顺序有意义：更具体的签名要排在宽泛的前面。
+     mov / heic / avif 都是 ISO-BMFF 的 'ftyp' 家族，必须靠 brand 区分：
+       mov  → qt   （ftypqt）
+       heic → heic / heix
+       avif → avif / avis
+     所以 mp4 那条用 negative lookahead 把这些 brand 排掉，
+     否则所有 mov 都会被当成 mp4 存成 .mp4、按 video/mp4 发出去（部分浏览器放不了）。 */
   const SNIFF = [
     { ext: 'png', re: /^\x89PNG\r\n\x1a\n/ },
     { ext: 'jpg', re: /^\xff\xd8\xff/ },
     { ext: 'webp', re: /^RIFF....WEBP/s },
     { ext: 'gif', re: /^GIF8[79]a/ },
+    { ext: 'bmp', re: /^BM/ },
+    { ext: 'avif', re: /^....ftyp(?:avif|avis)/ },
+    { ext: 'heic', re: /^....ftyp(?:heic|heix|hevc|mif1)/ },
+    { ext: 'mov', re: /^....ftyp(?:qt\s{2}|qt$)/ },
     { ext: 'wav', re: /^RIFF....WAVE/s },
     { ext: 'ogg', re: /^OggS/ },
+    { ext: 'flac', re: /^fLaC/ },
+    { ext: 'm4a', re: /^....ftyp(?:M4A\s|M4B\s|mp42)/ },
     { ext: 'mp3', re: /^(?:ID3|\xff[\xe0-\xff])/ },
-    { ext: 'mp4', re: /^....ftyp(?!qt|heic|heix|hevc|mif1|avif|avis)/ },
+    { ext: 'webm', re: /^\x1a\x45\xdf\xa3/ },
+    { ext: 'mp4', re: /^....ftyp(?!qt|heic|heix|hevc|mif1|avif|avis|M4A|M4B)/ },
+    /* SVG 是文本格式，没有二进制魔术字节 —— 允许 "<svg" 或 XML 声明开头，
+       同时要求后面确实是 svg 根元素，避免把普通 XML 当图存。
+       注意：SVG 能内嵌脚本，只用在 canvas 素材/AI 参考图这类自己看的场景，
+       不用于对外分享的输出。 */
+    { ext: 'svg', re: /^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/ },
   ];
   const MIME_OF = {
-    png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4',
-    wav: 'audio/wav', ogg: 'audio/ogg', mp3: 'audio/mpeg',
+    png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp',
+    avif: 'image/avif', heic: 'image/heic', svg: 'image/svg+xml',
+    mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+    wav: 'audio/wav', ogg: 'audio/ogg', mp3: 'audio/mpeg', flac: 'audio/flac', m4a: 'audio/mp4',
   };
 
   r.post('/upload', requireAuth, async (req, res) => {
@@ -68,7 +94,7 @@ export function createStorageRouter(ctx) {
           log.warn('upload.tooLarge', { userId: req.user.id, bytes: total, max: maxBytes });
           return err(res, 413, `文件过大，上限 ${Math.round(maxBytes / 1048576)}MB`);
         }
-        if (head.length < 16) head = Buffer.concat([head, c]).subarray(0, 16);
+        if (head.length < HEAD_BYTES) head = Buffer.concat([head, c]).subarray(0, HEAD_BYTES);
         hash.update(c);
         if (!ws.write(c)) await once(ws, 'drain');
         if (writeError) throw writeError;
