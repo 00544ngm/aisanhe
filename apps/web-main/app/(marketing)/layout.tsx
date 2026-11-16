@@ -1,4 +1,3 @@
-import { AuthModal } from '@/components/marketing/AuthModal';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { backendGet } from '@/lib/server-data';
@@ -13,8 +12,8 @@ export default async function MarketingLayout({ children }: { children: React.Re
       <SiteHeader content={navigation?.entries?.main} />
       {children}
       <SiteFooter content={global?.entries?.footer} />
-      {/* 头部「登录 / 注册」就地弹层，不再跳到应用壳里的 /login */}
-      <AuthModal />
+      {/* 登录弹层已下线。头部「登录 / 注册」现在直接跳 /login（左表单 + 右视频），
+          通过 lib/auth-modal.ts 的 openAuth()。这里不再需要弹窗宿主。 */}
     </>
   );
 }

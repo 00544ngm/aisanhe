@@ -24,10 +24,19 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tab?: string; auth?: string }>;
+}) {
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.toString());
   if (session.user) redirect('/workspace');
+
+  /* 首页点「注册」会带 ?tab=register 过来（见 lib/auth-modal.ts 的 openAuth）。
+     兼容一下老的 ?auth=register 写法，外部链接可能还在用。 */
+  const sp = (await searchParams) ?? {};
+  const wantRegister = sp.tab === 'register' || sp.auth === 'register';
 
   return (
     <main className="login-split">
@@ -52,7 +61,7 @@ export default async function LoginPage() {
             <p>一句话生成视频与图片，作品和记录都留在同一个工作台</p>
           </div>
 
-          <LoginForm variant="page" />
+          <LoginForm variant="page" initialTab={wantRegister ? 'register' : 'login'} />
 
           <div className="login-split__legal">
             继续即表示同意本站服务条款与隐私政策 ·{' '}
