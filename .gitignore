@@ -19,3 +19,7 @@ config/*.json
 config/env.txt
 config/*.txt
 !config/PACKAGE-CONTENTS.txt
+# 原始站点的代码/素材备份：纯参考用，代码里没有任何 import。
+# 但里面带着 backups/*.csv、docs/*.md 这些文件，含 8 个以上明文上游 key
+# （sk-proj-…、ark-…、wp_live_…），绝不能进版本库。
+_vendor/
