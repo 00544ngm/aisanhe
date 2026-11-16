@@ -281,7 +281,7 @@ export function GenerateFlow({
         badge.insertBefore(curtain, badge.firstChild);
       }
       curtain.classList.toggle('is-idle', indeterminate);
-      if (!indeterminate) curtain.style.height = `${Math.max(3, Math.min(100, pct))}%`;
+      if (!indeterminate) curtain.style.width = `${Math.max(3, Math.min(100, pct))}%`;
     };
 
     const setFailed = (el: HTMLElement, rawText: string) => {
@@ -351,10 +351,14 @@ export function GenerateFlow({
           renderResult(el, gen);
           setState((s) => ({ ...s, phase: 'done' }));
         } else {
-          setPhase(el, gen.errorMessage ?? gen.error ?? '生成失败');
+          /* 这里原来错用了 setPhase —— 那是「生成中」的渲染（保留幕布和"预计 10-20 秒"），
+             于是轮询到失败后卡片看着还在跑，还印着上游 JSON 原文，
+             必须刷新页面才变成失败态（刷新走的是作品列表那条正常渲染路径）。
+             失败就走 setFailed：换成失败样式 + errorText 过滤后的用户文案。 */
+          setFailed(el, gen.errorMessage ?? gen.error ?? '');
           setState((s) => ({ ...s, phase: 'failed', error: gen.error }));
         }
-      }, 1200);
+      }, 1000);
       pollTimers.add(timer);
     };
 
