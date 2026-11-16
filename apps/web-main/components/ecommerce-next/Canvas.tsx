@@ -10,7 +10,7 @@ type Props = {
   modelLabel: string;
   onUseTemplate: (tpl: { prompt: string; model: string }) => void;
   onRemove: (key: string) => void;
-  onReuse: (tile: GenImage) => void;
+  onReuse: (tile: GenImage, withImage?: boolean) => void;
   onDownload: (tile: GenImage) => void;
   onAnnotate?: (tile: GenImage) => void;
 };
@@ -269,7 +269,26 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   {tile.kind !== 'video' && tile.status !== 'pending' && tile.status !== 'failed' && onAnnotate ? (
                     <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onAnnotate(tile)}>标注</button>
                   ) : null}
-                  <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onReuse(tile)}>复用</button>
+                  {/* 复用拆成两个：默认只回填提示词+模型；带「+图」的连同这张结果图一起进参考位。
+                      分开是因为两者结果完全不同 —— 带图会走图生图，不带图是纯文生图重来。 */}
+                  <button
+                    type="button"
+                    className="ec-ghost"
+                    style={{ whiteSpace: 'nowrap', padding: '0 8px' }}
+                    title="把提示词和模型填回左栏，参考图保持不变"
+                    onClick={() => onReuse(tile, false)}
+                  >
+                    复用
+                  </button>
+                  <button
+                    type="button"
+                    className="ec-ghost"
+                    style={{ whiteSpace: 'nowrap', padding: '0 6px' }}
+                    title="连同这张图一起复用（填进参考图，走图生图）"
+                    onClick={() => onReuse(tile, true)}
+                  >
+                    +图
+                  </button>
                   <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onDownload(tile)}>下载</button>
                 </span>
               </footer>
@@ -322,7 +341,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   <div className="ec-lib-card-title">{t.error || '生成失败'}</div>
                   <div className="ec-lib-card-sub">{t.model || '模型'} · {t.prompt ? t.prompt.slice(0, 40) : '无提示词'}</div>
                   <div className="ec-lib-card-foot">
-                    <button type="button" className="ec-ghost" onClick={() => onReuse(t)}>复用提示词</button>
+                    <button type="button" className="ec-ghost" onClick={() => onReuse(t, false)}>复用提示词</button>
                     <button type="button" className="ec-ghost" onClick={() => onRemove(keyOf(t))}>清理</button>
                   </div>
                 </article>

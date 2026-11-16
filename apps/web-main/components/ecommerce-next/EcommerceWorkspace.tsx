@@ -420,10 +420,28 @@ export default function EcommerceWorkspace() {
     notify('已开始下载');
   };
 
-  const reuse = (tile: GenImage) => {
+  /**
+   * 复用：把画布上的生成结果带回左栏。
+   * @param withImage 是否连图一起复用
+   *   false（默认）→ 只回填提示词与模型，参考图保持原样，相当于「按同样的描述重来一次」
+   *   true          → 额外把这张结果图放进参考位，走图生图（以它为底继续改）
+   */
+  const reuse = async (tile: GenImage, withImage = false) => {
     if (tile.prompt) setPrompt(tile.prompt);
     if (tile.model) setModel(tile.model);
     if (tab !== 'image' && tile.kind !== 'video') patchTab('image');
+    if (withImage && tile.url) {
+      try {
+        // 走和「标注」同一条路：站内 URL 先转 dataURL，避免跨域/鉴权把参考图打空
+        const dataUrl = await urlToDataUrl(tile.url);
+        setRefs([dataUrl]);
+        notify('已复用：提示词、模型与图片已填回左栏');
+        return;
+      } catch {
+        notify('图片读取失败，已只复用提示词与模型');
+        return;
+      }
+    }
     notify('已复用：提示词与模型已填回左栏');
   };
 
