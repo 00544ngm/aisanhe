@@ -803,9 +803,19 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
     for (const f of files) {
       flash(`正在上传 ${f.name}…`, 8000);
       try {
-        const fd = new FormData();
-        fd.append('file', f);
-        const res = await fetch('/api/upload?purpose=reference', { method: 'POST', body: fd });
+        /* 这里原来用 FormData 发 multipart/form-data，服务端 /api/upload 是拿
+           原始字节流的魔术字节去嗅探真实类型（JPEG=FFD8FF、PNG=89504E47…），
+           multipart 的 body 开头是 "------WebKitFormBoundary…"，永远匹配不上，
+           于是每个文件都被判 415「unsupported mime type (declared multipart/form-data,
+           content not recognized)」—— 拖拽和点击选文件用的是同一个函数，所以两条路都挂。
+           改成直接发 File 对象（裸二进制）+ 正确的 content-type，
+           顺便把文件名带过去，否则服务端只能按哈希命名、用户在画布上看不出是什么。 */
+        const upUrl = `/api/upload?purpose=reference&name=${encodeURIComponent(f.name)}`;
+        const res = await fetch(upUrl, {
+          method: 'POST',
+          headers: { 'content-type': f.type || 'application/octet-stream' },
+          body: f,
+        });
         const d = (await res.json().catch(() => ({}))) as any;
         if (!res.ok) throw new Error(d?.error || `HTTP ${res.status}`);
         const url = String(d.url || d.path || '');
