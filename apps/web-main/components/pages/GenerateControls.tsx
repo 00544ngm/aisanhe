@@ -132,8 +132,11 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         tip.style.top = `${Math.max(8, top)}px`;
         tip.style.left = `${Math.max(8, Math.min(rowRect.left, window.innerWidth - tipRect.width - 8))}px`;
       };
+      /* 自定义筛选下拉的关闭器：弹窗关闭时要一并收掉，否则会残留在 body 上 */
+      const filterClosers: Array<() => void> = [];
       const close = (restoreFocus = false) => {
         hideTip();
+        filterClosers.forEach((fn) => fn());
         const hadFocus = Boolean(panel && panel.contains(document.activeElement));
         if (panel) panel.remove();
         if (backdrop) backdrop.remove();
@@ -252,47 +255,147 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         closeBtn.addEventListener('click', () => close());
         head.append(title);
 
+        /* 自定义筛选下拉。
+           不用原生 <select>：Chrome 在 Windows 上会忽略 option 的 background/color，
+           color-scheme 也只能让展开列表变灰，做不出和界面一致的深色。
+           这里用 button + 绝对定位面板，跟模型列表同一套深色风格。 */
+        const makeFilter = (
+          opts: {
+            all: string;
+            items: () => Array<{ label: string; value: string }>;
+            onChange: (value: string) => void;
+          },
+        ) => {
+          let value = '';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mp-filter-btn';
+          btn.setAttribute('aria-haspopup', 'listbox');
+          btn.setAttribute('aria-expanded', 'false');
+          const labelEl = document.createElement('span');
+          const caret = document.createElement('span');
+          caret.className = 'mp-filter-caret';
+          caret.setAttribute('aria-hidden', 'true');
+          btn.append(labelEl, caret);
+          head.appendChild(btn);
+
+          let panelEl: HTMLDivElement | null = null;
+          const renderLabel = () => {
+            const hit = opts.items().find((i) => i.value === value);
+            labelEl.textContent = hit ? hit.label : opts.all;
+          };
+          const closeMenu = () => {
+            panelEl?.remove();
+            panelEl = null;
+            btn.setAttribute('aria-expanded', 'false');
+            document.removeEventListener('mousedown', onDocDown, true);
+            document.removeEventListener('keydown', onEsc, true);
+          };
+          const onDocDown = (event: MouseEvent) => {
+            const t = event.target as Node | null;
+            if (panelEl && t && !panelEl.contains(t) && !btn.contains(t)) closeMenu();
+          };
+          const onEsc = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') { event.stopPropagation(); closeMenu(); }
+          };
+          const openMenu = () => {
+            if (panelEl) { closeMenu(); return; }
+            const items = opts.items();
+            panelEl = document.createElement('div');
+            panelEl.className = 'mp-filter-panel';
+            panelEl.setAttribute('role', 'listbox');
+            for (const it of items) {
+              const row = document.createElement('button');
+              row.type = 'button';
+              row.className = 'mp-filter-row' + (it.value === value ? ' is-active' : '');
+              row.setAttribute('role', 'option');
+              row.setAttribute('aria-selected', it.value === value ? 'true' : 'false');
+              row.textContent = it.label;
+              row.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                value = it.value;
+                renderLabel();
+                closeMenu();
+                opts.onChange(value);
+              });
+              panelEl.appendChild(row);
+            }
+            document.body.appendChild(panelEl);
+            const r = btn.getBoundingClientRect();
+            const w = panelEl.getBoundingClientRect().width;
+            panelEl.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+            panelEl.style.top = `${Math.round(r.bottom + 6)}px`;
+            btn.setAttribute('aria-expanded', 'true');
+            document.addEventListener('mousedown', onDocDown, true);
+            document.addEventListener('keydown', onEsc, true);
+          };
+          btn.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            openMenu();
+          });
+          renderLabel();
+          filterClosers.push(closeMenu);
+          return {
+            refresh: renderLabel,
+            reset: () => { value = ''; renderLabel(); opts.onChange(''); },
+            isOpen: () => Boolean(panelEl),
+            close: closeMenu,
+          };
+        };
+
         /* 路线筛选：只显示「路线一/二/三…」，绝不出现厂商名。
            选项从模型目录里实际带回来的 route 动态生成（原来写死 GPT/Grok/Seedream
            再按名字前缀猜，是假筛选，跟真实渠道完全无关）。 */
-        const providerSel = document.createElement('select');
-        providerSel.className = 'mp-modal-filter';
-        const fillRoutes = () => {
-          const routes = Array.from(new Set(options.map((o) => o.route).filter(Boolean) as string[]))
-            .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
-          const keep = filterProvider;
-          providerSel.innerHTML = '';
-          providerSel.appendChild(new Option('全部路线', ''));
-          for (const r of routes) providerSel.appendChild(new Option(r, r));
-          providerSel.value = routes.includes(keep) ? keep : '';
-          if (providerSel.value !== keep) filterProvider = providerSel.value;
-        };
-        fillRoutes();
-        providerSel.addEventListener('change', () => { filterProvider = providerSel.value; renderRows(); });
-        providerSel.addEventListener('focus', fillRoutes);
-        head.appendChild(providerSel);
-
-        const featSel = document.createElement('select');
-        featSel.className = 'mp-modal-filter';
-        ['全部特性', '参考图', '快速', '高清'].forEach((f) => featSel.appendChild(new Option(f, f === '全部特性' ? '' : f)));
-        featSel.addEventListener('change', () => { filterFeat = featSel.value; renderRows(); });
-        head.appendChild(featSel);
-
-        const typeSel = document.createElement('select');
-        typeSel.className = 'mp-modal-filter';
-        ['全部类型', '图片', '视频', '音频'].forEach((t) => typeSel.appendChild(new Option(t, t === '全部类型' ? '' : t)));
-        typeSel.addEventListener('change', () => {
-          filterKind = typeSel.value === '图片' ? 'image' : typeSel.value === '视频' ? 'video' : typeSel.value === '音频' ? 'audio' : '';
-          renderRows();
+        const routeFilter = makeFilter({
+          all: '全部路线',
+          items: () => {
+            const routes = Array.from(new Set(options.map((o) => o.route).filter(Boolean) as string[]))
+              .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+            return [{ label: '全部路线', value: '' }, ...routes.map((r) => ({ label: r, value: r }))];
+          },
+          onChange: (v) => { filterProvider = v; renderRows(); },
         });
-        head.appendChild(typeSel);
+        // 模型目录是异步到位的：每次打开都把选项重刷一遍
+        const refreshRoutes = () => routeFilter.refresh();
+        panel.addEventListener('click', refreshRoutes, true);
 
-        const sortSel = document.createElement('select');
-        sortSel.className = 'mp-modal-filter';
-        [['', '默认'], ['name', '名称 A→Z'], ['nameDesc', '名称 Z→A'], ['price', '价格（最低）']]
-          .forEach(([v, t]) => sortSel.appendChild(new Option(t, v)));
-        sortSel.addEventListener('change', () => { sortMode = sortSel.value; renderRows(); });
-        head.appendChild(sortSel);
+        const featFilter = makeFilter({
+          all: '全部特性',
+          items: () => [
+            { label: '全部特性', value: '' },
+            { label: '参考图', value: '参考图' },
+            { label: '快速', value: '快速' },
+            { label: '高清', value: '高清' },
+          ],
+          onChange: (v) => { filterFeat = v; renderRows(); },
+        });
+
+        const typeFilter = makeFilter({
+          all: '全部类型',
+          items: () => [
+            { label: '全部类型', value: '' },
+            { label: '图片', value: '图片' },
+            { label: '视频', value: '视频' },
+            { label: '音频', value: '音频' },
+          ],
+          onChange: (v) => {
+            filterKind = v === '图片' ? 'image' : v === '视频' ? 'video' : v === '音频' ? 'audio' : '';
+            renderRows();
+          },
+        });
+
+        const sortFilter = makeFilter({
+          all: '默认',
+          items: () => [
+            { label: '默认', value: '' },
+            { label: '名称 A→Z', value: 'name' },
+            { label: '名称 Z→A', value: 'nameDesc' },
+            { label: '价格（最低）', value: 'price' },
+          ],
+          onChange: (v) => { sortMode = v; renderRows(); },
+        });
 
         head.append(search);
         head.appendChild(closeBtn);
