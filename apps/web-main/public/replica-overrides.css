@@ -188,7 +188,7 @@ body.generate-bottom-mode .generate-submit-row .generate-submit-button {
 /* 閺夊牊鎸搁崣鍡涘础閿涘嫬顣婚柡鍫墲闂娾晠鎯冮崟顔煎壒闁哄拋鍨抽弫銈嗙?--bg-card闁挎稑濂旂徊鐐交濞嗗酣鍤嬮柡瀣缂傛捇鏌岀仦鍓ф⒕闁哄牆顦悾鐐▕?CSS 闁告瑦锕㈤崳娲晬?   闁煎啿鏈▍娆戔偓鍦仱濡绢垶寮伴鐐╁亾韫囨梹顫栭柣銊ュ缁辨繂鈽夐崼鐔剁礀濞村吋鐭划鐘诲础閿涘嫬顣婚梺鎻掔焸閳ь剙绻愰崵顓㈠级閵夛絺鍋撻崒婵堢闂佹彃鐭佽棢濞戞挸绉归埀顒€绻戝Σ鎴炴償閺団€愁棌濞戞挸瀛╁鎸庢綇楠炲簱鍋?*/
 .chat-composer-card {
   background: var(--bg-elevated, #fff) !important;
-  outline: 8px solid var(--bg-primary, #f7f7f9) !important;
+  outline: 8px solid var(--bg-card, #141414) !important;
   border-color: var(--border-subtle, #e9eaee) !important;
 }
 
@@ -248,8 +248,8 @@ html[data-theme='dark'] .scs-content{
 .chat_conversationBody__vqCxY{padding-bottom:0!important}
 /* 原来写死 background: var(--bg-elevated, #fff) !important —— 深色主题下底部一整块白板就是这么来的。
    改成走主题变量：深色 #0a0a0a / 浅色 #fff */
-.chat-composer{padding-bottom:10px!important;background:var(--bg-primary,#fff)!important}
-.chat-disclaimer{background:var(--bg-primary,#fff)!important;position:relative;z-index:1}
+.chat-composer{padding-bottom:10px!important;background:var(--bg-card,#141414)!important}
+.chat-disclaimer{background:var(--bg-card,#141414)!important;position:relative;z-index:1}
 
 /* 15 濞戞搩浜滈崹搴ㄥ礌閸濆嫭韬紒鎰椤宕ｉ敐鍕獥閻炴凹鍋呴搯闁告帒娴勭槐婵嬪绩鐟欏嫬鐏囬柤濂変簻婵晠骞戦姀锝庢斀闁挎稑鑻崣蹇涙焾閵娿儱璁查悷娆庣筏缁辨瑦绋夊鍛櫃闁告垼娅ｉ獮鍥╂偖椤愩儺姊块柟鍝勵槺濞堟垿濡寸仦绛嬪悁閻犱讲鍓濆Λ鈺勭疀濡炲皷鍋撳蹇曠 */
 .admin-shell .admin-tabs{
@@ -858,3 +858,33 @@ button.mp-trigger-custom {
 button.mp-trigger-custom:hover { border-color: var(--accent-pink-line, rgba(0, 0, 0, .28)); }
 button.mp-trigger-custom[aria-expanded="true"] { border-color: var(--accent-pink, #ff58ae); }
 .mp-trigger-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ---------- 深色主题下：作品卡片 / 项目卡片的底色 ----------
+   官方样式是按浅色设计的（卡片 bg-white），图片没加载完、或生成失败时，
+   深色页面里就会出现一块块白方块。这里只在深色主题下把它们压成卡片色，
+   浅色主题保持原设计不动。 */
+html[data-theme='dark'] .generate-creation-card {
+  background: var(--bg-card, #141414) !important;
+  border-color: var(--border-subtle, #ffffff14) !important;
+}
+html[data-theme='dark'] .generate-creation-card [data-slot='media'] {
+  background: var(--bg-secondary, #111) !important;
+}
+html[data-theme='dark'] .project-card,
+html[data-theme='dark'] [class*='projectcard'],
+html[data-theme='dark'] [class*='project_card'] {
+  background: var(--bg-card, #141414) !important;
+  border-color: var(--border-subtle, #ffffff14) !important;
+}
+/* 「我的项目」里的作品卡片：组件用的是内联 style（background:#fff / #f4f5f7），
+   深色主题下会是一排白方块。内联样式只能用 !important 覆盖。 */
+html[data-theme='dark'] .projects-work-main a[style*="background:#fff"],
+html[data-theme='dark'] .projects-work-main a[style*="background: #fff"] {
+  background: var(--bg-card, #141414) !important;
+  border-color: var(--border-subtle, #ffffff14) !important;
+  box-shadow: none !important;
+}
+html[data-theme='dark'] .projects-work-main div[style*="background:#f4f5f7"],
+html[data-theme='dark'] .projects-work-main div[style*="background: #f4f5f7"],
+html[data-theme='dark'] .projects-work-main [style*="background:#f4f5f7"] {
+  background: var(--bg-secondary, #111) !important;
+}
