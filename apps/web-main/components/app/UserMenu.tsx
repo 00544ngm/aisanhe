@@ -89,10 +89,13 @@ export function UserMenu() {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } catch {
-      /* 即使失败也回登录页 */
+      /* 即使失败也回首页 */
     } finally {
       setBusy(false);
-      window.location.href = '/login';
+      /* 退出后回首页，不是登录页。
+         登录/注册是首页上的弹窗（点按钮才出现），退出时把用户丢到登录页
+         等于在他还没决定要重新登录的时候就先逼他看表单。 */
+      window.location.href = '/';
     }
   };
 

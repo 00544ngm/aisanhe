@@ -28,7 +28,8 @@ export function SettingsSecurity({ initialLogins = [] }: { initialLogins?: Login
       const r = await fetch('/api/user/security/logout-all', { method: 'POST', credentials: 'include' });
       if (!r.ok) throw new Error('failed');
       setMsg('已退出所有设备，正在跳转…');
-      setTimeout(() => { window.location.href = '/login'; }, 800);
+      // 退出后回首页（登录是首页上的弹窗，不该把用户直接丢到表单页）
+      setTimeout(() => { window.location.href = '/'; }, 800);
     } catch {
       setMsg('操作失败，请稍后再试');
       setBusy(false);
