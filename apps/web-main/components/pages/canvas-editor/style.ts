@@ -200,31 +200,36 @@ export const CANVAS_CSS = `
   stroke: var(--mag-edge) !important;
 }
 
-/* 连线动效：虚线沿路径流动，表示"数据在往下游走"。
-   原来的 1.6px 静态灰线在深色画布上几乎看不见，用户反馈"连线看不清/没质感"。 */
+/* 连线：贝塞尔曲线 + 流动虚线。
+   原来是 smoothstep 直角折线 + 深灰 #4b4e57，在深色画布上又硬又看不见。 */
 @keyframes canvas-edge-flow {
   to { stroke-dashoffset: -14; }
 }
 .canvas-fly-surface .react-flow__edge-path:not(.canvas-rainbow-edge) {
   stroke-width: 2 !important;
-  stroke-dasharray: 8 6;
-  animation: canvas-edge-flow .85s linear infinite;
-  transition: stroke .18s ease, stroke-width .18s ease, opacity .18s ease;
+  stroke-dasharray: 9 7;
+  stroke-linecap: round;
+  animation: canvas-edge-flow .9s linear infinite;
+  /* 极轻的辉光，让线"浮"在背景之上，而不是像一道刻痕 */
+  filter: drop-shadow(0 0 1.6px rgba(139, 147, 163, .38));
+  transition: stroke .18s ease, stroke-width .18s ease, filter .18s ease, opacity .18s ease;
 }
-/* 悬停 / 选中：变成品牌粉实线并发光，一眼看出当前操作的是哪条线 */
+/* 悬停 / 选中：品牌粉实线 + 明显辉光 */
 .canvas-fly-surface .react-flow__edge:hover .react-flow__edge-path:not(.canvas-rainbow-edge),
 .canvas-fly-surface .react-flow__edge.selected .react-flow__edge-path:not(.canvas-rainbow-edge) {
   stroke: #ff58ae !important;
-  stroke-width: 2.4 !important;
+  stroke-width: 2.6 !important;
   stroke-dasharray: none;
-  filter: drop-shadow(0 0 4px rgba(255, 88, 174, .55));
+  filter: drop-shadow(0 0 5px rgba(255, 88, 174, .6));
   animation: none;
 }
-/* 正在连线时（拖拽中）用亮青色，和已有边区分开 */
+/* 正在拉线时（拖拽中）用亮青色流线，和已有边区分开 */
 .canvas-fly-surface .react-flow__connection-path {
   stroke: #39d5ff !important;
   stroke-width: 2 !important;
   stroke-dasharray: 6 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(57, 213, 255, .45));
   animation: canvas-edge-flow .6s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
