@@ -304,6 +304,18 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
   const [zoomPct, setZoomPct] = React.useState(100);
   const [dropping, setDropping] = React.useState(false);
   const [addOpen, setAddOpen] = React.useState(false);
+  /* 画布右键菜单。target 决定菜单里出现哪些项：
+       空白处 → 新建 / 粘贴 / 视图
+       节点上 → 运行 / 复制 / 删除 …
+       连线上 → 删除 / 反转
+       多选   → 批量运行 / 删除 */
+  const [ctxMenu, setCtxMenu] = React.useState<
+    | null
+    | { kind: 'pane'; x: number; y: number }
+    | { kind: 'node'; x: number; y: number; id: string }
+    | { kind: 'edge'; x: number; y: number; id: string }
+    | { kind: 'multi'; x: number; y: number; ids: string[] }
+  >(null);
   const [sideTab, setSideTab] = React.useState<'outline' | 'assets' | 'history' | 'tasks'>('outline');
 
   /* ---- 素材库（官方 .canvas-library__*） ----
@@ -834,6 +846,145 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
     [pushHistory, markDirty],
   );
 
+  /**
+   * 上传一份文件并落到画布上：有目标节点就填进去，没有就新建。
+   * 拖拽、Ctrl+V 粘贴、素材库点击都走这里，保证三条路行为一致。
+   * @returns 新节点的 id（填进已有节点时返回那个节点的 id），失败返回 null
+   */
+  const uploadAndPlace = React.useCallback(
+    async (file: File, targetId?: string | null): Promise<string | null> => {
+      flash(`正在上传 ${file.name || '剪贴板图片'}…`, 8000);
+      try {
+        const upUrl = `/api/upload?purpose=reference&name=${encodeURIComponent(file.name || 'pasted.png')}`;
+        const res = await fetch(upUrl, {
+          method: 'POST',
+          headers: { 'content-type': file.type || 'application/octet-stream' },
+          body: file,
+        });
+        const d = (await res.json().catch(() => ({}))) as any;
+        if (!res.ok) throw new Error(d?.error || `HTTP ${res.status}`);
+        const url = String(d.url || d.path || '');
+        const probe = `${url} ${file.name || ''}`;
+        const kind = /\.(mp4|webm|mov|mkv)(\?|\s|$)/i.test(probe)
+          ? 'videoGen'
+          : /\.(mp3|wav|m4a|ogg|aac|flac)(\?|\s|$)/i.test(probe)
+            ? 'audio'
+            : /\.(png|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?)(\?|\s|$)/i.test(probe)
+              ? 'image'
+              : 'text';
+        const label = file.name || '剪贴板图片';
+        if (targetId) {
+          fillNodeWith(targetId, url, kind, label);
+          return targetId;
+        }
+        const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+        setRfNodes((ns) => [
+          ...ns,
+          {
+            id,
+            type: 'canvasNode',
+            position: { x: 200 + ns.length * 24, y: 200 + ns.length * 24 },
+            data: { kind, text: label, url, w: 294 } as unknown as Record<string, unknown>,
+          },
+        ]);
+        markDirty();
+        flash(`已加入素材节点：${label}`);
+        return id;
+      } catch (err: any) {
+        flash(`上传 ${file.name || '剪贴板图片'} 失败：${err?.message || err}`, 4000);
+        return null;
+      }
+    },
+    [fillNodeWith, markDirty],
+  );
+
+  /**
+   * Ctrl/⌘+V 粘贴图片。
+   * 优先塞进「当前选中的那个节点」—— 用户先点节点再粘贴，意图就是替换它。
+   * 没有选中节点时才新建一个。多选时用第一个。
+   * 只处理剪贴板里的图片/视频文件；纯文本粘贴交给浏览器默认行为（输入框里要能用）。
+   */
+  React.useEffect(() => {
+    const onPaste = async (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items || !items.length) return;
+      const files: File[] = [];
+      for (const it of Array.from(items)) {
+        if (it.kind !== 'file') continue;
+        if (!/^(image|video)\//.test(it.type)) continue;
+        const f = it.getAsFile();
+        if (f) files.push(f);
+      }
+      if (!files.length) return;
+      // 只拦有文件的粘贴，纯文本照常走默认行为
+      e.preventDefault();
+      const selected = rfNodesRef.current.filter((n) => n.selected);
+      const targetId = selected[0]?.id ?? null;
+      for (const f of files) {
+        // 剪贴板里的图片没有文件名，给个能看懂的默认名
+        const named =
+          f.name && f.name !== 'image.png'
+            ? f
+            : new File([f], `粘贴图片-${new Date().toISOString().slice(11, 19).replace(/:/g, '')}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type });
+        await uploadAndPlace(named, targetId);
+      }
+    };
+    window.addEventListener('paste', onPaste as unknown as EventListener);
+    return () => window.removeEventListener('paste', onPaste as unknown as EventListener);
+  }, [uploadAndPlace]);
+
+  /**
+   * 从剪贴板主动读图（右键菜单里的「粘贴图片」用）。
+   * Ctrl+V 走的是 paste 事件，不依赖这个权限；菜单是主动调用，
+   * 需要 navigator.clipboard.read，Chrome 会弹一次授权，被拒就退回提示按 Ctrl+V。
+   */
+  const pasteFromClipboard = React.useCallback(async () => {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find((t) => t.startsWith('image/') || t.startsWith('video/'));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        const ext = (type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+        const file = new File([blob], `粘贴图片-${Date.now()}.${ext}`, { type });
+        const sel = rfNodesRef.current.filter((n) => n.selected);
+        await uploadAndPlace(file, sel[0]?.id ?? null);
+        return;
+      }
+      flash('剪贴板里没有图片');
+    } catch {
+      flash('浏览器没给剪贴板权限，直接按 Ctrl+V 即可');
+    }
+  }, [uploadAndPlace]);
+
+  /** 把节点上的图片写进系统剪贴板 */
+  const copyNodeImage = React.useCallback(async (id: string) => {
+    const n = rfNodesRef.current.find((x) => x.id === id);
+    const url = String((n?.data as any)?.url || '');
+    if (!url) { flash('这个节点还没有图片'); return; }
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
+      flash('图片已复制到剪贴板');
+    } catch {
+      flash('复制失败，可以用「下载素材」');
+    }
+  }, []);
+
+  /** 下载节点上的素材 */
+  const downloadNodeMedia = React.useCallback(async (id: string) => {
+    const n = rfNodesRef.current.find((x) => x.id === id);
+    const url = String((n?.data as any)?.url || '');
+    if (!url) { flash('这个节点还没有素材'); return; }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = String((n?.data as any)?.text || url.split('/').pop() || '素材');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }, []);
+
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setDropping(false);
@@ -866,53 +1017,12 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
       }
       return;
     }
-    let offset = 0;
+    /* 上传细节收敛到 uploadAndPlace：拖拽、Ctrl+V、素材库三条路共用同一套
+       （裸二进制 + content-type + 带文件名；用 multipart 会被服务端嗅探判 415）。 */
     for (const f of files) {
-      flash(`正在上传 ${f.name}…`, 8000);
-
-      try {
-        /* 这里原来用 FormData 发 multipart/form-data，服务端 /api/upload 是拿
-           原始字节流的魔术字节去嗅探真实类型（JPEG=FFD8FF、PNG=89504E47…），
-           multipart 的 body 开头是 "------WebKitFormBoundary…"，永远匹配不上，
-           于是每个文件都被判 415「unsupported mime type (declared multipart/form-data,
-           content not recognized)」—— 拖拽和点击选文件用的是同一个函数，所以两条路都挂。
-           改成直接发 File 对象（裸二进制）+ 正确的 content-type，
-           顺便把文件名带过去，否则服务端只能按哈希命名、用户在画布上看不出是什么。 */
-        const upUrl = `/api/upload?purpose=reference&name=${encodeURIComponent(f.name)}`;
-        const res = await fetch(upUrl, {
-          method: 'POST',
-          headers: { 'content-type': f.type || 'application/octet-stream' },
-          body: f,
-        });
-        const d = (await res.json().catch(() => ({}))) as any;
-        if (!res.ok) throw new Error(d?.error || `HTTP ${res.status}`);
-        const url = String(d.url || d.path || '');
-        const probe = `${url} ${f.name}`;
-        const kind = /\.(mp4|webm|mov|mkv)(\?|\s|$)/i.test(probe)
-          ? 'videoGen'
-          : /\.(mp3|wav|m4a|ogg|aac|flac)(\?|\s|$)/i.test(probe)
-            ? 'audio'
-            : /\.(png|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?)(\?|\s|$)/i.test(probe)
-              ? 'image'
-              : 'text';
-        // 落点上有节点 → 填进那个节点；否则才新建
-        if (dropTarget) {
-          fillNodeWith(dropTarget.id, url, kind, f.name);
-        } else {
-          const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-          setRfNodes((ns) => [
-            ...ns,
-            { id, type: 'canvasNode', position: { x: 200 + offset, y: 200 + offset }, data: { kind, text: f.name, url, w: 294 } as unknown as Record<string, unknown> },
-          ]);
-          offset += 24;
-          markDirty();
-        }
-      } catch (err: any) {
-        flash(`上传 ${f.name} 失败：${err?.message || e}`, 4000);
-        return;
-      }
+      const placed = await uploadAndPlace(f, dropTarget?.id ?? null);
+      if (!placed) return;
     }
-    flash(dropTarget ? `已放入节点：${files.map((f) => f.name).join('、')}` : `已加入 ${files.length} 个素材节点`);
   };
 
   /* ---------------- 运行节点 / 运行全图 ---------------- */
@@ -1654,6 +1764,23 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                 if (c.some((x) => x.type === 'remove' || x.type === 'add')) markDirty();
               }}
               onConnect={onConnect}
+      /* 右键：三种上下文分别开菜单，blank / node / edge 的菜单项不一样 */
+      onPaneContextMenu={(e: any) => {
+        e.preventDefault();
+        const sel = rfNodesRef.current.filter((n) => n.selected);
+        setCtxMenu({ kind: sel.length > 1 ? 'multi' : 'pane', x: e.clientX, y: e.clientY, ids: sel.map((n) => n.id) } as any);
+      }}
+      onNodeContextMenu={(e: any, node: any) => {
+        e.preventDefault();
+        const sel = rfNodesRef.current.filter((n) => n.selected);
+        setCtxMenu(sel.length > 1 && sel.some((n) => n.id === node.id)
+          ? { kind: 'multi', x: e.clientX, y: e.clientY, ids: sel.map((n) => n.id) }
+          : { kind: 'node', x: e.clientX, y: e.clientY, id: node.id });
+      }}
+      onEdgeContextMenu={(e: any, edge: any) => {
+        e.preventDefault();
+        setCtxMenu({ kind: 'edge', x: e.clientX, y: e.clientY, id: edge.id });
+      }}
               panOnDrag={panMode}
               selectionOnDrag={!panMode}
               nodeTypes={nodeTypes}
@@ -1734,6 +1861,171 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                 </svg>
               ) : null}
             </ReactFlow>
+            {/* 画布右键菜单 —— 视觉沿用左侧「+」那套 .canvas-add-menu，
+                只是改成 fixed 定位跟着鼠标走，并按上下文给不同菜单项。 */}
+            {ctxMenu ? (
+              <div
+                className="canvas-ctx-menu"
+                data-canvas-ctx-menu="1"
+                style={{ left: Math.min(ctxMenu.x, window.innerWidth - 210), top: Math.min(ctxMenu.y, window.innerHeight - 260) }}
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                {ctxMenu.kind === 'pane' ? (
+                  <>
+                    <div className="canvas-ctx-menu__group-label">新建节点</div>
+                    {([
+                      ['image', '▣', '图片节点'],
+                      ['videoGen', '▶', '视频节点'],
+                      ['audio', '♪', '音频节点'],
+                      ['text', '✎', '文本节点'],
+                    ] as const).map(([k, g, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className="canvas-ctx-menu__item"
+                        onClick={() => { addNode(k); setCtxMenu(null); }}
+                      >
+                        <span className="canvas-ctx-menu__glyph" aria-hidden="true">{g}</span>
+                        <span>{label}</span>
+                      </button>
+                    ))}
+                    <span className="canvas-ctx-menu__sep" />
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item"
+                      onClick={() => { setCtxMenu(null); void pasteFromClipboard(); }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">⎘</span>
+                      <span>粘贴图片</span>
+                      <span className="canvas-ctx-menu__hint">Ctrl+V</span>
+                    </button>
+                    <span className="canvas-ctx-menu__sep" />
+                    <button type="button" className="canvas-ctx-menu__item" onClick={() => { fitCanvas(); setCtxMenu(null); }}>
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">⤢</span>
+                      <span>适应视图</span>
+                      <span className="canvas-ctx-menu__hint">D</span>
+                    </button>
+                    <button type="button" className="canvas-ctx-menu__item" onClick={() => { tidyCanvas(); setCtxMenu(null); }}>
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">⌗</span>
+                      <span>整理画布</span>
+                      <span className="canvas-ctx-menu__hint">T</span>
+                    </button>
+                  </>
+                ) : null}
+
+                {ctxMenu.kind === 'node' ? (
+                  <>
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item"
+                      onClick={() => { void runAll([ctxMenu.id]); setCtxMenu(null); }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">▶</span>
+                      <span>运行此节点</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item"
+                      onClick={() => { onNodeAction('duplicate', ctxMenu.id); setCtxMenu(null); }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">⧉</span>
+                      <span>复制节点</span>
+                    </button>
+                    <span className="canvas-ctx-menu__sep" />
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item"
+                      onClick={() => { void copyNodeImage(ctxMenu.id); setCtxMenu(null); }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">⎘</span>
+                      <span>复制图片</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item"
+                      onClick={() => { void downloadNodeMedia(ctxMenu.id); setCtxMenu(null); }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">↓</span>
+                      <span>下载素材</span>
+                    </button>
+                    <span className="canvas-ctx-menu__sep" />
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item canvas-ctx-menu__item--danger"
+                      onClick={() => { onNodeAction('delete', ctxMenu.id); setCtxMenu(null); }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">✕</span>
+                      <span>删除节点</span>
+                      <span className="canvas-ctx-menu__hint">Del</span>
+                    </button>
+                  </>
+                ) : null}
+
+                {ctxMenu.kind === 'edge' ? (
+                  <>
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item canvas-ctx-menu__item--danger"
+                      onClick={() => {
+                        pushHistory();
+                        setRfEdges((es) => es.filter((e) => e.id !== ctxMenu.id));
+                        markDirty();
+                        setCtxMenu(null);
+                        flash('已删除连线');
+                      }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">✕</span>
+                      <span>删除连线</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item"
+                      onClick={() => {
+                        pushHistory();
+                        setRfEdges((es) =>
+                          es.map((e) =>
+                            e.id === ctxMenu.id
+                              ? { ...e, source: e.target, target: e.source, sourceHandle: e.targetHandle, targetHandle: e.sourceHandle }
+                              : e,
+                          ),
+                        );
+                        markDirty();
+                        setCtxMenu(null);
+                        flash('已反转连线方向');
+                      }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">⇄</span>
+                      <span>反转方向</span>
+                    </button>
+                  </>
+                ) : null}
+
+                {ctxMenu.kind === 'multi' ? (
+                  <>
+                    <div className="canvas-ctx-menu__group-label">已选中 {ctxMenu.ids.length} 个</div>
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item"
+                      onClick={() => { void runAll(ctxMenu.ids); setCtxMenu(null); }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">▶</span>
+                      <span>运行选中</span>
+                    </button>
+                    <span className="canvas-ctx-menu__sep" />
+                    <button
+                      type="button"
+                      className="canvas-ctx-menu__item canvas-ctx-menu__item--danger"
+                      onClick={() => { deleteSelected(); setCtxMenu(null); }}
+                    >
+                      <span className="canvas-ctx-menu__glyph" aria-hidden="true">✕</span>
+                      <span>删除选中</span>
+                      <span className="canvas-ctx-menu__hint">Del</span>
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
             </NodeModelsContext.Provider>
             </NodeActionContext.Provider>
             </NodeUpdateContext.Provider>

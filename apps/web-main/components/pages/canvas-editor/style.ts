@@ -2157,4 +2157,75 @@ export const CANVAS_CSS = `
 }
 .canvas-library__tile:hover .canvas-library__add,
 .canvas-library__tile:focus-visible .canvas-library__add { opacity: 1; translate: 0; }
+
+/* ===== 画布右键菜单 =====
+   视觉沿用左侧「+」那套 .canvas-add-menu（同一个 12px 圆角、同一套配色），
+   区别只有三点：fixed 定位跟鼠标、宽度略有变化、多了分组标题 / 分隔线 / 快捷键提示。 */
+.canvas-ctx-menu {
+  position: fixed;
+  z-index: 500;
+  display: grid;
+  gap: 2px;
+  min-width: 186px;
+  max-width: 220px;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(24, 25, 29, .98);
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .6);
+  backdrop-filter: blur(8px);
+}
+.canvas-ctx-menu__group-label {
+  padding: 4px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: rgba(215, 217, 222, .55);
+}
+.canvas-ctx-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #d7d9de;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
+}
+.canvas-ctx-menu__item:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.canvas-ctx-menu__item--danger { color: #ff8f8f; }
+.canvas-ctx-menu__item--danger:hover { background: rgba(224, 90, 90, .18); color: #ffb3b3; }
+.canvas-ctx-menu__glyph {
+  width: 16px;
+  flex-shrink: 0;
+  text-align: center;
+  color: #ff7ab3;
+  font-size: 13px;
+}
+.canvas-ctx-menu__item--danger .canvas-ctx-menu__glyph { color: #ff8f8f; }
+/* 快捷键提示靠右、比正文淡一档，不抢主信息 */
+.canvas-ctx-menu__hint {
+  margin-left: auto;
+  padding-left: 12px;
+  color: rgba(215, 217, 222, .38);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.canvas-ctx-menu__sep {
+  display: block;
+  height: 1px;
+  margin: 4px 8px;
+  background: rgba(255, 255, 255, .1);
+}
 `;
