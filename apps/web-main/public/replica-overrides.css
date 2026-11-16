@@ -391,7 +391,27 @@ body.generate-dock-mode .generate-side-panel{padding-bottom:230px!important}
 /* prompt placeholder must disappear as soon as the editable box has content */
 .rich-prompt.rich-empty:not(:empty)::before{content:none!important;display:none!important}
 /* generation progress: indeterminate bar + shimmer while a tile is pending */
-.generate-active-label{display:inline-flex;align-items:baseline;gap:3px}
+.generate-active-label{display:inline-flex;align-items:baseline;gap:3px;font-size:12.5px;font-weight:500;letter-spacing:.2px}
+/* 数字和细条统一放到底部：上面留给帘幕与马赛克，视觉更稳。
+   加 !important 是因为基础规则 .generate-active-track 里写死了 position:relative / width:150px，
+   实测不加会被它按在 flex 流里（进度条卡在中间）。 */
+.generate-active-badge > .generate-active-track{
+  position:absolute!important;
+  left:14px!important;
+  right:14px!important;
+  bottom:30px!important;
+  width:auto!important;
+}
+.generate-active-badge > .generate-active-pct{
+  position:absolute!important;
+  left:0!important;
+  right:0!important;
+  bottom:11px!important;
+  text-align:center!important;
+  font-size:11.5px!important;
+  font-weight:600!important;
+  letter-spacing:.4px!important;
+}
 .generate-active-label i{width:4px;height:4px;border-radius:50%;background:currentColor;display:inline-block;animation:genDot 1.2s infinite}
 .generate-active-label i:nth-child(2){animation-delay:.15s}
 .generate-active-label i:nth-child(3){animation-delay:.3s}
@@ -400,7 +420,8 @@ body.generate-dock-mode .generate-side-panel{padding-bottom:230px!important}
 .generate-active-track{display:block;position:relative;width:150px;height:6px;border-radius:999px;background:rgba(17,17,17,.08);overflow:hidden}
 .generate-active-fill{position:absolute;left:0;top:0;height:100%;border-radius:999px;background:linear-gradient(90deg,#ff2f92,#ff8ec5);transition:width .45s ease}
 .generate-active-track.is-indeterminate .generate-active-fill{width:38%!important;animation:genSlide 1.25s ease-in-out infinite}
-.generate-active-pct{position:static!important;bottom:auto!important;left:auto!important;right:auto!important;width:auto!important;font-size:12px!important;font-weight:500!important;color:#8d8d8d!important;text-shadow:none!important;text-align:center!important;z-index:auto!important}
+.generate-active-pct{color:#5d6066!important;text-shadow:0 1px 0 rgba(255,255,255,.55)!important;z-index:3!important}
+html[data-theme='dark'] .generate-active-pct{color:#e6e9ee!important;text-shadow:0 1px 3px rgba(0,0,0,.75)!important}
 .generate-creation-card.is-pending [data-slot=media]::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 25%,rgba(255,255,255,.55) 50%,transparent 75%);transform:translateX(-100%);animation:genShimmer 1.5s infinite}
 @keyframes genDot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
 @keyframes genSlide{0%{left:-40%}100%{left:100%}}
@@ -750,12 +771,15 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   top: 0;
   bottom: 0;
   width: 0;
-  background: linear-gradient(90deg, rgba(255, 88, 174, .46) 0%, rgba(255, 88, 174, .30) 62%, rgba(255, 88, 174, .18) 100%);
+  /* 半透明纱：太实就成了红布，下面马赛克的图案也会被盖死 */
+  background: linear-gradient(90deg, rgba(255, 88, 174, .20) 0%, rgba(255, 88, 174, .13) 62%, rgba(255, 88, 174, .05) 100%);
   /* 右缘羽化：硬边变软边，这是"帘幕"而不是"色块"的关键。
      宽度很小时用 min() 收窄羽化，否则 3% 的幕布会被羽化吃掉看不见。 */
   -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - min(8px, 22%)), transparent 100%);
   mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - min(8px, 22%)), transparent 100%);
-  box-shadow: inset -16px 0 26px -18px rgba(255, 88, 174, .9);
+  backdrop-filter: blur(1.5px) saturate(1.05);
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.05);
+  box-shadow: inset -16px 0 26px -18px rgba(255, 88, 174, .55);
   /* 220ms 推一次 + 线性过渡 = 匀速推进 */
   transition: width .25s linear;
   pointer-events: none;
@@ -786,6 +810,11 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   width: 5px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .95), rgba(255, 255, 255, 0));
   filter: blur(.5px);
+}
+
+/* 深色主题背景更暗，帘幕需要略高的不透明度才看得清 */
+html[data-theme='dark'] .generate-active-curtain {
+  background: linear-gradient(90deg, rgba(255, 88, 174, .30) 0%, rgba(255, 88, 174, .20) 62%, rgba(255, 88, 174, .10) 100%);
 }
 
 /* 文字/进度条浮在帘幕之上 */

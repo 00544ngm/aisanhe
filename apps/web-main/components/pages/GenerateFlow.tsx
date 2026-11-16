@@ -271,6 +271,12 @@ export function GenerateFlow({
       const el = document.createElement('div');
       el.className = 'generate-creation-tile';
       el.dataset.localFlow = '1';
+      /* 快照当前参考图：全局的 __referenceUrls 在提交后/组件卸载时会被清掉，
+         等轮询回来再读就空了 —— 帘幕后面的马赛克底就没了。建卡时先记在卡片上。 */
+      const refSnap = (window.__referenceUrls ?? [])[0]
+        ?? Object.values(window.__referenceInputs ?? {})[0]
+        ?? '';
+      if (refSnap) el.dataset.ref = refSnap;
       el.innerHTML = `
         <div class="generate-creation-card is-pending" style="aspect-ratio: ${/音频/.test(activeTab()) ? '1/1' : '9/16'};">
           <div data-slot="media"></div>
@@ -312,7 +318,7 @@ export function GenerateFlow({
       /* 未揭示区放一张「马赛克版」的参考图：
          让用户看得出帘幕后面在生成什么，比一块纯色底有信息量。
          用同一张图放大 + 模糊 + 降低饱和，纯 CSS，不额外请求。 */
-      const refUrl = (window.__referenceUrls ?? [])[0];
+      const refUrl = el.dataset.ref || (window.__referenceUrls ?? [])[0] || '';
       if (refUrl) {
         let mosaic = badge.querySelector<HTMLElement>('.generate-mosaic');
         if (!mosaic) {
