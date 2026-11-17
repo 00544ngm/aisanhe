@@ -10619,11 +10619,11 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 1,
+      "priceCredits": 0.54,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 1
+          "priceCredits": 0.54
         }
       ],
       "inputs": [
@@ -10670,11 +10670,11 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 1,
+      "priceCredits": 1.8,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 1
+          "priceCredits": 1.8
         }
       ],
       "inputs": [
