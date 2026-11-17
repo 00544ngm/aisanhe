@@ -122,16 +122,21 @@ async function callWangpaiV1(provider, gen) {
   if (gen.ratio) inputs.aspect_ratio = String(gen.ratio);
 
   /* 参考图：库里的 image_url / image_url_2 / … ，值是 /uploads 路径或 dataURL。
-     之前这一段完全没有 —— 所以用了参考图也等于没用：
-       · gpt-2.6 能出图，但纯文生，完全不参考用户传的图
-       · gpt-2.5 直接 400（它对参考图的要求更严）
-     refsOf() 会把本机文件内联成 dataURL（带签名的公网地址上游抓不到），
-     剩下的公网 URL 原样带上。 */
-  const refs = refsOf(gen);
+     ⚠ 王牌只接受**公网 URL**：实测传 dataURL 会 422
+         {"code":"IMAGE_REFERENCE_METADATA_UNREADABLE",
+          "error":"无法读取参考图片尺寸，请重新上传或更换图片后重试。"}
+       它要先下载图读尺寸，base64 内联它解析不了。
+     所以这里只放行 http(s) 开头的；dataURL（本地文件内联的结果）只能跳过，
+     否则整单直接 422，连纯文生都出不来。
+     本地开发环境没有公网可访问的图床（aisanhe.com/media-cache 是 401），
+     等配了 PUBLIC_BASE_URL 指向真正可达的地址后，refsOf 自然会给出 http URL。 */
+  const refs = refsOf(gen).filter((u) => /^https?:\/\//i.test(String(u || '')));
   if (refs.length) {
     refs.slice(0, 16).forEach((url, i) => {
       inputs[i === 0 ? 'image_url' : `image_url_${i + 1}`] = url;
     });
+  } else if (refsOf(gen).length) {
+    log.warn(`[pipeline] wangpai 参考图全是 dataURL，上游读不出尺寸，本单按纯文生处理（gen=${gen.id}）`);
   }
 
   const sub = await upstreamFetch(`${base}/generations`, {
