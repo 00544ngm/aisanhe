@@ -491,6 +491,20 @@ const OPENAI_MODEL_MAP = {
     lj_sd_2_0_916_mini_l: 'SD-2.0-916-Mini-L',
     lj_seedance_2_5_flash: 'seedance-2.5-flash',
     lj_gw_seedance_2_0_fast_720p: '官网GW-seedance-2.0-fast-720p',
+    /* 路线八 Dragon 视频（特价系列 13 个） */
+    dragon_seedance_1_0_fast: 'seedance-1.0-fast-特价',
+    dragon_seedance_1_5_pro: 'seedance-1.5-pro-特价',
+    dragon_seedance_2_0_fast_per_call_wide: 'seedance-2.0-fast-per-call-wide-特价',
+    dragon_seedance_2_0_fast_per_call: 'seedance-2.0-fast-per-call-特价',
+    dragon_seedance_2_0_fast: 'seedance-2.0-fast-特价',
+    dragon_seedance_2_0_mini: 'seedance-2.0-mini-特价',
+    dragon_seedance_2_0_per_call_max: 'seedance-2.0-per-call-max-特价',
+    dragon_seedance_2_0_per_call: 'seedance-2.0-per-call-特价',
+    dragon_seedance_2_0: 'seedance-2.0-特价',
+    dragon_seedance_2_5_draft: 'seedance-2.5-draft-特价',
+    dragon_seedance_2_5_per_call_full: 'seedance-2.5-per-call-full-特价',
+    dragon_seedance_2_5_per_call: 'seedance-2.5-per-call-特价',
+    dragon_seedance_2_5: 'seedance-2.5-特价',
     lj_seedance_2_0_mini: 'seedance-2.0-mini竖屏',
     lj_gz_sd2_0_933_720p: '官转GZ-SD2.0-933-720p',
 };
@@ -512,8 +526,15 @@ async function callLingjingVideo(provider, gen) {
     model: OPENAI_MODEL_MAP[gen.model] || gen.model,
     prompt: String(gen.prompt || ''),
     seconds: Math.max(4, Math.min(30, Number(gen.duration) || 5)),
-    aspect_ratio: String(gen.ratio || '16:9'),
   };
+  /* Dragon（路线八）的 resolution / aspect_ratio 合法值列表拿不到：
+     /v1/models 不给参数详情、站点 /docs 是 404。传错值直接 400 unsupported。
+     所以这一路只发已确认的 seconds，让上游用默认分辨率/比例。
+     灵境有完整文档，照常传。 */
+  const isDragon = String(provider.id || '') === 'provider-dragon-video';
+  if (!isDragon) {
+    body.aspect_ratio = String(gen.ratio || '16:9');
+  }
   /* resolution 决定单价档位，**必须显式传**。
      文档 9.1 明确：不传或无法识别时按高档计费（避免歧义），
      也就是同样一条 480p 需求会被收成 720p 的钱。 */

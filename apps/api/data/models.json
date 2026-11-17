@@ -13983,6 +13983,591 @@
           "required": false
         }
       ]
+    },
+    {
+      "id": "dragon_seedance_1_0_fast",
+      "name": "Seedance 1.0 fast · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 0.36,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 0.36
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_1_5_pro",
+      "name": "Seedance 1.5 pro · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 0.36,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 0.36
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_0_fast_per_call_wide",
+      "name": "Seedance 2.0 fast per call wide · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 79.2,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 79.2
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_0_fast_per_call",
+      "name": "Seedance 2.0 fast per call · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 63,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 63
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_0_fast",
+      "name": "Seedance 2.0 fast · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 3.6,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 3.6
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_0_mini",
+      "name": "Seedance 2.0 mini · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 2.7,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 2.7
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_0_per_call_max",
+      "name": "Seedance 2.0 per call max · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 112.5,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 112.5
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_0_per_call",
+      "name": "Seedance 2.0 per call · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 85.5,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 85.5
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_0",
+      "name": "Seedance 2.0 · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 8.1,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 8.1
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_5_draft",
+      "name": "Seedance 2.5 draft · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 6.3,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 6.3
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_5_per_call_full",
+      "name": "Seedance 2.5 per call full · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 337.5,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 337.5
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_5_per_call",
+      "name": "Seedance 2.5 per call · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 225,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 225
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "dragon_seedance_2_5",
+      "name": "Seedance 2.5 · 特价",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 11.7,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 11.7
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30"
+          ],
+          "default": "5"
+        }
+      ]
     }
   ]
 }
