@@ -724,34 +724,59 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         dockState.submitNext = submit.nextSibling;
       }
       const dock = ensureDock();
-      const width = 'min(760px, calc(100vw - 40px))';
-      for (const node of [prompt, submit]) {
-        node.style.setProperty('position', 'static', 'important');
+      /* 不复用 dock 装节点。
+         原来这里是 dock.appendChild(prompt/submit) —— 把 React 渲染的节点
+         搬离它原来的父节点。切回侧边布局时 React 做协调，找不到自己的子节点，
+         直接抛：
+           NotFoundError: Failed to execute 'insertBefore' on 'Node':
+           The node before which the new node is to be inserted is not a child of this node.
+             at insertOrAppendPlacementNode (react-dom-client.development.js)
+         整个页面进 error boundary。
+         改成只改定位、不搬节点：DOM 结构始终不变，React 不会懵。 */
+      const applyDockStyle = (node: HTMLElement, bottomPx: string) => {
+        node.style.setProperty('position', 'fixed', 'important');
+        node.style.setProperty('left', '50%', 'important');
+        node.style.setProperty('transform', 'translateX(-50%)', 'important');
+        node.style.setProperty('bottom', bottomPx, 'important');
+        node.style.setProperty('right', 'auto', 'important');
+        node.style.setProperty('top', 'auto', 'important');
         node.style.setProperty('margin', '0', 'important');
-        node.style.setProperty('left', 'auto', 'important');
-        node.style.setProperty('bottom', 'auto', 'important');
-        node.style.setProperty('transform', 'none', 'important');
-        node.style.setProperty('width', width, 'important');
+        node.style.setProperty('width', 'min(760px, calc(100vw - 40px))', 'important');
         node.style.setProperty('max-width', '100%', 'important');
+        node.style.setProperty('z-index', '9000', 'important');
         node.style.pointerEvents = 'auto';
-      }
-      dock.appendChild(prompt);
-      dock.appendChild(submit);
+      };
+      // submit 行在底部，prompt 盒叠在它上方；间距用 submit 的高度 + 8px
+      applyDockStyle(submit, '16px');
+      applyDockStyle(prompt, 'calc(16px + 88px)');
       document.body.classList.add('generate-dock-mode');
       document.body.classList.remove('generate-bottom-mode');
     };
 
     const exitBottom = () => {
-      const { prompt, submit, promptParent, submitParent, promptNext, submitNext } = dockState;
-      if (prompt && promptParent) promptParent.insertBefore(prompt, promptNext && promptNext.parentNode === promptParent ? promptNext : null);
-      if (submit && submitParent) submitParent.insertBefore(submit, submitNext && submitNext.parentNode === submitParent ? submitNext : null);
+      const { prompt, submit } = dockState;
       for (const node of [prompt, submit]) {
         if (!node) continue;
-        for (const p of ['position', 'margin', 'left', 'bottom', 'transform', 'width', 'max-width']) node.style.removeProperty(p);
+        for (const p of ['position', 'margin', 'left', 'bottom', 'transform', 'width', 'max-width', 'right', 'top', 'z-index']) {
+          node.style.removeProperty(p);
+        }
         node.style.pointerEvents = '';
       }
-      dockState.el?.remove();
-      dockState.el = null;
+      /* 老版本把节点搬进了 dock，这里保持兼容：万一还有残留的 dock，清掉，
+         并把可能被搬走的节点塞回原位。 */
+      if (dockState.el) {
+        for (const node of [prompt, submit]) {
+          if (node && dockState.el.contains(node)) {
+            const parent = node === prompt ? dockState.promptParent : dockState.submitParent;
+            const next = node === prompt ? dockState.promptNext : dockState.submitNext;
+            if (parent) {
+              try { parent.insertBefore(node, next && next.parentNode === parent ? next : null); } catch { /* ignore */ }
+            }
+          }
+        }
+        dockState.el.remove();
+        dockState.el = null;
+      }
       dockState.prompt = null;
       dockState.submit = null;
       document.body.classList.remove('generate-dock-mode');

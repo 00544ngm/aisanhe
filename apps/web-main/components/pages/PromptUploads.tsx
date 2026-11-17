@@ -90,8 +90,11 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     const style = document.createElement('style');
     style.textContent = `
       /* 顶栏那一条：缩略图靠左、加号靠右 */
-      .prompt-uploads-bar{display:flex;align-items:center;gap:8px;padding:8px 16px 0}
-      .prompt-uploads-bar:empty{display:none}
+      /* 挂在 body 上做 fixed 定位：不参与任何 React 容器的布局，
+         所以也没有 z-index/父级 overflow 的问题。 */
+      .prompt-uploads-bar{position:fixed;z-index:9001;display:flex;align-items:center;gap:8px;
+        padding:6px 10px;pointer-events:auto;box-sizing:border-box}
+      .prompt-uploads-bar[hidden]{display:none}
       .prompt-uploads{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}
       .prompt-uploads:empty{display:none}
       .prompt-uploads__item{position:relative;width:52px;height:52px;border-radius:8px;overflow:hidden;
@@ -274,25 +277,39 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     };
 
     /* ---------- 落位 ---------- */
-    /* 用户要求：上传后的缩略图显示在**顶栏**（模型选择那一块的上方），
-       不是在提示词框里。所以整条（缩略图 + 加号）插到模型区之前，
-       tab 行下面紧挨着。 */
     const bar = document.createElement('div');
     bar.className = 'prompt-uploads-bar';
     bar.setAttribute('data-prompt-uploads-bar', '1');
     bar.appendChild(wrap);
     bar.appendChild(btn);
 
-    const place = () => {
-      const sec = document.querySelector(`[data-block="${block}"]`);
-      if (!sec) return;
-      const modelSec = document.querySelector('[data-block="model"]');
-      const host = modelSec?.parentElement;
-      if (!host) return;
-      // 已经在模型区前面就不动，避免 MutationObserver 自激
-      if (bar.parentElement !== host || bar.nextElementSibling !== modelSec) {
-        host.insertBefore(bar, modelSec);
-      }
+    /* 挂到 body 上用 fixed 定位跟随 .generate-prompt-box。
+     *
+     * 为什么不能插进 DOM 里任何 React 管的容器：
+     *   ① 插进 .generate-prompt-box 内部 → 切布局时崩 removeChild
+     *   ② 插到它父元素（section）里 → React 的 diff 少了一个子节点，
+     *      切布局时崩 insertOrAppendPlacementNode（react-dom 内部函数）
+     * 这个项目的生成页是静态快照 + 一堆手动 DOM 操作，往中间插节点迟早
+     * 和 React 的协调打架。所以彻底独立：bar 挂在 body，位置每次重算。
+     *
+     * 侧边布局 → 贴在输入框上方；底部布局 → 贴在悬浮对话框上方。
+     * 两种情况下都是「输入框的正上方」，正好是用户要的位置。 */
+    document.body.appendChild(bar);
+
+    const syncPos = () => {
+      const box = document.querySelector(`[data-block="${block}"] .generate-prompt-box`) as HTMLElement | null;
+      if (!box || !box.isConnected) { bar.style.display = 'none'; return; }
+      // 先显示再量尺寸，否则 offsetHeight 恒为 0（display:none 的元素没有盒子）
+      bar.style.display = '';
+      const r = box.getBoundingClientRect();
+      if (r.width < 40 || r.height < 10) { bar.style.display = 'none'; return; }
+      const h = bar.offsetHeight || 44;
+      bar.style.left = `${Math.round(r.left)}px`;
+      bar.style.width = `${Math.round(r.width)}px`;
+      bar.style.top = `${Math.round(r.top - h)}px`;
+      // 对话框自身有圆角，bar 跟着缩进一点点，避免压到边框
+      bar.style.paddingLeft = '10px';
+      bar.style.paddingRight = '10px';
     };
 
     /* ---------- 事件 ---------- */
@@ -346,17 +363,32 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     };
 
     document.body.appendChild(fileInput);
-    place();
+    syncPos();
     attachZone();
 
-    // tab 切换会重建 DOM：节点丢了就重新落位。
-    // place() 内部先比对父子关系再写，所以这个 observer 不会自激。
-    const mo = new MutationObserver(() => {
-      if (!document.querySelector(`[data-block="${block}"]`)) return;
-      place();
-      attachZone();
-    });
+    /* 位置跟随：滚动、窗口变化、布局切换（side ↔ bottom 会把 prompt-box
+       搬到 #wp-bottom-dock 里）都要重算。
+       MutationObserver 负责布局突变，rAF 节流避免连续触发时抖动；
+       再加一个 200ms 的兜底轮询 —— 布局切换是纯 DOM 搬运，
+       有时候 observer 拿到的还是旧 rect。 */
+    let raf = 0;
+    const kick = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        syncPos();
+        attachZone();
+      });
+    };
+
+    const mo = new MutationObserver(kick);
     mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('scroll', kick, true);
+    window.addEventListener('resize', kick);
+    const poll = window.setInterval(() => {
+      if (!document.querySelector('[data-prompt-uploads-bar]')) return;
+      syncPos();
+    }, 200);
 
     // 左侧变了也要重新算互斥
     const onRight = () => syncExclusive();
@@ -370,6 +402,22 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     window.addEventListener('generate-submitted', onSubmitted);
 
     render();
+
+    // 卸载时收拾干净（StrictMode 会重挂载，不能留下悬挂的定时器/监听）
+    return () => {
+      window.clearInterval(poll);
+      if (raf) cancelAnimationFrame(raf);
+      mo.disconnect();
+      gridMo.disconnect();
+      window.removeEventListener('scroll', kick, true);
+      window.removeEventListener('resize', kick);
+      window.removeEventListener('prompt-uploads:change', onRight);
+      window.removeEventListener('generate-submitted', onSubmitted);
+      bar.remove();
+      fileInput.remove();
+      style.remove();
+      delete (window as unknown as Record<string, unknown>)[STATE_KEY];
+    };
   }, [block]);
 
   return null;
