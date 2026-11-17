@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { completeChat, resolveChatProviders } from '../lib/chat-upstream.js';
+import { effectiveModels } from '../lib/model-price.js';
 
 const VAR_DIR = path.join(import.meta.dirname, '..', '..', '..', 'var');
 
@@ -173,8 +174,10 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
   const modelNameById = new Map(MODELS.map((m) => [m.id, displayName(m)]));
   ensurePromptPresets(q).catch(() => undefined);
 
-  const imageModels = () => MODELS.filter((m) => (m.outputTypes || []).includes('imageUrl'));
-  const videoModels = () => MODELS.filter((m) => (m.outputTypes || []).includes('videoUrl'));
+  /* 走 effectiveModels：它会套 model_overrides 并过滤掉 enabled=false 的模型。
+     原来只按 outputTypes 过滤，后台停用的模型在电商页照样能选到。 */
+  const imageModels = async () => (await effectiveModels(MODELS)).filter((m) => (m.outputTypes || []).includes('imageUrl'));
+  const videoModels = async () => (await effectiveModels(MODELS)).filter((m) => (m.outputTypes || []).includes('videoUrl'));
 
   /** GET /api/ecommerce/presets —— 电商各模块的内置提示词（管理员可改） */
   r.get('/ecommerce/presets', async (req, res) => {
@@ -191,9 +194,9 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
   });
 
   /** GET /api/models —— 原项目用它填充「模型 / 供应商」下拉 */
-  r.get('/models', (_req, res) => {
-    const imgs = imageModels();
-    const vids = videoModels();
+  r.get('/models', async (_req, res) => {
+    const imgs = await imageModels();
+    const vids = await videoModels();
     const imageIds = imgs.map(displayName);
     const videoIds = vids.map(displayName);
     const first = imageIds[0] || '';
@@ -354,8 +357,8 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
   });
 
   /** GET /api/settings —— 前端只要几个开关，给默认值即可 */
-  r.get('/settings', (_req, res) => {
-    send(res, 200, { ok: true, imageRetentionHours: 0, historyEnabled: false, videoEnabled: videoModels().length > 0 });
+  r.get('/settings', async (_req, res) => {
+    send(res, 200, { ok: true, imageRetentionHours: 0, historyEnabled: false, videoEnabled: (await videoModels()).length > 0 });
   });
 
   /** POST /api/image-to-base64 —— 把远程图转 dataURL（前端标注/局部修改用） */
@@ -398,7 +401,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     if (body.modelId && !body.module) return next();
     const modelId = String(body.model || body.modelId || '');
     if (!modelId) return err(res, 400, '请选择模型');
-    const model = resolveModel(MODELS, modelId);
+    const model = resolveModel(await effectiveModels(MODELS), modelId);
     if (!model) return err(res, 400, `模型不存在：${modelId}`);
 
     // 批量定向：前端按图位逐张请求，prompt 放在 batchSlots[0] 里，body.prompt 为空
@@ -502,7 +505,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
   /** POST /api/video/generate —— 原项目视频形状，转成本站生成任务 */
   r.post('/video/generate', requireAuth, async (req, res) => {
     const body = req.body || {};
-    const model = resolveModel(MODELS, body.model);
+    const model = resolveModel(await effectiveModels(MODELS), body.model);
     if (!model) return err(res, 400, `模型不存在：${body.model || ''}`);
     if (!(model.outputTypes || []).includes('videoUrl')) return err(res, 400, '该模型不支持视频');
     const prompt = String(body.prompt || '').trim();
@@ -561,8 +564,8 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
   });
 
   /** GET /api/video/models —— 原项目用它渲染视频模型下拉 */
-  r.get('/video/models', (_req, res) => {
-    const vids = videoModels();
+  r.get('/video/models', async (_req, res) => {
+    const vids = await videoModels();
     const models = vids.map((m) => ({
       id: displayName(m), name: displayName(m), inputs: m.inputs || [],
       priceCredits: m.priceCredits, priceByTier: m.priceByTier || null,
