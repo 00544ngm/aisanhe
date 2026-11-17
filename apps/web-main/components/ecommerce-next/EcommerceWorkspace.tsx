@@ -348,7 +348,11 @@ export default function EcommerceWorkspace() {
     stopInfiniteRef.current = true;
     setInfiniteRunning(false);
     setTab(key);
-    setTiles([]);
+    /* 这里原来有一句 setTiles([])：切 tab 就把画布清空。
+       但画布是**跨 tab 共用**的（用户生成完切去别的 tab 再回来，图应该还在），
+       清空之后只能靠 loadHistory() 从服务端补，那是一次异步往返 ——
+       刚好没补回来的时候，画布就是空的，看起来像"刚生成的没了"。
+       去掉清空，画布内容一直保留。 */
     setError('');
     setSlotBoost(0);
     setImageCount(1);
