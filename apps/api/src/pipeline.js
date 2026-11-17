@@ -714,6 +714,20 @@ async function callCatsApi(provider, gen) {
   const taskId = created?.id || created?.task_id;
   if (!taskId) throw new Error('上游没有返回任务号');
 
+  /* 立刻把上游任务号落库。
+     这是「稳健性」的地基：只要任务号在，就算这个 worker 后来崩了、
+     下载失败了、超时了，事后都能用任务号回上游查真实状态和结果图，
+     而不是只能给用户退款了事（ArtArt 那边任务列表里图一直都在，
+     我们却因为没记 task_id 而永远拿不回来）。 */
+  try {
+    await query(
+      `UPDATE generations SET upstream_provider=$2, upstream_task_id=$3, upstream_status='submitted', updated_at=now() WHERE id=$1`,
+      [gen.id, provider.id, String(taskId)],
+    );
+  } catch (e) {
+    log.warn('[pipeline] 记录上游任务号失败（不中断生成）', { genId: gen.id, err: String(e?.message).slice(0, 120) });
+  }
+
   /* 轮询：他们图片一般 20~40 秒，视频更久。给 10 分钟上限。 */
   const deadline = Date.now() + 10 * 60 * 1000;
   let last = null;
@@ -911,6 +925,61 @@ const WORKER_ID = crypto.randomUUID();
 const LEASE_MS = 15 * 60 * 1000;
 const leaseUntil = () => new Date(Date.now() + LEASE_MS).toISOString();
 
+/**
+ * 出图前先回上游捞一次。
+ *
+ * 为什么需要：ArtArt 这类异步任务，上游「受理 → 生成 → 完成」是它自己的事，
+ * 我们这一跳（轮询 / 下载）挂掉时，上游其实已经把图做好、钱也扣了。
+ * 以前没有 upstream_task_id，只能退款了事 —— 用户白等、我们白花钱、图还留在上游。
+ * 现在提交时就落库任务号（见 callCatsApi），失败路径先来这里查一次：
+ *   · 上游 completed 且给了图  → 直接下载回来当结果，任务算成功
+ *   · 上游还在 processing      → 不重提，让它继续（重提=重复扣费）
+ *   · 上游真 failed / 无图     → 返回 null，交给原来的退款流程
+ */
+async function tryRescueFromUpstream(gen) {
+  if (!gen?.upstream_task_id || !gen?.upstream_provider) return null;
+  const prov = (await query('SELECT * FROM providers WHERE id = $1', [gen.upstream_provider])).rows[0];
+  if (!prov) return null;
+  if (String(prov.style) !== 'catsapi') return null;   // 目前只给 ArtArt 做了这套
+
+  const key = prov.credential_ref ? process.env[prov.credential_ref] : '';
+  if (!key) return null;
+  const base = String(prov.base_url || 'https://artart.icu').replace(/\/$/, '');
+
+  try {
+    const r = await upstreamFetch(`${base}/api/tasks/${encodeURIComponent(gen.upstream_task_id)}`, {
+      headers: {
+        'user-agent': BROWSER_HEADERS['user-agent'],
+        accept: 'application/json',
+        authorization: `Bearer ${key}`,
+      },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!r.ok) return null;
+    const t = await r.json().catch(() => ({}));
+    const status = String(t?.status || '');
+
+    await query(
+      `UPDATE generations SET upstream_status=$2, upstream_result=$3, updated_at=now() WHERE id=$1`,
+      [gen.id, status, JSON.stringify(t).slice(0, 20_000)],
+    ).catch(() => {});
+
+    const imgs = Array.isArray(t?.result_images) ? t.result_images : [];
+    if (status === 'completed' && imgs.length) {
+      const url = await cacheRemote(String(imgs[0]), gen, 'image', prov);
+      log.info(`[pipeline] rescued ${gen.id} from upstream (task ${gen.upstream_task_id}), cost=${t?.cost}`);
+      return { resultUrl: url, thumbUrl: null, raw: t, rescuedFromUpstream: true };
+    }
+    if (status === 'processing' || status === 'queued') {
+      log.warn(`[pipeline] upstream still ${status} for ${gen.id}, 不重提（重提会重复扣费）`);
+    }
+    return null;
+  } catch (e) {
+    log.warn(`[pipeline] rescue probe failed for ${gen.id}:`, String(e?.message || e).slice(0, 160));
+    return null;
+  }
+}
+
 async function runJob(job) {
   const gen = (await query('SELECT * FROM generations WHERE id = $1', [job.generation_id])).rows[0];
   if (!gen) {
@@ -985,6 +1054,18 @@ async function runJob(job) {
   } catch (e) {
     if (e?.code === 'JOB_LEASE_LOST') return;
     const msg = String(e?.message || e);
+    /* 退款之前先回上游捞一次：上游其实已经出图的情况很常见（我们只是没接到），
+       能救回来就算成功，不用退款、用户也不用重试。 */
+    try {
+      const rescued = await tryRescueFromUpstream(gen);
+      if (rescued) {
+        await ensureThumb(gen, rescued);
+        await succeed(gen, rescued, null, WORKER_ID);
+        return;
+      }
+    } catch (rescueErr) {
+      log.warn('[pipeline] rescue attempt threw:', String(rescueErr?.message || rescueErr).slice(0, 160));
+    }
     /* 错误分类：4xx 类（欠费 / 鉴权 / 参数 / 内容不合规）重试也不会成功，
        直接失败退款，别让用户白等三轮；5xx、超时、排队满才值得再试。 */
     const kind = e?.kind ?? classifyUpstream({ status: e?.status, body: msg });
@@ -1036,12 +1117,48 @@ async function tick() {
       }
     }
 
+    /* 租约过期重新入队，但**排除已经提交到上游的任务**。
+       这类任务重提等于让上游再扣一次费（ArtArt 一个 seedream5Pro 就是 20 猫币），
+       而结果其实还躺在上游等我们去取。排除掉的由下面的 rescue 分支处理：只查，不重提。 */
     const expired = await query(
       `UPDATE jobs SET status='pending',worker_id=NULL,lease_expires_at=NULL,error=$2
-       WHERE status='running' AND (lease_expires_at IS NULL OR lease_expires_at < $1)`,
+       WHERE status='running'
+         AND (lease_expires_at IS NULL OR lease_expires_at < $1)
+         AND NOT EXISTS (
+           SELECT 1 FROM generations g
+           WHERE g.id = jobs.generation_id AND g.upstream_task_id IS NOT NULL
+         )`,
       [nowIso(), '执行实例租约过期，已重新入队']
     );
     if (expired.rowCount) log.warn(`[pipeline] requeued ${expired.rowCount} expired jobs`);
+
+    /* 已提交上游、但 worker 挂了的任务：不重提，直接回上游取结果。
+       查得到 completed 就补图算成功；还在 processing 就等下一轮 tick 再看。 */
+    const orphans = await query(
+      `SELECT j.id AS job_id, g.id AS gen_id
+       FROM jobs j JOIN generations g ON g.id = j.generation_id
+       WHERE j.status='running'
+         AND (j.lease_expires_at IS NULL OR j.lease_expires_at < $1)
+         AND g.upstream_task_id IS NOT NULL
+         AND g.status='processing'
+       LIMIT 10`,
+      [nowIso()],
+    );
+    for (const row of orphans.rows) {
+      try {
+        const g = (await query('SELECT * FROM generations WHERE id = $1', [row.gen_id])).rows[0];
+        if (!g) continue;
+        const rescued = await tryRescueFromUpstream(g);
+        if (rescued) {
+          await ensureThumb(g, rescued);
+          await succeed(g, rescued, null, WORKER_ID);
+          await query(`UPDATE jobs SET status='done',finished_at=$2 WHERE id=$1`, [row.job_id, nowIso()]);
+          log.info(`[pipeline] orphan ${row.gen_id} rescued (job ${row.job_id})`);
+        }
+      } catch (e) {
+        log.warn(`[pipeline] orphan rescue failed ${row.gen_id}:`, String(e?.message || e).slice(0, 140));
+      }
+    }
   } catch (e) {
     log.error('[pipeline] tick error:', e?.message);
   } finally {
@@ -1139,9 +1256,17 @@ export function startPipeline(intervalMs = 1000) {
   timer = setInterval(() => tick().catch(() => {}), intervalMs);
   if (timer.unref) timer.unref();
   startCleanup();
+  /* 启动时的清理：把「上次进程没跑完」的 job 踢回队列。
+     同样要排除已经提交到上游的 —— 那种任务上游可能已经出好图并扣了费，
+     重提等于再花一次钱。它们交给 tick 里的 orphan rescue 分支回上游取结果。 */
   query(
     `UPDATE jobs SET status='pending',worker_id=NULL,lease_expires_at=NULL
-     WHERE status='running' AND (lease_expires_at IS NULL OR lease_expires_at < $1)`,
+     WHERE status='running'
+       AND (lease_expires_at IS NULL OR lease_expires_at < $1)
+       AND NOT EXISTS (
+         SELECT 1 FROM generations g
+         WHERE g.id = jobs.generation_id AND g.upstream_task_id IS NOT NULL
+       )`,
     [nowIso()]
   )
     .then((r) => r.rowCount && log.info(`[pipeline] requeued ${r.rowCount} interrupted jobs`))
