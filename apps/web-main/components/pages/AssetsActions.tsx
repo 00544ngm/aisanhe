@@ -1,4 +1,5 @@
 'use client';
+import { MediaThumb } from '@/components/pages/MediaThumb';
 import { useModelLabel } from '@/lib/model-labels';
 import { askConfirm, notify } from '@/lib/dialog';
 
@@ -99,7 +100,10 @@ export function AssetsActions() {
         {detail.video ? (
           <video src={detail.video} controls autoPlay style={{ maxWidth: '78vw', maxHeight: '66vh', borderRadius: 10 }} />
         ) : (
-          <img src={detail.media} alt={detail.title} style={{ maxWidth: '78vw', maxHeight: '66vh', borderRadius: 10, objectFit: 'contain' }} />
+          /* 图片走 MediaThumb → 内部复用 MosaicImage，保留马赛克渐显 */
+        <div style={{ width: '78vw', maxWidth: 900, borderRadius: 10, overflow: 'hidden' }}>
+          <MediaThumb src={detail.media} alt={detail.title} objectFit="contain" maxHeight="66vh" hoverPlay={false} />
+        </div>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <strong style={{ fontSize: 14, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

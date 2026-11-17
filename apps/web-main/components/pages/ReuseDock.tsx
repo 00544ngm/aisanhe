@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaThumb } from '@/components/pages/MediaThumb';
 import * as React from 'react';
 
 /**
@@ -244,8 +245,7 @@ export function ReuseDock() {
               {/\.(mp4|webm|mov)(\?|$)/i.test(refUrl) ? (
                 <video src={refUrl} muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={refUrl} alt="参考素材" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <MediaThumb src={refUrl} alt="参考素材" hoverPlay={false} />
               )}
             </div>
             <span style={{ fontSize: 11.5, color: 'var(--text-muted, #8a8d94)' }}>参考素材已带上</span>

@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaThumb } from '@/components/pages/MediaThumb';
 import * as React from 'react';
 import { showToast } from '@/components/app/Toast';
 import { askConfirm } from '@/lib/dialog';
@@ -178,7 +179,7 @@ export function HistoryWorksGrid({ works }: { works: Gen[] }) {
               {/(\.mp4|\.mov|\.webm)/i.test(active.resultUrl || '') || String(active.outputType || '').includes('video') ? (
                 <video src={active.resultUrl ?? undefined} controls autoPlay style={{ maxWidth: '100%', maxHeight: '62vh' }} />
               ) : (
-                <img src={active.resultUrl || active.thumbUrl || undefined} alt={active.prompt || active.id} style={{ maxWidth: '100%', maxHeight: '62vh', objectFit: 'contain' }} />
+                <MediaThumb src={active.resultUrl || active.thumbUrl} alt={active.prompt || active.id} objectFit="contain" maxHeight="62vh" hoverPlay={false} />
               )}
             </div>
             <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

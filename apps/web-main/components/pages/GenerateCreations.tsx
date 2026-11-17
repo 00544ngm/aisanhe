@@ -1,4 +1,5 @@
 'use client';
+import { MediaThumb } from '@/components/pages/MediaThumb';
 import { useModelLabel } from '@/lib/model-labels';
 import { errorText } from '@/lib/error-text';
 
@@ -859,7 +860,9 @@ function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => 
             ) : isAudio ? (
               <audio src={media} controls autoPlay style={{ width: 'min(560px, 80vw)', margin: 24 }} />
             ) : (
-              <img alt={item.prompt || ''} src={media} style={{ maxWidth: '100%', maxHeight: '72vh', display: 'block', objectFit: 'contain' }} />
+              <div style={{ maxWidth: '100%', maxHeight: '72vh' }}>
+                <MediaThumb src={media} alt={item.prompt || ''} objectFit="contain" maxHeight="72vh" hoverPlay={false} />
+              </div>
             )
           ) : (
             <div style={{ padding: 40, fontSize: 13, color: 'var(--text-muted, #999)' }}>

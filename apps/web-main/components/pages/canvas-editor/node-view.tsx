@@ -8,6 +8,7 @@
  * 拆出来的实际收益：主组件从 2084 行降到约 1600 行，节点的渲染逻辑
  * 与「画布怎么运转」分开，改节点样式时不必在 4000 行里滚动。
  */
+import { MediaThumb } from '@/components/pages/MediaThumb';
 import React from 'react';
 import { Handle, Position, MarkerType } from '@xyflow/react';
 import type { Node, Edge, NodeProps } from '@xyflow/react';
@@ -205,7 +206,9 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
             ) : isVideo ? (
               <video src={src} data-node-media="video" controls style={{ width: '100%', maxHeight: 200, display: 'block', background: '#000' }} />
             ) : (
-              <img src={src} alt="" data-node-media="image" style={{ width: '100%', maxHeight: 200, display: 'block', objectFit: 'contain' }} />
+              <span data-node-media="image" style={{ display: 'block' }}>
+                <MediaThumb src={src} alt="" objectFit="contain" maxHeight={200} hoverPlay={false} />
+              </span>
             )
           ) : (
             <div style={{ display: 'grid', placeItems: 'center', gap: 6, padding: 14, textAlign: 'center' }} data-node-empty="1">
@@ -287,7 +290,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
                       {isVid ? (
                         <video src={ref.url} muted preload="metadata" />
                       ) : (
-                        <img src={ref.url} alt={ref.name || `素材 ${i + 1}`} />
+                        <MediaThumb src={ref.url} alt={ref.name || `素材 ${i + 1}`} hoverPlay={false} />
                       )}
                       <span className="canvas-reference-number" aria-hidden="true">{i + 1}</span>
                       <button
