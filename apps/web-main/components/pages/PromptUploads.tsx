@@ -91,9 +91,10 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     style.textContent = `
       /* 顶栏那一条：缩略图靠左、加号靠右 */
       /* 挂在 body 上做 fixed 定位：不参与任何 React 容器的布局，
-         所以也没有 z-index/父级 overflow 的问题。 */
-      .prompt-uploads-bar{position:fixed;z-index:9001;display:flex;align-items:center;gap:8px;
-        padding:6px 10px;pointer-events:auto;box-sizing:border-box}
+         所以也没有 z-index/父级 overflow 的问题。
+         和输入框之间留 6px，视觉上像对话框自己的顶栏。 */
+      .prompt-uploads-bar{position:fixed;z-index:9001;display:flex;align-items:center;gap:6px;
+        padding:0 0 6px;pointer-events:auto;box-sizing:border-box}
       .prompt-uploads-bar[hidden]{display:none}
       .prompt-uploads{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}
       .prompt-uploads:empty{display:none}
@@ -268,7 +269,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       }
       items.length = 0;
       render();
-      const ta = document.querySelector(`[data-block="${block}"] .generate-prompt-textarea`) as HTMLElement | null;
+      const ta = document.querySelector(`.generate-prompt-textarea`) as HTMLElement | null;
       if (ta) {
         ta.textContent = '';
         ta.classList.add('rich-empty');
@@ -297,19 +298,21 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     document.body.appendChild(bar);
 
     const syncPos = () => {
-      const box = document.querySelector(`[data-block="${block}"] .generate-prompt-box`) as HTMLElement | null;
+      const box = document.querySelector(`.generate-prompt-box`) as HTMLElement | null;
       if (!box || !box.isConnected) { bar.style.display = 'none'; return; }
       // 先显示再量尺寸，否则 offsetHeight 恒为 0（display:none 的元素没有盒子）
       bar.style.display = '';
       const r = box.getBoundingClientRect();
       if (r.width < 40 || r.height < 10) { bar.style.display = 'none'; return; }
-      const h = bar.offsetHeight || 44;
+      /* 用 bottom 锚定，不要用 top。
+         用 top = r.top - offsetHeight 时，offsetHeight 是在缩略图渲染前量的
+         （只有「+」按钮时的 40px），缩略图 52px 一出来就向上溢出，
+         直接盖住上面的媒体 tab 行 —— 用户截图里那个「遮盖」就是这个。
+         改成把 bar 的**底边**贴到输入框顶边，内容往上长多少都不会压到下面。 */
+      bar.style.top = 'auto';
       bar.style.left = `${Math.round(r.left)}px`;
       bar.style.width = `${Math.round(r.width)}px`;
-      bar.style.top = `${Math.round(r.top - h)}px`;
-      // 对话框自身有圆角，bar 跟着缩进一点点，避免压到边框
-      bar.style.paddingLeft = '10px';
-      bar.style.paddingRight = '10px';
+      bar.style.bottom = `${Math.round(window.innerHeight - r.top)}px`;
     };
 
     /* ---------- 事件 ---------- */
@@ -320,7 +323,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       if (!e.dataTransfer?.types?.includes('Files')) return;
       e.preventDefault();
       dragDepth += 1;
-      document.querySelector(`[data-block="${block}"] .generate-prompt-box`)?.setAttribute('data-drop', '1');
+      document.querySelector(`.generate-prompt-box`)?.setAttribute('data-drop', '1');
     };
     const onDragOver = (e: DragEvent) => {
       if (!e.dataTransfer?.types?.includes('Files')) return;
@@ -329,11 +332,11 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     };
     const onDragLeave = () => {
       dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) document.querySelector(`[data-block="${block}"] .generate-prompt-box`)?.removeAttribute('data-drop');
+      if (dragDepth === 0) document.querySelector(`.generate-prompt-box`)?.removeAttribute('data-drop');
     };
     const onDrop = (e: DragEvent) => {
       dragDepth = 0;
-      document.querySelector(`[data-block="${block}"] .generate-prompt-box`)?.removeAttribute('data-drop');
+      document.querySelector(`.generate-prompt-box`)?.removeAttribute('data-drop');
       if (!e.dataTransfer?.files?.length) return;
       e.preventDefault();
       e.stopPropagation();
@@ -341,8 +344,11 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     };
 
     const attachZone = () => {
-      const sec = document.querySelector(`[data-block="${block}"]`) as HTMLElement | null;
-      const ta = sec?.querySelector('.generate-prompt-textarea') as HTMLElement | null;
+      /* 拖拽要绑在 .generate-prompt-box 上，不能绑 [data-block="prompt"]。
+         底部布局时 GenerateControls 会把 prompt-box 单独搬进 #wp-bottom-dock，
+         section 还留在侧栏 —— 绑在 section 上就等于「在侧栏空白处才能拖」。 */
+      const sec = document.querySelector('.generate-prompt-box') as HTMLElement | null;
+      const ta = document.querySelector('.generate-prompt-textarea') as HTMLElement | null;
       if (!sec) return;
       if (sec.dataset.uploadsZone !== '1') {
         sec.dataset.uploadsZone = '1';
