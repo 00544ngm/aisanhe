@@ -460,8 +460,28 @@ export function GenerateFlow({
     };
 
     const poll = (id: string, el: HTMLElement) => {
+      /* 连续失败计数：以前这里是裸 await api()，请求一抛错
+         （服务重启、网关 502、网络抖动），setInterval 的回调 reject 被吞掉，
+         定时器却继续跑 —— 界面永远停在「生成中」，而后端其实早就 failed 并退款了。
+         现在连续 3 次拿不到就停轮询并切失败态，让用户至少知道没在下蛋。 */
+      let misses = 0;
       const timer = setInterval(async () => {
-        const { body } = await api(`/api/generate/${id}`);
+        let body: any = null;
+        try {
+          const res = await api(`/api/generate/${id}`);
+          body = res?.body;
+          misses = 0;
+        } catch {
+          misses += 1;
+          if (misses >= 3) {
+            stopEstimate(el);
+            clearInterval(timer);
+            pollTimers.delete(timer);
+            setFailed(el, '查询生成状态失败，请刷新页面查看结果');
+            setState((s) => ({ ...s, phase: 'failed', error: 'poll_failed' }));
+          }
+          return;
+        }
         const gen = (body?.generation ?? null) as Generation | null;
         if (!gen) return;
         if (gen.status === 'processing') {
