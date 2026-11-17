@@ -802,11 +802,29 @@ export default function EcommerceWorkspace() {
             <span className="generate-media-tab-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></span>
             <span className="generate-media-tab-titleclip"><span className="generate-media-tab-title">图片</span></span>
           </button>
-          <button type="button" className="generate-media-tab" data-media="spaces" disabled>
+          {/* 「空间」「音频」还没开放。原来用 disabled，点了完全没反馈，看着像坏了。
+              改成 aria-disabled + 点击弹提示，用户至少知道为什么点不动。 */}
+          <button
+            type="button"
+            className="generate-media-tab"
+            data-media="spaces"
+            aria-disabled="true"
+            title="空间功能尚未开放"
+            style={{ opacity: 0.55, cursor: "not-allowed" }}
+            onClick={() => notify("空间功能尚未开放，敬请期待")}
+          >
             <span className="generate-media-tab-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>
             <span className="generate-media-tab-titleclip"><span className="generate-media-tab-title">空间</span></span>
           </button>
-          <button type="button" className="generate-media-tab" data-media="audio" disabled>
+          <button
+            type="button"
+            className="generate-media-tab"
+            data-media="audio"
+            aria-disabled="true"
+            title="语音生成模型尚未开放，敬请期待"
+            style={{ opacity: 0.55, cursor: "not-allowed" }}
+            onClick={() => notify("语音生成模型尚未开放，敬请期待")}
+          >
             <span className="generate-media-tab-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>
             <span className="generate-media-tab-titleclip"><span className="generate-media-tab-title">音频</span></span>
           </button>

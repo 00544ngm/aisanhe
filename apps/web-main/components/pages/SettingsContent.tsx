@@ -101,7 +101,7 @@ export function SettingsContent({
                     type="button"
                     data-settings-action="save-profile"
                     id="settings-save-profile"
-                    style={{ height: 34, padding: "0 18px", borderRadius: 8, border: "1px solid var(--accent,#4f8cff)", background: "var(--accent,#4f8cff)", color: "#fff", fontSize: 13, cursor: "pointer" }}
+                    style={{ height: 34, padding: "0 18px", borderRadius: 8, border: "1px solid var(--accent-pink,#ff58ae)", background: "var(--accent-pink,#ff58ae)", color: "#fff", fontSize: 13, cursor: "pointer" }}
                   >
                     保存资料
                   </button>

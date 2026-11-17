@@ -163,11 +163,9 @@ export function AssetsDetailDialog() {
     setBusy(true);
     try {
       const next = !fav;
-      const res = await fetch('/api/user/history/favorite', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ generationId: detail.id, favorite: next }),
-      });
+      /* 后端是 POST /api/user/history/:id/favorite（toggle），路径里要带 id、不需要 body。
+         原来打的是 /api/user/history/favorite（漏了 id 段），所以一直 404「收藏失败」。 */
+      const res = await fetch(`/api/user/history/${detail.id}/favorite`, { method: 'POST' });
       if (res.ok) {
         setFav(next);
         flash(next ? '已收藏' : '已取消收藏');
@@ -298,29 +296,48 @@ export function AssetsDetailDialog() {
           <span style={{ flex: 1 }} />
           {toast ? <span style={{ fontSize: 12, color: 'var(--text-muted,#9aa6b2)' }}>{toast}</span> : null}
           <button type="button" aria-label="删除" data-detail-act="delete" onClick={() => void remove()} disabled={busy} style={{ ...btn, width: 32, padding: 0, color: '#ff8787', borderColor: '#7a2e2e' }}>
-            🗑
+            {/* 原来这里是 🗑 / ♥ / 🔖 三个 emoji，字体不带这些字形就渲染成空白按钮。
+                统一改成 SVG，任何环境都能画出来。 */}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
           </button>
           <button
             type="button"
-            aria-label="Like"
+            aria-label="收藏"
             data-detail-act="like"
             onClick={() => void toggleFav()}
             disabled={busy}
             aria-pressed={fav}
             style={{ ...btn, width: 32, padding: 0, color: fav ? '#ff5c8a' : 'inherit', borderColor: fav ? '#ff5c8a' : btn.border as string }}
           >
-            ♥
+            <svg width="14" height="14" viewBox="0 0 24 24" fill={fav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+            </svg>
           </button>
+          {/* 书签和上面的♥都调 toggleFav，功能重复 —— 这里改成「下载」，
+              和素材卡片的操作对齐，也不再和收藏抢同一个状态。 */}
           <button
             type="button"
-            aria-label="Bookmark"
-            data-detail-act="bookmark"
-            onClick={() => void toggleFav()}
-            disabled={busy}
-            aria-pressed={fav}
-            style={{ ...btn, width: 32, padding: 0, color: fav ? '#ffb703' : 'inherit' }}
+            aria-label="下载"
+            data-detail-act="download"
+            onClick={() => {
+              const url = detail?.video || detail?.media;
+              if (!url) return;
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = (detail?.title || 'asset').replace(/[\\/:*?"<>|]/g, '_');
+              a.target = '_blank';
+              a.rel = 'noopener';
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+            }}
+            style={{ ...btn, width: 32, padding: 0 }}
           >
-            🔖
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" />
+            </svg>
           </button>
         </div>
 
