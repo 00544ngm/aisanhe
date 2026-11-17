@@ -445,12 +445,54 @@ const OPENAI_MODEL_MAP = {
   wp_cats_nanoBananaPro: 'nanoBananaPro',
   wp_cats_seedream5Pro: 'seedream5Pro',
   wp_cats_flux2Pro: 'flux2Pro',
+  /* ArtArt 视频 9 个（cost-preview 实测默认时长报价） */
+    cats_seedance20: 'seedance20',
+    cats_seedance20mini: 'seedance20Mini',
+    cats_minimaxh3: 'minimaxH3',
+    cats_grokimaginevideo: 'grokImagineVideo',
+    cats_grokimaginevideo15: 'grokImagineVideo15',
+    cats_klingaiv3: 'klingAiV3',
+    cats_klingaiv26: 'klingAiV26',
+    cats_wan25: 'wan25',
+    cats_wan27: 'wan27',
   /* 路线四 wangpai 的图片模型：上游 modelId 就是文档里的短 id */
   wp_wpai_gpt2: 'gpt-2',
   wp_wpai_gpt25: 'gpt-2-5',
   wp_wpai_gpt26: 'gpt-2-6',
   wp_wpai_banana2: 'banana-2',
   wp_wpai_bananaPro: 'banana-pro',
+  /* 路线六 灵境：31 个视频模型，id 是 lj_xxx，上游是原 model_name */
+    lj_gz_sd2_0_fast_933_480p: '官转GZ-SD2.0-Fast-933-480p',
+    lj_jl_minimax_video_h3_768p: 'JL-minimax-video-h3-768p',
+    lj_seedance_2_5_flash_720p_c5: 'seedance-2.5-flash-720p-c5',
+    lj_seedance_2_5_flash_480p_c5: 'seedance-2.5-flash-480p-c5',
+    lj_sd_2_0_mini720p: 'SD-2.0-mini720p',
+    lj_gw_seedance_2_0_fast_480p: '官网GW-seedance-2.0-fast-480p',
+    lj_gz_sd2_0_fast_933_720p: '官转GZ-SD2.0-Fast-933-720p',
+    lj_gz_seedance2_5_720p: '官转GZ-Seedance2.5-720P',
+    lj_gw_seedance_2_5_480p: '官网GW-seedance-2.5-480p',
+    lj_sd_2_5_480p: '【满血】SD-2.5-480p',
+    lj_hw_sd2_5_480p: 'HW-SD2.5-480P',
+    lj_seedance_2_5_slow: 'seedance-2.5-slow',
+    lj_gz_sd2_0_mini_720p: '官转GZ-SD2.0-Mini-720p',
+    lj_gw_seedance_2_0_480p: '官网GW-seedance-2.0-480p',
+    lj_gw_seedance_2_5_720p: '官网GW-seedance-2.5-720p',
+    lj_db_sd_2_0_fast: 'DB-SD-2.0-Fast',
+    lj_hw_sd2_5_720p: 'HW-SD2.5-720P',
+    lj_gw_seedance_2_0_720p: '官网GW-seedance-2.0-720p',
+    lj_seedance_2_0_fast: 'seedance-2.0-fast竖屏',
+    lj_gz_sd2_0_mini_480p: '官转GZ-SD2.0-Mini-480p',
+    lj_gz_sd2_0_933_480p: '官转GZ-SD2.0-933-480p',
+    lj_gz_sd2_5_flash_720p: '官转GZ-SD2.5-Flash-720p',
+    lj_gz_sd2_5_flash_480p: '官转GZ-SD2.5-Flash-480p',
+    lj_gz_seedance2_5_480p: '官转GZ-Seedance2.5-480P',
+    lj_jl_minimax_video_h3_2k: 'JL-minimax-video-h3-2k',
+    lj_wan_3_0_pro: 'wan-3.0-pro',
+    lj_sd_2_0_916_mini_l: 'SD-2.0-916-Mini-L',
+    lj_seedance_2_5_flash: 'seedance-2.5-flash',
+    lj_gw_seedance_2_0_fast_720p: '官网GW-seedance-2.0-fast-720p',
+    lj_seedance_2_0_mini: 'seedance-2.0-mini竖屏',
+    lj_gz_sd2_0_933_720p: '官转GZ-SD2.0-933-720p',
 };
 
 /** 真调用上游（两种契约风格；密钥只从环境变量读，绝不落库） */
@@ -465,11 +507,18 @@ async function callLingjingVideo(provider, gen) {
   const refs = refsOf(gen).filter((u) => /^https?:\/\//i.test(u) && !/127\.0\.0\.1|localhost|0\.0\.0\.0/i.test(u));
 
   const body = {
-    model: gen.model,
+    /* model 必须是上游的 model_name（官转GZ-Seedance2.5-720P / seedance-2.0-720p-c2 …），
+       不是我们库里的 id。老模型恰好同名所以没暴过问题，新接的必须查映射表。 */
+    model: OPENAI_MODEL_MAP[gen.model] || gen.model,
     prompt: String(gen.prompt || ''),
     seconds: Math.max(4, Math.min(30, Number(gen.duration) || 5)),
     aspect_ratio: String(gen.ratio || '16:9'),
   };
+  /* resolution 决定单价档位，**必须显式传**。
+     文档 9.1 明确：不传或无法识别时按高档计费（避免歧义），
+     也就是同样一条 480p 需求会被收成 720p 的钱。 */
+  const res = String(gen.resolution || '').trim();
+  if (res) body.resolution = res;
   if (refs.length) body.images = refs.slice(0, 3);
 
   const sub = await upstreamFetch(`${base}/videos`, {
@@ -537,13 +586,20 @@ async function callLingjingVideo(provider, gen) {
  * 其它字段（quality / variant / background）交给上游默认值即可 —— 手动传
  * quality:'high' 也会触发占位图，所以干脆不传。
  */
-function catsParams(gen) {
+function catsParams(gen, isVideo = false) {
+  if (isVideo) {
+    /* 视频：官方节点的参数是 resolution + duration + aspect_ratio。
+       Gemini Omni Flash 没有 resolution，少传一个上游会用默认值，不影响。 */
+    const p = {};
+    const res = String(gen.resolution || '').trim();
+    if (res) p.resolution = res;
+    const dur = String(gen.duration || '').trim();
+    if (dur) p.duration = dur;
+    p.aspect_ratio = String(gen.ratio || '16:9');
+    return p;
+  }
+  /* 图片：size 传比例字符串（不是像素），resolution 只放行验证过 1k 的 */
   const ratio = String(gen.ratio || '1:1');
-  /* 清晰度：只有前端给了值、且是上游认的档位才用，否则退回 1k。
-     目前只有 Nano Banana Pro 有 resolution 这个 inputs（官方 IMAGE_RESOLUTIONS_NANO_PRO
-     = 1K/2K/4K），其它模型的清晰度是藏在 size/image_size 里的，走不到这里。
-     2k/4k 还没有实测通过（2k 那次只拿到占位图），所以白名单先只放 1k，
-     避免用户花钱买到废图。等 2k 验证通过再放开。 */
   const wanted = String(gen.resolution || '').toLowerCase();
   const VERIFIED = new Set(['1k']);
   const resolution = VERIFIED.has(wanted) ? wanted : '1k';
@@ -556,7 +612,7 @@ async function callCatsApi(provider, gen) {
   const isVideo = /video/i.test(String(gen.output_type || ''));
   const upstreamModel = OPENAI_MODEL_MAP[gen.model] || gen.model;
 
-  const params = catsParams(gen);
+  const params = catsParams(gen, isVideo);
   const refs = refsOf(gen);
 
   /* 不能用 BROWSER_HEADERS：它带着 origin/referer = wangpaiai.com。

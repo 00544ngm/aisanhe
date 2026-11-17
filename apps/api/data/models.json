@@ -10845,6 +10845,3144 @@
       ],
       "badge": "精选",
       "badgeTone": "pick"
+    },
+    {
+      "id": "lj_gz_sd2_0_fast_933_480p",
+      "name": "官转GZ-SD2.0-Fast-933-480p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 21.6,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 21.6
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_jl_minimax_video_h3_768p",
+      "name": "JL-minimax-video-h3-768p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 0.9,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 0.9
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_seedance_2_5_flash_720p_c5",
+      "name": "seedance-2.5-flash-720p-c5",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 90,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 90
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_seedance_2_5_flash_480p_c5",
+      "name": "seedance-2.5-flash-480p-c5",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 61.2,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 61.2
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_sd_2_0_mini720p",
+      "name": "SD-2.0-mini720p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 25.2,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 25.2
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gw_seedance_2_0_fast_480p",
+      "name": "官网GW-seedance-2.0-fast-480p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 2.7,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 2.7
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gz_sd2_0_fast_933_720p",
+      "name": "官转GZ-SD2.0-Fast-933-720p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 28.8,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 28.8
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gz_seedance2_5_720p",
+      "name": "官转GZ-Seedance2.5-720P",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 117,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 117
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gw_seedance_2_5_480p",
+      "name": "官网GW-seedance-2.5-480p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 3.6,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 3.6
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_sd_2_5_480p",
+      "name": "【满血】SD-2.5-480p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 7.2,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 7.2
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_hw_sd2_5_480p",
+      "name": "HW-SD2.5-480P",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 5.4,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 5.4
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_seedance_2_5_slow",
+      "name": "seedance-2.5-slow",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 9,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 9
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gz_sd2_0_mini_720p",
+      "name": "官转GZ-SD2.0-Mini-720p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 18,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 18
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gw_seedance_2_0_480p",
+      "name": "官网GW-seedance-2.0-480p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 3.24,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 3.24
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gw_seedance_2_5_720p",
+      "name": "官网GW-seedance-2.5-720p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 5.4,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 5.4
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_db_sd_2_0_fast",
+      "name": "DB-SD-2.0-Fast",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 21.6,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 21.6
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "15"
+          ],
+          "default": "15"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_hw_sd2_5_720p",
+      "name": "HW-SD2.5-720P",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 7.2,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 7.2
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gw_seedance_2_0_720p",
+      "name": "官网GW-seedance-2.0-720p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 3.6,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 3.6
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_seedance_2_0_fast",
+      "name": "seedance-2.0-fast竖屏",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 27,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 27
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "9:16"
+          ],
+          "default": "9:16"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gz_sd2_0_mini_480p",
+      "name": "官转GZ-SD2.0-Mini-480p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 12.6,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 12.6
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gz_sd2_0_933_480p",
+      "name": "官转GZ-SD2.0-933-480p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 36,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 36
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gz_sd2_5_flash_720p",
+      "name": "官转GZ-SD2.5-Flash-720p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 64.8,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 64.8
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gz_sd2_5_flash_480p",
+      "name": "官转GZ-SD2.5-Flash-480p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 39.6,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 39.6
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gz_seedance2_5_480p",
+      "name": "官转GZ-Seedance2.5-480P",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 90,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 90
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_jl_minimax_video_h3_2k",
+      "name": "JL-minimax-video-h3-2k",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 2.16,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 2.16
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_wan_3_0_pro",
+      "name": "wan-3.0-pro",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 72,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 72
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "1:1"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_sd_2_0_916_mini_l",
+      "name": "SD-2.0-916-Mini-L",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 16.2,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 16.2
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_seedance_2_5_flash",
+      "name": "seedance-2.5-flash",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 117,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 117
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gw_seedance_2_0_fast_720p",
+      "name": "官网GW-seedance-2.0-fast-720p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 3.24,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 3.24
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "21:9"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_seedance_2_0_mini",
+      "name": "seedance-2.0-mini竖屏",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 18,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 18
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "lj_gz_sd2_0_933_720p",
+      "name": "官转GZ-SD2.0-933-720p",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 54,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 54
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 8000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "cats_seedance20",
+      "name": "Seedance 2.0",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 60.48,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 60.48
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p",
+            "720p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "1:1"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "起始帧",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "cats_seedance20mini",
+      "name": "Seedance 2.0 Mini",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 43.2,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 43.2
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p",
+            "720p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "1:1"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "起始帧",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "cats_minimaxh3",
+      "name": "MiniMax H3",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 9,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 9
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "768p",
+            "2k"
+          ],
+          "default": "768p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "起始帧",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "cats_grokimaginevideo",
+      "name": "Grok Imagine Video",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 34.56,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 34.56
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p",
+            "720p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "起始帧",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "cats_grokimaginevideo15",
+      "name": "Grok Imagine Video 1.5",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 21.6,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 21.6
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p",
+            "720p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "起始帧",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "cats_klingaiv3",
+      "name": "Kling AI V3",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 103.68,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 103.68
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p",
+            "1080p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "起始帧",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "cats_klingaiv26",
+      "name": "Kling AI V2.6",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 43.2,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 43.2
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "720p",
+            "1080p"
+          ],
+          "default": "720p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "起始帧",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "cats_wan25",
+      "name": "Wan 2.5",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 27,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 27
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": false,
+          "options": [
+            "480p",
+            "720p"
+          ],
+          "default": "480p"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "起始帧",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "cats_wan27",
+      "name": "Wan 2.7",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "images-to-video"
+      ],
+      "priceCredits": 1.8,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 1.8
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长(秒)",
+          "required": false,
+          "options": [
+            "5",
+            "10"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "起始帧",
+          "required": false
+        }
+      ]
     }
   ]
 }
