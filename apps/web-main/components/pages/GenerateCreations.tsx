@@ -1,4 +1,5 @@
 'use client';
+import { MosaicVideo } from '@/components/ui/MosaicVideo';
 import { MediaThumb } from '@/components/pages/MediaThumb';
 import { useModelLabel } from '@/lib/model-labels';
 import { errorText } from '@/lib/error-text';
@@ -18,7 +19,6 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { askConfirm } from '@/lib/dialog';
 import { showToast } from '@/components/app/Toast';
-import { MosaicImage } from '@/components/ui/MosaicImage';
 
 export type CreationsType = 'image' | 'video' | 'audio';
 
@@ -440,20 +440,14 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                       {isAudio && media ? (
                         <audio controls src={media} style={{ position: 'absolute', inset: 'auto 8px 8px', width: 'calc(100% - 16px)' }} />
                       ) : isVideo && media && !brokenMedia[item.id] ? (
-                        <video
-                          src={item.thumbUrl ? media : `${media}#t=0.5`}
-                          poster={item.thumbUrl || undefined}
-                          muted
-                          loop
-                          playsInline
-                          preload="metadata"
+                        /* 网格里的视频也走马赛克：MosaicVideo 抽第一帧做逐级清晰，
+                           内部三道兜底（抽帧报错 / 3 秒超时 / 解码失败）都退回视频首帧，
+                           不会留下空白卡片。这里不传 #t=，让 MosaicVideo 自己 seek。 */
+                        <MosaicVideo
+                          src={item.thumbUrl ? media : media}
+                          hoverPlay={false}
                           onError={() => markBroken(item.id)}
-                          onLoadedMetadata={(event) => {
-                            const v = event.currentTarget;
-                            // 跳过片头黑场，直接把首帧定到 0.5s
-                            if (!item.thumbUrl && v.duration > 0.8) v.currentTime = Math.min(0.5, v.duration * 0.1);
-                          }}
-                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: '#111' }}
+                          style={{ position: 'absolute', inset: 0 }}
                         />
                       ) : brokenMedia[item.id] ? (
                         <button
@@ -470,7 +464,11 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                         </button>
                       ) : media ? (
                         <div style={{ position: 'absolute', inset: 0 }}>
-                          <MosaicImage alt="" src={media} />
+                          {/* 这里原来一律用 MosaicImage，但它的内部是 <img>，喂 .mp4 解码不出来。
+                              改成 MediaThumb 按类型分流：
+                                图片 → MosaicImage（保留马赛克渐显）
+                                视频 → <video> + #t=0.1（首帧当封面） */}
+                          <MediaThumb src={media} kind={isVideo ? 'video' : 'image'} hoverPlay={false} />
                         </div>
                       ) : (
                         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, textAlign: 'center', fontSize: 12, color: 'var(--text-muted, #999)', background: 'var(--overlay-6)' }}>

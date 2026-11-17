@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { MosaicImage } from '@/components/ui/MosaicImage';
+import { MosaicVideo } from '@/components/ui/MosaicVideo';
 
 /**
  * 作品缩略图：按媒体类型自动分流，**并且保住图片的马赛克渐显效果**。
@@ -59,24 +60,11 @@ export function MediaThumb({
   }
 
   if (isVideo) {
-    // 加 #t=0.1 让浏览器把首帧当作封面画出来（否则 <video> 不播放就是黑底）
-    const videoSrc = media.includes('#') ? media : `${media}#t=0.1`;
-    return (
-      <video
-        className={className}
-        src={videoSrc}
-        preload="metadata"
-        muted
-        playsInline
-        style={boxStyle}
-        onLoadedMetadata={(e) => {
-          const v = e.currentTarget;
-          if (v.duration && Number.isFinite(v.duration)) v.currentTime = Math.min(0.1, v.duration / 2);
-        }}
-        onMouseEnter={hoverPlay ? (e) => { void e.currentTarget.play().catch(() => {}); } : undefined}
-        onMouseLeave={hoverPlay ? (e) => { e.currentTarget.pause(); e.currentTarget.currentTime = 0.1; } : undefined}
-      />
-    );
+    /* 视频也走马赛克渐显（抽第一帧到 canvas 逐级清晰），
+       动画结束后如果要悬停播放，MosaicVideo 会把播放交给 <video>。
+       内部带三道兜底：抽帧报错 / 2 秒超时 / 解码失败，
+       任何一条触发都会直接显示视频首帧，不会留空白卡片。 */
+    return <MosaicVideo src={media} className={className} style={boxStyle} hoverPlay={hoverPlay} />;
   }
 
   // 图片走马赛克渐显
