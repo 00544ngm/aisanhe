@@ -43,3 +43,29 @@ export async function effectiveModels(models) {
     .map(applyOverride)
     .filter((m) => m && m.enabled !== false);
 }
+
+/**
+ * 按「输出类型」取当前可用的模型 —— 全站模型清单的唯一入口。
+ *
+ * 为什么要有它：模型清单原来有三份独立实现
+ *   /api/generate/models   → effectiveModels(MODELS)              ✓ 过滤 enabled
+ *   /api/models (电商)      → MODELS.filter(outputTypes)           ✗ 不过滤，停用的照样能选
+ *   /api/video/models      → 同上                                  ✗
+ * 后台点「停用」之后，生成页看不到了，电商页还在，甚至能直接 POST 提交。
+ * 以后新增模型接口时也很容易再漏一次。
+ *
+ * 用法：
+ *   await modelCatalog(MODELS, 'image')   // 只要能出图的
+ *   await modelCatalog(MODELS, 'video')   // 只要能出视频的
+ *   await modelCatalog(MODELS)            // 全部（已过滤停用）
+ *
+ * 注意：返回的是 applyOverride 之后的副本（含 enabled / 价格 / 改名），
+ * 调用方不要再往上面写东西，需要改就自己 spread 一份。
+ */
+export async function modelCatalog(models, kind) {
+  const all = await effectiveModels(models);
+  if (!kind) return all;
+  const key = kind === 'image' ? 'imageUrl' : kind === 'video' ? 'videoUrl' : kind === 'audio' ? 'audioUrl' : null;
+  if (!key) return all;
+  return all.filter((m) => (m.outputTypes || []).includes(key));
+}

@@ -1,7 +1,7 @@
 import { sellForSync } from '../lib/pricing.js';
 import { Router } from 'express';
 import { optimizePrompt } from '../lib/prompt.js';
-import { effectiveModels, applyOverride } from '../lib/model-price.js';
+import { modelCatalog, applyOverride } from '../lib/model-price.js';
 
 /**
  * 生成域：模型目录 / 历史 / 提交 / 状态查询 / 回收站 / 提示词优化（9 条）。
@@ -20,7 +20,7 @@ export function createGenerateRouter(ctx) {
 
   r.get('/generate/models', requireAuth, async (req, res) => {
     // 管理台改价 / 停用 / 改名要立即反映到生成页
-    const models = await effectiveModels(MODELS).catch(() => MODELS);
+    const models = await modelCatalog(MODELS).catch(() => MODELS);
     /* 给每个模型附上它实际走哪条「路线」（providers.route_label）。
        前端模型弹窗的筛选就靠这个，只显示路线编号，不出现厂商名。
        一个模型可能被多条渠道覆盖，按 providers 的上线顺序先到先得 ——

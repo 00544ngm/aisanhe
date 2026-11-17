@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { completeChat, resolveChatProviders } from '../lib/chat-upstream.js';
-import { effectiveModels } from '../lib/model-price.js';
+import { modelCatalog } from '../lib/model-price.js';
 
 const VAR_DIR = path.join(import.meta.dirname, '..', '..', '..', 'var');
 
@@ -174,10 +174,10 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
   const modelNameById = new Map(MODELS.map((m) => [m.id, displayName(m)]));
   ensurePromptPresets(q).catch(() => undefined);
 
-  /* 走 effectiveModels：它会套 model_overrides 并过滤掉 enabled=false 的模型。
-     原来只按 outputTypes 过滤，后台停用的模型在电商页照样能选到。 */
-  const imageModels = async () => (await effectiveModels(MODELS)).filter((m) => (m.outputTypes || []).includes('imageUrl'));
-  const videoModels = async () => (await effectiveModels(MODELS)).filter((m) => (m.outputTypes || []).includes('videoUrl'));
+  /* 模型清单统一走 modelCatalog：全站只有 model-price.js 那一处过滤 enabled */
+  /* 统一走 modelCatalog（model-price.js），全站只有这一处过滤 enabled */
+  const imageModels = () => modelCatalog(MODELS, 'image');
+  const videoModels = () => modelCatalog(MODELS, 'video');
 
   /** GET /api/ecommerce/presets —— 电商各模块的内置提示词（管理员可改） */
   r.get('/ecommerce/presets', async (req, res) => {
@@ -401,7 +401,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     if (body.modelId && !body.module) return next();
     const modelId = String(body.model || body.modelId || '');
     if (!modelId) return err(res, 400, '请选择模型');
-    const model = resolveModel(await effectiveModels(MODELS), modelId);
+    const model = resolveModel(await modelCatalog(MODELS), modelId);
     if (!model) return err(res, 400, `模型不存在：${modelId}`);
 
     // 批量定向：前端按图位逐张请求，prompt 放在 batchSlots[0] 里，body.prompt 为空
@@ -505,7 +505,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
   /** POST /api/video/generate —— 原项目视频形状，转成本站生成任务 */
   r.post('/video/generate', requireAuth, async (req, res) => {
     const body = req.body || {};
-    const model = resolveModel(await effectiveModels(MODELS), body.model);
+    const model = resolveModel(await modelCatalog(MODELS), body.model);
     if (!model) return err(res, 400, `模型不存在：${body.model || ''}`);
     if (!(model.outputTypes || []).includes('videoUrl')) return err(res, 400, '该模型不支持视频');
     const prompt = String(body.prompt || '').trim();
