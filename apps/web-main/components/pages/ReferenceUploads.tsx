@@ -242,6 +242,10 @@ export function ReferenceUploads() {
         if (input.dataset.uploadWired === '1') continue;
         // 电商模块自己有上传/预览组件，这里不接管，避免覆盖整块设置区
         if (input.closest('.ec-page, .ec-left')) continue;
+        // 提示词框上方的拖拽上传区自己管自己的 input，这里别接管。
+        // 它不在 <label> 里，renderThumbs 会 fallback 到 parentElement，
+        // 画出一个 position:absolute;inset:0 的缩略图把整页铺满。
+        if (input.dataset.promptAttach === '1') continue;
         input.dataset.uploadWired = '1';
         // 放开图片格式限制：部分浏览器/相册导出的 avif、heic 用白名单会直接选不中
         if (input.accept.includes('image') && !input.accept.includes('image/*')) input.accept = 'image/*';

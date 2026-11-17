@@ -75,6 +75,8 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const addBtnRef = useRef<HTMLButtonElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const itemsRef = useRef<Item[]>([]);
   itemsRef.current = items;
 
@@ -141,6 +143,16 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     if (!ta) return;
     if (host.parentElement !== box) box.insertBefore(host, ta);
   }, [block]);
+
+  /** + 按钮挂到侧栏右上角（布局响应式，锚点用侧栏而不是某一行） */
+  useEffect(() => {
+    const panel = document.querySelector('.generate-side-panel') as HTMLElement | null;
+    const btn = addBtnRef.current;
+    if (!panel || !btn) return;
+    // 绝对定位需要一个定位祖先
+    if (getComputedStyle(panel).position === 'static') panel.style.position = 'relative';
+    if (btn.parentElement !== panel) panel.appendChild(btn);
+  }, []);
 
   /** 拖拽 + 粘贴：绑在整块 prompt 区和可编辑区上 */
   useEffect(() => {
@@ -228,6 +240,15 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
           content:'已使用输入框附件，清空后可用';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
           font-size:11px;color:var(--text-muted,#8a8d94);pointer-events:none}
         [data-prompt-uploads][data-off="1"]{opacity:.35;pointer-events:none}
+        /* 右上角 + 按钮。侧栏是响应式的，锚定侧栏右上而不是某一行 */
+        .prompt-uploads__add{position:absolute;top:10px;right:10px;z-index:5;
+          width:34px;height:34px;border-radius:10px;padding:0;cursor:pointer;
+          display:flex;align-items:center;justify-content:center;
+          border:1px solid var(--border-subtle,#2f3540);background:var(--bg-secondary,#151a22);
+          color:var(--text-secondary,#9aa0aa);transition:color .15s,border-color .15s,background .15s}
+        .prompt-uploads__add:hover{color:var(--accent-pink,#ff58ae);border-color:var(--accent-pink,#ff58ae);
+          background:color-mix(in srgb,var(--accent-pink,#ff58ae) 10%,transparent)}
+        .prompt-uploads__add:active{transform:scale(.95)}
       `}</style>
 
       <div className="prompt-uploads" ref={hostRef} data-prompt-uploads="1">
@@ -253,6 +274,38 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
           </div>
         ))}
       </div>
+
+      {/* 右上角的 + 按钮：不想拖拽的话点它选文件。
+          布局是响应式的（宽屏模型/数量/比例挤成一行，窄屏纵向堆叠），
+          所以用绝对定位固定在侧栏右上角，不依赖任何一行的具体结构。 */}
+      <button
+        type="button"
+        className="prompt-uploads__add"
+        ref={addBtnRef}
+        onClick={() => inputRef.current?.click()}
+        aria-label="上传图片或视频"
+        title="上传图片或视频（也可以直接拖进来或 Ctrl+V）"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 12h14" />
+          <path d="M12 5v14" />
+        </svg>
+      </button>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*,video/*"
+        multiple
+        hidden
+        /* 标记独占：ReferenceUploads 会接管所有 input[type=file]，
+           它假设每个 input 都在 <label> 里，否则 fallback 到 parentElement
+           画一个 position:absolute;inset:0 的缩略图 —— 会把整个页面铺满。
+           加这个标记让它跳过我们。 */
+        data-prompt-attach="1"
+        onChange={(e) => { addFiles(e.target.files); e.currentTarget.value = ''; }}
+      />
     </>
   );
 }
