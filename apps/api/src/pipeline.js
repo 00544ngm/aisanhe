@@ -121,6 +121,19 @@ async function callWangpaiV1(provider, gen) {
   }
   if (gen.ratio) inputs.aspect_ratio = String(gen.ratio);
 
+  /* 参考图：库里的 image_url / image_url_2 / … ，值是 /uploads 路径或 dataURL。
+     之前这一段完全没有 —— 所以用了参考图也等于没用：
+       · gpt-2.6 能出图，但纯文生，完全不参考用户传的图
+       · gpt-2.5 直接 400（它对参考图的要求更严）
+     refsOf() 会把本机文件内联成 dataURL（带签名的公网地址上游抓不到），
+     剩下的公网 URL 原样带上。 */
+  const refs = refsOf(gen);
+  if (refs.length) {
+    refs.slice(0, 16).forEach((url, i) => {
+      inputs[i === 0 ? 'image_url' : `image_url_${i + 1}`] = url;
+    });
+  }
+
   const sub = await upstreamFetch(`${base}/generations`, {
     method: 'POST',
     headers: { ...BROWSER_HEADERS, 'Content-Type': 'application/json', ...auth, 'idempotency-key': `replica-${gen.id}` },
