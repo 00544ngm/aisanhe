@@ -13367,14 +13367,14 @@
         "text-to-video",
         "images-to-video"
       ],
-      "priceCredits": 60.48,
+      "priceCredits": 7.56,
       "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "proratesByDuration": true,
+      "perSecondBilling": true,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 60.48
+          "priceCredits": 7.56
         }
       ],
       "inputs": [
@@ -13389,10 +13389,20 @@
           "id": "duration",
           "type": "enum",
           "label": "时长(秒)",
-          "required": false,
+          "required": true,
           "options": [
+            "4",
             "5",
-            "10"
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
           ],
           "default": "5"
         },
@@ -13439,14 +13449,14 @@
         "text-to-video",
         "images-to-video"
       ],
-      "priceCredits": 43.2,
+      "priceCredits": 5.4,
       "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "proratesByDuration": true,
+      "perSecondBilling": true,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 43.2
+          "priceCredits": 5.4
         }
       ],
       "inputs": [
@@ -13461,10 +13471,20 @@
           "id": "duration",
           "type": "enum",
           "label": "时长(秒)",
-          "required": false,
+          "required": true,
           "options": [
+            "4",
             "5",
-            "10"
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
           ],
           "default": "5"
         },
@@ -13511,14 +13531,14 @@
         "text-to-video",
         "images-to-video"
       ],
-      "priceCredits": 9,
+      "priceCredits": 1.8,
       "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "proratesByDuration": true,
+      "perSecondBilling": true,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 9
+          "priceCredits": 1.8
         }
       ],
       "inputs": [
@@ -13533,10 +13553,20 @@
           "id": "duration",
           "type": "enum",
           "label": "时长(秒)",
-          "required": false,
+          "required": true,
           "options": [
+            "4",
             "5",
-            "10"
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
           ],
           "default": "5"
         },
@@ -13581,14 +13611,14 @@
         "text-to-video",
         "images-to-video"
       ],
-      "priceCredits": 34.56,
+      "priceCredits": 2.16,
       "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "proratesByDuration": true,
+      "perSecondBilling": true,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 34.56
+          "priceCredits": 2.16
         }
       ],
       "inputs": [
@@ -13603,10 +13633,20 @@
           "id": "duration",
           "type": "enum",
           "label": "时长(秒)",
-          "required": false,
+          "required": true,
           "options": [
+            "4",
             "5",
-            "10"
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
           ],
           "default": "5"
         },
@@ -13653,14 +13693,14 @@
         "text-to-video",
         "images-to-video"
       ],
-      "priceCredits": 21.6,
+      "priceCredits": 4.32,
       "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "proratesByDuration": true,
+      "perSecondBilling": true,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 21.6
+          "priceCredits": 4.32
         }
       ],
       "inputs": [
@@ -13675,10 +13715,20 @@
           "id": "duration",
           "type": "enum",
           "label": "时长(秒)",
-          "required": false,
+          "required": true,
           "options": [
+            "4",
             "5",
-            "10"
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
           ],
           "default": "5"
         },
@@ -13723,14 +13773,14 @@
         "text-to-video",
         "images-to-video"
       ],
-      "priceCredits": 103.68,
+      "priceCredits": 12.96,
       "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "proratesByDuration": true,
+      "perSecondBilling": true,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 103.68
+          "priceCredits": 12.96
         }
       ],
       "inputs": [
@@ -13745,10 +13795,20 @@
           "id": "duration",
           "type": "enum",
           "label": "时长(秒)",
-          "required": false,
+          "required": true,
           "options": [
+            "4",
             "5",
-            "10"
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
           ],
           "default": "5"
         },
@@ -13793,14 +13853,14 @@
         "text-to-video",
         "images-to-video"
       ],
-      "priceCredits": 43.2,
+      "priceCredits": 8.64,
       "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "proratesByDuration": true,
+      "perSecondBilling": true,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 43.2
+          "priceCredits": 8.64
         }
       ],
       "inputs": [
@@ -13815,9 +13875,14 @@
           "id": "duration",
           "type": "enum",
           "label": "时长(秒)",
-          "required": false,
+          "required": true,
           "options": [
+            "4",
             "5",
+            "6",
+            "7",
+            "8",
+            "9",
             "10"
           ],
           "default": "5"
@@ -13863,14 +13928,14 @@
         "text-to-video",
         "images-to-video"
       ],
-      "priceCredits": 27,
+      "priceCredits": 5.4,
       "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "proratesByDuration": true,
+      "perSecondBilling": true,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 27
+          "priceCredits": 5.4
         }
       ],
       "inputs": [
@@ -13885,9 +13950,14 @@
           "id": "duration",
           "type": "enum",
           "label": "时长(秒)",
-          "required": false,
+          "required": true,
           "options": [
+            "4",
             "5",
+            "6",
+            "7",
+            "8",
+            "9",
             "10"
           ],
           "default": "5"
