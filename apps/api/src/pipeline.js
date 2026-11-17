@@ -108,15 +108,26 @@ async function callWangpaiV1(provider, gen) {
   const auth = { Authorization: `Bearer ${key}` };
 
   // 把 generations 行里的参数还原成线上 inputs（prompt 必填，其余按存在的补）
+  const isImage = /image/i.test(String(gen.output_type || ''));
   const inputs = { prompt: String(gen.prompt || '') };
   if (gen.duration != null) inputs.duration = String(gen.duration);
-  if (gen.quality) inputs.quality = String(gen.quality);
+  if (isImage) {
+    /* 图片：wangpai 用 quality 这个键表示**分辨率**（1k/2k/4k），和视频的画质档不是一回事。
+       我们的分辨率在 generations.resolution，大小写照上游声明（有的模型 1k 小写、有的 1K 大写）。 */
+    const res = String(gen.resolution || '').trim();
+    if (res) inputs.quality = res;
+  } else if (gen.quality) {
+    inputs.quality = String(gen.quality);
+  }
   if (gen.ratio) inputs.aspect_ratio = String(gen.ratio);
 
   const sub = await upstreamFetch(`${base}/generations`, {
     method: 'POST',
     headers: { ...BROWSER_HEADERS, 'Content-Type': 'application/json', ...auth, 'idempotency-key': `replica-${gen.id}` },
-    body: JSON.stringify({ modelId: gen.model, outputType: gen.output_type, inputs }),
+    /* modelId 必须是上游的短 id（gpt-2 / banana-2 …），不是我们库里的 wp_xxx。
+       老视频模型的 id 恰好和上游一致，所以历史上直接透传没问题；
+       新接的图片模型对不上，必须查映射表。 */
+    body: JSON.stringify({ modelId: OPENAI_MODEL_MAP[gen.model] || gen.model, outputType: gen.output_type, inputs }),
     signal: AbortSignal.timeout(60_000),
   });
   const subText = await sub.text();
@@ -434,6 +445,12 @@ const OPENAI_MODEL_MAP = {
   wp_cats_nanoBananaPro: 'nanoBananaPro',
   wp_cats_seedream5Pro: 'seedream5Pro',
   wp_cats_flux2Pro: 'flux2Pro',
+  /* 路线四 wangpai 的图片模型：上游 modelId 就是文档里的短 id */
+  wp_wpai_gpt2: 'gpt-2',
+  wp_wpai_gpt25: 'gpt-2-5',
+  wp_wpai_gpt26: 'gpt-2-6',
+  wp_wpai_banana2: 'banana-2',
+  wp_wpai_bananaPro: 'banana-pro',
 };
 
 /** 真调用上游（两种契约风格；密钥只从环境变量读，绝不落库） */
