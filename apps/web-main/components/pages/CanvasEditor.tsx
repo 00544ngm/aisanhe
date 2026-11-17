@@ -1223,7 +1223,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
       }
       if (!acc) setLast('（没有收到内容）');
     } catch (e: any) {
-      setLast(`对话失败：${e?.message || e}`);
+      setLast('对话失败：' + friendlyError(e));
     } finally {
       setChatBusy(false);
       // 滚到底部
@@ -1292,7 +1292,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
         }
       }
     } catch (e: any) {
-      flash(`AI 对话生成失败：${e?.message || e}`, 4500);
+      flash(`AI 对话生成失败：${friendlyError(e)}`, 4500);
     } finally {
       setAiBusy(false);
     }
@@ -2616,6 +2616,22 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
 }
 
 /** 外层包 ReactFlowProvider —— useReactFlow 必须在 provider 内使用 */
+/**
+ * 把 fetch / 流式请求的英文技术错误翻成人话。
+ * 这类错误 90% 是服务重启、断网、页面停太久连接被断开，用户看不懂 "Failed to fetch"。
+ */
+function friendlyError(e: unknown): string {
+  const raw = String((e as { message?: string })?.message || e || '');
+  if (/failed to fetch|load failed|networkerror|network request failed|aborted/i.test(raw)) {
+    return '网络连接中断了，再试一次就好';
+  }
+  if (/\b401\b|unauthorized/i.test(raw)) return '登录状态过期了，刷新页面试试';
+  if (/\b403\b|forbidden/i.test(raw)) return '没有权限执行这个操作';
+  if (/\b429\b|rate ?limit/i.test(raw)) return '操作太频繁了，稍等片刻再试';
+  if (/\b5\d\d\b|server error/i.test(raw)) return '服务暂时不可用，稍后再试';
+  return raw || '未知错误';
+}
+
 export function CanvasEditor(props: Props) {
   return (
     <ReactFlowProvider>
