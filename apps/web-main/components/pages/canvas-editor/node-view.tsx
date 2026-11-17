@@ -210,6 +210,36 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
                 <MediaThumb src={src} alt="" objectFit="contain" maxHeight={200} hoverPlay={false} />
               </span>
             )
+          ) : d.status === 'pending' || d.status === 'failed' ? (
+            /* 没有 src 时分三种画法。原来只有「拖放素材」一种，
+               「正在生成」「生成失败」都长得一样，用户以为图生成出来是黑的。 */
+            <div data-node-status={d.status} style={{ display: 'grid', placeItems: 'center', gap: 8, padding: 14, textAlign: 'center' }}>
+              {d.status === 'pending' ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 22, height: 22, borderRadius: '50%',
+                      border: '2px solid rgba(255,255,255,.16)',
+                      borderTopColor: '#ff58ae',
+                      animation: 'canvasNodeSpin .8s linear infinite',
+                    }}
+                  />
+                  <style>{'@keyframes canvasNodeSpin{to{transform:rotate(360deg)}}'}</style>
+                  <span style={{ fontSize: 12, color: 'rgba(236,236,239,.72)' }}>正在生成…</span>
+                </>
+              ) : (
+                <>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff8787" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 8v5" />
+                    <path d="M12 16h.01" />
+                  </svg>
+                  <span style={{ fontSize: 12, color: '#ff8787' }}>生成失败</span>
+                  <span style={{ fontSize: 10.5, color: 'rgba(236,236,239,.3)' }}>可以删掉这个节点重试</span>
+                </>
+              )}
+            </div>
           ) : (
             <div style={{ display: 'grid', placeItems: 'center', gap: 6, padding: 14, textAlign: 'center' }} data-node-empty="1">
               <svg xmlns="http://www.w3.org/2000/svg" width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: .5 }}>

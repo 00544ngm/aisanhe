@@ -67,6 +67,23 @@ export function MediaThumb({
     return <MosaicVideo src={media} className={className} style={boxStyle} hoverPlay={hoverPlay} />;
   }
 
+  /* 图片两种走法，取决于容器有没有确定高度：
+     · 缩略图（网格里，父容器有固定尺寸）→ MosaicImage 马赛克渐显
+     · 大图预览（只给 maxHeight，父容器高度由内容撑开）→ 普通 img + 淡入
+       原因：MosaicImage 内部 img 全是 position:absolute + inset:0，外层又是 height:100%，
+       放进一个"没有高度、靠内容撑开"的容器里会塌成 0 高，看起来就是一块黑 —— 
+       画布生成节点、素材详情大图都踩过这个坑。 */
+  if (maxHeight !== undefined) {
+    return (
+      <img
+        className={className}
+        src={media}
+        alt={alt}
+        style={{ ...boxStyle, objectFit, height: 'auto', width: '100%' }}
+      />
+    );
+  }
+
   // 图片走马赛克渐显
   return <MosaicImage src={media} alt={alt} className={className} style={boxStyle} />;
 }

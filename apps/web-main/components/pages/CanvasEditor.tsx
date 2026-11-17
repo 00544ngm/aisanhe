@@ -34,7 +34,8 @@ import {
   NodeToolbarAction,
   NodeActionContext,
   NodeModelsContext,
-  AI_QUICK_PROMPTS,
+  CHAT_QUICK_PROMPTS,
+  IMAGE_QUICK_PROMPTS,
   NodeData,
   type CanvasModelOption,
 } from './canvas-editor/types';
@@ -1248,7 +1249,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
         id,
         type: 'canvasNode',
         position: { x: 140 + (ns.length % 3) * 280, y: 140 + Math.floor(ns.length / 3) * 220 },
-        data: { kind: 'image', text: v, prompt: v, w: 294 } as unknown as Record<string, unknown>,
+        /* status=pending：告诉节点「这张图还在生成」，渲染成加载态而不是深色空节点 */
+        data: { kind: 'image', text: v, prompt: v, w: 294, status: 'pending' } as unknown as Record<string, unknown>,
       },
     ]);
     markDirty();
@@ -1277,12 +1279,14 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
         const g = body.generation || body;
         if (g.status === 'done' && (g.resultUrl || g.thumbUrl)) {
           const url = g.resultUrl || g.thumbUrl;
-          setRfNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...(n.data as object), url } as unknown as Record<string, unknown> } : n)));
+          setRfNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...(n.data as object), url, status: 'done' } as unknown as Record<string, unknown> } : n)));
           markDirty();
           flash('AI 对话：已出图');
           break;
         }
         if (g.status === 'failed') {
+          /* 标成 failed，节点上会写「生成失败」，不会一直转圈 */
+          setRfNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...(n.data as object), status: 'failed' } as unknown as Record<string, unknown> } : n)));
           flash('AI 对话：生成失败', 4000);
           break;
         }
@@ -2504,7 +2508,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                       <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.6, lineHeight: 1.7 }}>描述画面，直接生成并放进画布。</div>
                     </>
                   ) : null}
-                  {AI_QUICK_PROMPTS.map((p) => (
+                  {IMAGE_QUICK_PROMPTS.map((p) => (
                     <button
                       key={p} type="button" data-canvas-ai-quick={p} disabled={aiBusy} onClick={() => void aiGenerate(p)}
                       style={{

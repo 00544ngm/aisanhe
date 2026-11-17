@@ -92,11 +92,33 @@ export const MODEL_OPTIONS_BY_KIND: Record<string, string[]> = {
   video: ['官方特价minimax h3 2k画质 1.9r', '新Seedance 2.5 满血', 'vCube 视频增强(标准)'],
   videoGen: ['官方特价minimax h3 2k画质 1.9r', '新Seedance 2.5 满血', 'vCube 视频增强(标准)'],
 };
-export const AI_QUICK_PROMPTS = ['帮我完善一段视频提示词', '把创意整理成分镜脚本', '帮我想几个画面风格'];
+/**
+ * 面板的快捷项。**两套分开**，别混用 ——
+ * 原来只有一套「帮我完善提示词 / 整理分镜脚本」这种求助式文案，
+ * 但它被挂在「生图」模式下，点一下 = 拿这句话直接去生成图片，
+ * 用户看到的是「我让它帮我改提示词，它怎么直接出图了」。
+ *
+ *   对话模式 → 用 CHAT_QUICK_PROMPTS（真的发去对话）
+ *   生图模式 → 用 IMAGE_QUICK_PROMPTS（真的拿去生图，文案本身就是能出图的 prompt）
+ */
+export const CHAT_QUICK_PROMPTS = [
+  '帮我完善一段视频提示词',
+  '把创意整理成分镜脚本',
+  '帮我想几个画面风格',
+];
+
+export const IMAGE_QUICK_PROMPTS = [
+  '海边日落，金色余晖铺在海面，浪花轻拍，电影感',
+  '产品特写，浅灰背景，柔和棚拍光，高清细节',
+  '赛博朋克街头夜景，霓虹倒影，雨后湿地面',
+];
+
+/** @deprecated 用 CHAT_QUICK_PROMPTS / IMAGE_QUICK_PROMPTS */
+export const AI_QUICK_PROMPTS = CHAT_QUICK_PROMPTS;
 
 /** 官方 `.canvas-fly-surface` 的完整变量池（来自 `_next/static/css/7fe8675ff924fd15.css`） */
 
 
-export type NodeData = { kind: string; refs?: Array<{ url?: string; kind?: string; name?: string }>; text?: string; prompt?: string; url?: string; resultUrl?: string; w?: number; h?: number; model?: string; ratio?: string; duration?: string; quality?: string; portCounts?: Record<string, number> };
+export type NodeData = { kind: string; refs?: Array<{ url?: string; kind?: string; name?: string }>; text?: string; prompt?: string; url?: string; resultUrl?: string; w?: number; h?: number; model?: string; ratio?: string; duration?: string; quality?: string; portCounts?: Record<string, number>; /** 画布 AI 生成状态：pending 转圈 / failed 报错 / done 有图 */ status?: 'pending' | 'done' | 'failed' };
 
 /** 单个节点：左侧多输入槽 + 右侧输出口 */
