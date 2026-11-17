@@ -11396,7 +11396,9 @@
           "label": "参考图 4",
           "required": false
         }
-      ]
+      ],
+      "badge": "热销",
+      "badgeTone": "hot"
     },
     {
       "id": "wp_wpai_gpt25",
@@ -11548,7 +11550,9 @@
           "label": "参考图 16",
           "required": false
         }
-      ]
+      ],
+      "badge": "精选",
+      "badgeTone": "pick"
     },
     {
       "id": "wp_wpai_gpt26",
@@ -11642,7 +11646,9 @@
           "label": "参考图 4",
           "required": false
         }
-      ]
+      ],
+      "badge": "活动",
+      "badgeTone": "promo"
     },
     {
       "id": "wp_wpai_banana2",
@@ -11806,7 +11812,9 @@
           "label": "参考图 14",
           "required": false
         }
-      ]
+      ],
+      "badge": "热销",
+      "badgeTone": "hot"
     },
     {
       "id": "wp_wpai_bananaPro",
@@ -11914,7 +11922,9 @@
           "label": "参考图 8",
           "required": false
         }
-      ]
+      ],
+      "badge": "精选",
+      "badgeTone": "pick"
     }
   ]
 }

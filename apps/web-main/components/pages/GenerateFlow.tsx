@@ -92,6 +92,9 @@ export type CatalogModel = {
   id: string; name?: string; capabilities?: string[]; outputTypes?: string[];
   /** 该模型实际走的路线（路线一/二/三…），由 /api/generate/models 附上，不含厂商名 */
   route?: string;
+  /** 推荐标（热销 / 活动 / 精选），由 models.json 配置，只有运营指定过的模型才有 */
+  badge?: string;
+  badgeTone?: string;
   priceCredits?: number; perSecondBilling?: boolean; priceTiers?: Array<{ inputs?: Record<string, string>; priceCredits?: number }>;
   inputs?: Array<{ id: string; type?: string; required?: boolean; options?: string[]; min?: number; default?: unknown }>;
 };

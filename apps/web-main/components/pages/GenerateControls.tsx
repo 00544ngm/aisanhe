@@ -163,6 +163,10 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
           '.mp-picker-row[aria-selected="true"]{background:color-mix(in srgb,var(--accent-pink) 12%,var(--bg-elevated))}',
           '.mp-picker-price{flex:0 0 auto;min-width:86px;font-weight:700;color:var(--accent-pink);font-variant-numeric:tabular-nums}',
           '.mp-picker-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.mp-badge{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:600;line-height:1.4;letter-spacing:.2px;vertical-align:1px;white-space:nowrap}',
+          '.mp-badge[data-tone="hot"]{color:#fff;background:var(--accent-pink,#ff58ae)}',
+          '.mp-badge[data-tone="promo"]{color:#ff9f43;background:color-mix(in srgb,#ff9f43 16%,transparent);border:1px solid color-mix(in srgb,#ff9f43 45%,transparent)}',
+          '.mp-badge[data-tone="pick"]{color:#e8b923;background:color-mix(in srgb,#e8b923 14%,transparent);border:1px solid color-mix(in srgb,#e8b923 40%,transparent)}',
           '.mp-picker-check{flex:0 0 auto;color:var(--accent-pink);font-weight:700}',
           '.mp-picker-tip{position:fixed;z-index:10000;max-width:360px;padding:6px 9px;border-radius:8px;background:var(--text-primary);color:var(--bg-primary);font-size:12px;line-height:1.5;box-shadow:var(--shadow-md);pointer-events:none}',
         ].join('\n');
@@ -182,7 +186,7 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       button.append(valueEl, caret);
       host.replaceChildren(button);
 
-      let options: Array<{ label: string; value: string; price?: string; tags?: string[]; kind?: string; route?: string }> = [];
+      let options: Array<{ label: string; value: string; price?: string; tags?: string[]; kind?: string; route?: string; badge?: string; badgeTone?: string }> = [];
       let current = '';
       let panel: HTMLDivElement | null = null;
       let backdrop: HTMLDivElement | null = null;
@@ -306,6 +310,14 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
           name.className = 'mp-picker-name';
           name.textContent = option.label;
           name.title = option.label;
+          /* 推荐标：热销 / 活动 / 精选，跟在模型名后面 */
+          if (option.badge) {
+            const badge = document.createElement('span');
+            badge.className = 'mp-badge';
+            badge.dataset.tone = option.badgeTone || 'hot';
+            badge.textContent = option.badge;
+            name.append(badge);
+          }
           const check = document.createElement('span');
           check.className = 'mp-picker-check';
           check.textContent = option.value === current ? '✓' : '';
@@ -567,7 +579,7 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       document.addEventListener('keydown', onKey);
       return {
         element: button,
-        setOptions: (next: Array<{ label: string; value: string; price?: string; tags?: string[]; kind?: string }>, value: string) => {
+        setOptions: (next: Array<{ label: string; value: string; price?: string; tags?: string[]; kind?: string; badge?: string; badgeTone?: string }>, value: string) => {
           const signature = JSON.stringify(next);
           if (button.dataset.signature !== signature) {
             options = next;
@@ -636,6 +648,9 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
             tags: item.capabilities ?? [],
             kind,
             route: (item as { route?: string }).route || '',
+            /* 运营在 models.json 里配的推荐标（热销/活动/精选），只有指定过的模型才有 */
+            badge: (item as { badge?: string }).badge || '',
+            badgeTone: (item as { badgeTone?: string }).badgeTone || '',
             credits: Number(item.priceCredits ?? 0),
           };
         })
