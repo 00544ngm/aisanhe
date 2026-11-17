@@ -45,7 +45,11 @@ const chip = (on: boolean): React.CSSProperties => ({
 const panelStyle: React.CSSProperties = {
   position: 'fixed',
   zIndex: 3000,
-  minWidth: 250,
+  /* 原来只有 minWidth: 250，没有上限 —— 「状态」那排四个按钮横着撑开会把面板
+     顶出视口右侧（「已批准」被切掉）。给个明确宽度 + 视口上限，内容在里面换行。 */
+  width: 300,
+  maxWidth: 'calc(100vw - 16px)',
+  boxSizing: 'border-box',
   padding: 12,
   borderRadius: 12,
   border: '1px solid var(--border-subtle, #2a3340)',
@@ -135,8 +139,13 @@ export function CanvasToolbar() {
 
   if (!open || !anchor || typeof document === 'undefined') return null;
 
+  /* 定位要同时守住左右两边。原来只做了 Math.max(8, anchor.left)，
+     按钮在窗口右侧时面板会整个溢出屏幕（用户截图就是这样）。
+     现在按面板实际宽度把 left 夹在 [8, 视口宽 - 面板宽 - 8] 之间。 */
+  const PANEL_W = Math.min(300, (typeof window !== 'undefined' ? window.innerWidth : 1024) - 16);
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
   const top = anchor.bottom + 8;
-  const left = Math.max(8, anchor.left);
+  const left = Math.min(Math.max(8, anchor.left), Math.max(8, vw - PANEL_W - 8));
 
   return createPortal(
     <div data-canvas-tool-panel={open} role="dialog" aria-label={open === 'layout' ? '布局' : '滤镜'} style={{ ...panelStyle, top, left }}>
