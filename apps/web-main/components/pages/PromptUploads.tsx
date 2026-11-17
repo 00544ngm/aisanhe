@@ -176,15 +176,16 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     if (host.parentElement !== box) box.insertBefore(host, ta);
   }, [block]);
 
-  /** + 按钮挂到侧栏右上角（布局响应式，锚点用侧栏而不是某一行） */
+  /** + 按钮挂到「提示词」标签行的右侧空白处。
+   *  之前绝对定位到侧栏右上角，结果压在媒体 tab 行上（视频/图片/空间/音频 那一排），
+   *  用户截图里那个突兀的「+」就是。改成插进标签行，跟着 flex 自然靠右。 */
   useEffect(() => {
-    const panel = document.querySelector('.generate-side-panel') as HTMLElement | null;
+    const sec = document.querySelector(`[data-block="${block}"]`);
+    const row = sec?.querySelector('.generate-section-row');
     const btn = addBtnRef.current;
-    if (!panel || !btn) return;
-    // 绝对定位需要一个定位祖先
-    if (getComputedStyle(panel).position === 'static') panel.style.position = 'relative';
-    if (btn.parentElement !== panel) panel.appendChild(btn);
-  }, []);
+    if (!row || !btn) return;
+    if (btn.parentElement !== row) row.appendChild(btn);
+  }, [block]);
 
   /** 拖拽 + 粘贴：绑在整块 prompt 区和可编辑区上 */
   useEffect(() => {
@@ -272,15 +273,15 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
           content:'已使用输入框附件，清空后可用';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
           font-size:11px;color:var(--text-muted,#8a8d94);pointer-events:none}
         [data-prompt-uploads][data-off="1"]{opacity:.35;pointer-events:none}
-        /* 右上角 + 按钮。侧栏是响应式的，锚定侧栏右上而不是某一行 */
-        .prompt-uploads__add{position:absolute;top:10px;right:10px;z-index:5;
-          width:34px;height:34px;border-radius:10px;padding:0;cursor:pointer;
+        /* 「提示词」标签行右侧的 + 按钮：不挡媒体 tab、不挡参数行 */
+        .prompt-uploads__add{margin-left:auto;flex:0 0 auto;
+          width:26px;height:26px;border-radius:8px;padding:0;cursor:pointer;
           display:flex;align-items:center;justify-content:center;
-          border:1px solid var(--border-subtle,#2f3540);background:var(--bg-secondary,#151a22);
-          color:var(--text-secondary,#9aa0aa);transition:color .15s,border-color .15s,background .15s}
+          border:1px solid var(--border-subtle,#2f3540);background:transparent;
+          color:var(--text-muted,#8a8d94);transition:color .15s,border-color .15s,background .15s}
         .prompt-uploads__add:hover{color:var(--accent-pink,#ff58ae);border-color:var(--accent-pink,#ff58ae);
           background:color-mix(in srgb,var(--accent-pink,#ff58ae) 10%,transparent)}
-        .prompt-uploads__add:active{transform:scale(.95)}
+        .prompt-uploads__add:active{transform:scale(.94)}
       `}</style>
 
       <div className="prompt-uploads" ref={hostRef} data-prompt-uploads="1">
