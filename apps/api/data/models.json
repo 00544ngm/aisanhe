@@ -11314,7 +11314,7 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 0.8,
+      "priceCredits": 1.44,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
@@ -11323,19 +11323,19 @@
           "inputs": {
             "resolution": "1k"
           },
-          "priceCredits": 0.8
+          "priceCredits": 1.44
         },
         {
           "inputs": {
             "resolution": "2k"
           },
-          "priceCredits": 1.2
+          "priceCredits": 2.16
         },
         {
           "inputs": {
             "resolution": "4k"
           },
-          "priceCredits": 3
+          "priceCredits": 5.4
         }
       ],
       "inputs": [
@@ -11410,14 +11410,14 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 0.8,
+      "priceCredits": 1.44,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 0.8
+          "priceCredits": 1.44
         }
       ],
       "inputs": [
@@ -11564,7 +11564,7 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 1,
+      "priceCredits": 1.8,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
@@ -11573,19 +11573,19 @@
           "inputs": {
             "resolution": "1k"
           },
-          "priceCredits": 1
+          "priceCredits": 1.8
         },
         {
           "inputs": {
             "resolution": "2k"
           },
-          "priceCredits": 2
+          "priceCredits": 3.6
         },
         {
           "inputs": {
             "resolution": "4k"
           },
-          "priceCredits": 3
+          "priceCredits": 5.4
         }
       ],
       "inputs": [
@@ -11660,7 +11660,7 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 0.8,
+      "priceCredits": 1.44,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
@@ -11669,19 +11669,19 @@
           "inputs": {
             "resolution": "1K"
           },
-          "priceCredits": 0.8
+          "priceCredits": 1.44
         },
         {
           "inputs": {
             "resolution": "2K"
           },
-          "priceCredits": 1
+          "priceCredits": 1.8
         },
         {
           "inputs": {
             "resolution": "4K"
           },
-          "priceCredits": 3
+          "priceCredits": 5.4
         }
       ],
       "inputs": [
@@ -11826,14 +11826,14 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 0.8,
+      "priceCredits": 1.44,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 0.8
+          "priceCredits": 1.44
         }
       ],
       "inputs": [
