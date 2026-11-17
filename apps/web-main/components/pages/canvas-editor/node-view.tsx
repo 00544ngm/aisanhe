@@ -102,7 +102,8 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
   /* 媒体卡片自身的实际高度：节点整体高度扣掉底部 35px 的留白，最多 165。
      端口的纵向位置、输出口的垂直居中都必须按「卡片」算，
      不能按节点根算 —— 节点根还包含下方展开的对话框，会把它们推到对话框里被盖住。 */
-  const cardH = Math.min((d.h ?? 200) - 35, 165);
+  /* 用 || 不是 ??：d.h 落地是 0 时 0 ?? 200 取到 0，减 35 变 -35，高度失效，图片会顶破卡片 */
+  const cardH = Math.max(80, Math.min(((d.h || 200) - 35), 165));
   const hasPorts = m.ports.length > 0;
 
   return (
@@ -185,7 +186,7 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
           position: 'relative',
           width: w,
           /* 官方 cardRect h:165（媒体区），节点整体 h:200 */
-          height: Math.min((d.h ?? 200) - 35, 165),
+          height: cardH,
           borderRadius: 8,
           overflow: 'hidden',
           display: 'block',
@@ -194,7 +195,9 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
         {/* 媒体区 / 空态 */}
         <div
           style={{
-            minHeight: d.h ? Math.max(80, d.h - 90) : 110,
+            /* 和外框同高 + 裁剪：图片/视频都不能顶出卡片边界 */
+              height: Math.min((d.h ?? 200) - 35, 165),
+              overflow: 'hidden',
             display: 'grid', placeItems: 'center',
             color: 'var(--mag-muted, #7b8794)', fontSize: 12,
             background: src ? '#0b0e12' : 'transparent',
@@ -206,8 +209,8 @@ export function CanvasNodeView({ data, selected, id }: NodeProps) {  const d = (
             ) : isVideo ? (
               <video src={src} data-node-media="video" controls style={{ width: '100%', maxHeight: 200, display: 'block', background: '#000' }} />
             ) : (
-              <span data-node-media="image" style={{ display: 'block' }}>
-                <MediaThumb src={src} alt="" objectFit="contain" maxHeight={200} hoverPlay={false} />
+              <span data-node-media="image" style={{ display: 'block', width: '100%', height: '100%', maxHeight: '100%', overflow: 'hidden' }}>
+                <MediaThumb src={src} alt="" objectFit="contain" maxHeight="100%" hoverPlay={false} style={{ width: '100%', height: '100%' }} />
               </span>
             )
           ) : d.status === 'pending' || d.status === 'failed' ? (

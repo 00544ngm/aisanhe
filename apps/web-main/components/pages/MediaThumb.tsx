@@ -74,12 +74,21 @@ export function MediaThumb({
        放进一个"没有高度、靠内容撑开"的容器里会塌成 0 高，看起来就是一块黑 —— 
        画布生成节点、素材详情大图都踩过这个坑。 */
   if (maxHeight !== undefined) {
+    /* 只有没显式给高度时才 height:auto（详情弹窗那种按内容撑开的场景）。
+       节点/卡片里会显式传 height:100%，这时必须听它的，否则 1024×1024 的方图
+       会按宽度撑成 294px 高，顶出 165px 的节点框。 */
+    const explicitHeight = style && (style.height !== undefined || style.maxHeight !== undefined);
     return (
       <img
         className={className}
         src={media}
         alt={alt}
-        style={{ ...boxStyle, objectFit, height: 'auto', width: '100%' }}
+        style={{
+          ...boxStyle,
+          objectFit,
+          width: '100%',
+          ...(explicitHeight ? { height: '100%' } : { height: 'auto' }),
+        }}
       />
     );
   }
