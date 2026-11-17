@@ -37,7 +37,7 @@ export function CookieBanner() {
     <div
       role="dialog"
       aria-label={d.cookie.aria}
-      className="fixed inset-x-4 bottom-4 z-[2147483645] animate-[rise_0.45s_cubic-bezier(0.2,0.7,0.2,1)_both] sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[396px]"
+      className="fixed inset-x-4 bottom-4 z-[4500] animate-[rise_0.45s_cubic-bezier(0.2,0.7,0.2,1)_both] sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[396px]"
     >
       <div className="rounded-2xl border border-black/10 bg-white/90 p-5 shadow-[0_16px_48px_-12px_rgba(0,0,0,0.28)] backdrop-blur-xl">
         <div className="flex items-start gap-3">
