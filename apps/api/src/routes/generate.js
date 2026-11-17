@@ -206,10 +206,14 @@ export function createGenerateRouter(ctx) {
         const id = cuid();
         const { rows: inserted } = await c.query(
           `INSERT INTO generations(id,user_id,project_id,type,model,prompt,status,progress,
-                                   output_type,ratio,quality,duration,cost_credits,reference_urls,site_id)
-           VALUES ($1,$2,$3,$4,$5,$6,'processing',0,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+                                  output_type,ratio,quality,duration,resolution,cost_credits,reference_urls,site_id)
+          VALUES ($1,$2,$3,$4,$5,$6,'processing',0,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
           [id, user.id, projectId || null, type, model.id, String(normalized.prompt || ''), outputType,
-           normalized.ratio || normalized.aspect_ratio || '16:9', normalized.quality || 'hd', normalized.duration || null, cost,
+          normalized.ratio || normalized.aspect_ratio || '16:9', normalized.quality || 'hd', normalized.duration || null,
+          /* 清晰度只在模型自己的 inputs 里声明了才算数。
+             否则前端硬塞一个 resolution 进来（模型根本没有这个参数），
+             我们会存一条假的 4K，用户以为出了 4K，实际还是默认尺寸。 */
+          (model.inputs || []).some((f) => f.id === 'resolution') ? (normalized.resolution || null) : null, cost,
            references.length ? JSON.stringify(references) : null, site?.id ?? user.site_id ?? null]
         );
         await charge(c, user.id, cost, 'generate', id, { modelId });

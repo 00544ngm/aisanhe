@@ -522,11 +522,15 @@ async function callLingjingVideo(provider, gen) {
  */
 function catsParams(gen) {
   const ratio = String(gen.ratio || '1:1');
-  /* resolution 只传 1k：
-     - 1k 已实测能出真图（1254x1254 / 1.5MB）
-     - 2k 那次拿到的是 768x768 占位图（17KB、2 秒完成），所以先不用
-     清晰度想升级的话，等确认 2k 正确的参数组合再说，不要拿用户的图去试。 */
-  return { size: ratio, resolution: '1k' };
+  /* 清晰度：只有前端给了值、且是上游认的档位才用，否则退回 1k。
+     目前只有 Nano Banana Pro 有 resolution 这个 inputs（官方 IMAGE_RESOLUTIONS_NANO_PRO
+     = 1K/2K/4K），其它模型的清晰度是藏在 size/image_size 里的，走不到这里。
+     2k/4k 还没有实测通过（2k 那次只拿到占位图），所以白名单先只放 1k，
+     避免用户花钱买到废图。等 2k 验证通过再放开。 */
+  const wanted = String(gen.resolution || '').toLowerCase();
+  const VERIFIED = new Set(['1k']);
+  const resolution = VERIFIED.has(wanted) ? wanted : '1k';
+  return { size: ratio, resolution };
 }
 async function callCatsApi(provider, gen) {
   const key = provider.credential_ref ? process.env[provider.credential_ref] : '';

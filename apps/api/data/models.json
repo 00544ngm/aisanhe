@@ -10990,18 +10990,6 @@
           "max": 5000
         },
         {
-          "id": "resolution",
-          "type": "enum",
-          "label": "清晰度",
-          "required": false,
-          "options": [
-            "1K",
-            "2K",
-            "4K"
-          ],
-          "default": "1K"
-        },
-        {
           "id": "aspect_ratio",
           "type": "enum",
           "label": "画面比例",
@@ -11071,17 +11059,6 @@
           "label": "提示词",
           "required": true,
           "max": 5000
-        },
-        {
-          "id": "resolution",
-          "type": "enum",
-          "label": "清晰度",
-          "required": false,
-          "options": [
-            "1K",
-            "2K"
-          ],
-          "default": "1K"
         },
         {
           "id": "aspect_ratio",
@@ -11232,17 +11209,6 @@
           "max": 5000
         },
         {
-          "id": "resolution",
-          "type": "enum",
-          "label": "清晰度",
-          "required": false,
-          "options": [
-            "1K",
-            "2K"
-          ],
-          "default": "1K"
-        },
-        {
           "id": "aspect_ratio",
           "type": "enum",
           "label": "画面比例",
@@ -11309,16 +11275,6 @@
           "label": "提示词",
           "required": true,
           "max": 5000
-        },
-        {
-          "id": "resolution",
-          "type": "enum",
-          "label": "清晰度",
-          "required": false,
-          "options": [
-            "1K"
-          ],
-          "default": "1K"
         },
         {
           "id": "aspect_ratio",
