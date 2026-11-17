@@ -3,6 +3,7 @@
 // Type checking is off for the generated markup: React's SVG/DOM prop types are
 // stricter than the attribute strings the original document ships.
  
+import { MediaThumb } from '@/components/pages/MediaThumb';
 import * as React from 'react';
 import type { CmsTextContent } from '@/lib/cms';
 
@@ -69,7 +70,17 @@ export function ExploreContent({
               {items.map((it, i) => (
               <div className="explore-tile" key={it.id || `explore-tile-${i}`} data-post={it.id || ''} data-likes={String(it.likeCount ?? 0)} data-liked={it.liked ? '1' : ''}>
                 <div className="explore-tile-media" style={{ aspectRatio: "16 / 10" }}>
-                  <video src={it.resultUrl || ""} poster={it.thumbUrl || ""} playsInline preload="metadata" style={{ position: "absolute", inset: "0px", width: "100%", height: "100%", objectFit: "cover" }}></video>
+                  {/* 视频卡片原来直接写 <video src={resultUrl} poster={thumbUrl} preload="metadata">。
+                      thumbUrl 后端从来没生成过（全 null），又没有 #t=0.1 让浏览器 seek 到首帧，
+                      于是 <video> 在没播放的情况下就是一块纯黑 —— 30 个视频全黑、图片正常。
+                      交给 MediaThumb：它会补 #t=0.1 并在 loadedmetadata 时 seek，首帧就画出来了。 */}
+                  <MediaThumb
+                    src={it.thumbUrl || it.resultUrl || ''}
+                    alt={it.title ?? ''}
+                    kind={it.outputType ?? ''}
+                    style={{ position: "absolute", inset: 0 }}
+                    hoverPlay={false}
+                  />
                   {it.featured && (
                   <div style={{ position: "absolute", top: "8px", left: "8px", display: "flex", alignItems: "center", gap: "4px", padding: "3px 8px", borderRadius: "4px", background: "rgba(0, 0, 0, 0.6)", backdropFilter: "blur(4px)", fontSize: "10px", fontWeight: 500, color: "var(--text-primary)" }}>
                     <svg xmlns="http://www.w3.org/2000/svg" width={10} height={10} viewBox="0 0 24 24" fill="var(--text-primary)" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-star" aria-hidden="true">
