@@ -145,7 +145,7 @@ async function callWangpaiV1(provider, gen) {
     const g = body?.generation || {};
     if (g.status === 'done' && g.resultUrl) {
       const abs = toLocal(g.resultUrl);
-      const resultUrl = await cacheRemote(abs, gen, isVideo ? 'video' : 'image');
+      const resultUrl = await cacheRemote(abs, gen, isVideo ? 'video' : 'image', provider);
       let thumbUrl = null;
       if (g.thumbUrl) {
         const ta = toLocal(g.thumbUrl);
@@ -261,22 +261,63 @@ function arkPlan(gen) {
 }
 
 /** 下载上游产物到 var/media-cache（扩展名跟随 content-type） */
-async function cacheRemote(url, gen, kind) {
-  let current = String(url);
-  let res = null;
-  for (let hop = 0; hop <= 3; hop += 1) {
-    const checked = await assertPublicUrl(current);
-    if (!checked.ok) throw new Error(`上游结果地址不安全：${checked.why}`);
-    res = await upstreamFetch(current, {
-      headers: { ...BROWSER_HEADERS }, redirect: 'manual', signal: AbortSignal.timeout(180_000),
-    });
-    if (![301, 302, 303, 307, 308].includes(res.status)) break;
-    const location = res.headers.get('location');
-    await res.body?.cancel();
-    if (!location || hop === 3) throw new Error('上游结果重定向过多');
-    current = new URL(location, current).toString();
+/** 下载上游结果专用的请求头：accept 必须是图片/视频，不能是 application/json */
+function mediaHeaders(provider) {
+  let referer = 'https://wangpaiai.com/';
+  try { if (provider?.base_url) referer = new URL(provider.base_url).origin + '/'; } catch {}
+  return {
+    'user-agent': BROWSER_HEADERS['user-agent'],
+    'accept': 'image/avif,image/webp,image/apng,image/*,video/*,*/*;q=0.8',
+    'accept-language': BROWSER_HEADERS['accept-language'],
+    'referer': referer,
+  };
+}
+
+/**
+ * 下载上游结果，失败自动重试。
+ *
+ * 为什么需要：之前一次 fetch 失败就直接抛，任务标记失败、全额退款 ——
+ * 但上游其实已经生成好了、钱也扣了，只是我们这一跳没打通（CDN 偶发 reset、
+ * 防盗链查 referer、网络抖动）。用户看到的是「生成失败」，可上游账单上是成功的。
+ *
+ * 策略：最多 4 次尝试，间隔 1s / 2s / 4s 指数退避；
+ * 每次都用正确的 accept（image/* / video/*）和按 provider 推导的 referer。
+ * 4 次都失败才抛，让上层走退款流程。
+ */
+async function fetchMediaWithRetry(url, provider, kind, attempts = 4) {
+  const headers = mediaHeaders(provider);
+  let lastError = null;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
+      log.warn('[pipeline] 下载重试', { attempt, url: String(url).slice(0, 120), err: lastError?.message });
+    }
+    try {
+      let current = String(url);
+      let res = null;
+      for (let hop = 0; hop <= 3; hop += 1) {
+        const checked = await assertPublicUrl(current);
+        if (!checked.ok) throw new Error(`上游结果地址不安全：${checked.why}`);
+        res = await upstreamFetch(current, {
+          headers, redirect: 'manual', signal: AbortSignal.timeout(180_000),
+        });
+        if (![301, 302, 303, 307, 308].includes(res.status)) break;
+        const location = res.headers.get('location');
+        await res.body?.cancel();
+        if (!location || hop === 3) throw new Error('上游结果重定向过多');
+        current = new URL(location, current).toString();
+      }
+      if (!res?.ok) throw new Error(`下载上游结果失败 HTTP ${res?.status || 'unknown'}`);
+      return res;
+    } catch (e) {
+      lastError = e;
+    }
   }
-  if (!res?.ok) throw new Error(`下载上游结果失败 HTTP ${res?.status || 'unknown'}`);
+  throw lastError || new Error('下载上游结果失败');
+}
+async function cacheRemote(url, gen, kind, provider = null) {
+  /* 下载交给 fetchMediaWithRetry：正确 accept + provider referer + 4 次退避重试 */
+  const res = await fetchMediaWithRetry(url, provider, kind);
 
   const maxBytes = (kind === 'video' ? 500 : 50) * 1024 * 1024;
   if (Number(res.headers.get('content-length') || 0) > maxBytes) {
@@ -340,7 +381,7 @@ async function callVolcengine(provider, gen) {
     const data = await res.json().catch(() => ({}));
     const url = data?.data?.[0]?.url;
     if (!url) throw new Error('Ark 图像未返回 URL');
-    return { resultUrl: await cacheRemote(url, gen, 'image'), thumbUrl: null, raw: data, arkModel: model };
+    return { resultUrl: await cacheRemote(url, gen, 'image', provider), thumbUrl: null, raw: data, arkModel: model };
   }
 
   // 视频：提交异步任务
@@ -372,7 +413,7 @@ async function callVolcengine(provider, gen) {
     if (status === 'succeeded') {
       const url = t?.content?.video_url || t?.content?.url;
       if (!url) throw new Error('Ark 视频成功但无 URL');
-      return { resultUrl: await cacheRemote(url, gen, 'video'), thumbUrl: null, raw: t, arkModel: model };
+      return { resultUrl: await cacheRemote(url, gen, 'video', provider), thumbUrl: null, raw: t, arkModel: model };
     }
     if (status === 'failed') throw new Error(`Ark 视频失败：${t?.error?.message || status}`);
   }
@@ -387,6 +428,12 @@ const OPENAI_MODEL_MAP = {
   wp_06f6c8c2171a: 'gpt-image-2',
   wp_071802523a79: 'gpt-image-2.5-flare',
   wp_11a9e2a7c7fd: 'gpt-image-2.5-sunburst',
+  /* 路线七 ArtArt / CatsAPI：他们的模型 id 是驼峰别名 */
+  wp_cats_gptImage25: 'gptImage25',
+  wp_cats_gptImage2: 'gptImage2',
+  wp_cats_nanoBananaPro: 'nanoBananaPro',
+  wp_cats_seedream5Pro: 'seedream5Pro',
+  wp_cats_flux2Pro: 'flux2Pro',
 };
 
 /** 真调用上游（两种契约风格；密钥只从环境变量读，绝不落库） */
@@ -435,7 +482,7 @@ async function callLingjingVideo(provider, gen) {
     if (status === 'completed') {
       const url = t?.metadata?.url || t?.video_url || t?.url || t?.data?.[0]?.url;
       if (!url) throw new Error('上游任务完成但无 URL');
-      return { resultUrl: await cacheRemote(String(url), gen, 'video'), thumbUrl: null, raw: t };
+      return { resultUrl: await cacheRemote(String(url), gen, 'video', provider), thumbUrl: null, raw: t };
     }
     if (status === 'failed') {
       // 把上游给的原因带出来（如「当前没有可用账号，请稍后重试」），否则只剩一句"任务失败"没法排查
@@ -447,10 +494,111 @@ async function callLingjingVideo(provider, gen) {
   throw new Error('上游任务超时');
 }
 
+
+/**
+ * ArtArt / CatsAPI 适配器。
+ *
+ * 它和别家不一样：**异步任务制**
+ *   POST {base}/api/tasks        → { id, status:'pending', cost }
+ *   GET  {base}/api/tasks/{id}   → { status:'completed', result_images:[url] }
+ * 所以这里提交完要在同一个请求里轮询，拿不到就一直等到超时。
+ *
+ * params 的口径：
+ *   aspect_ratio  我们的 1:1 / 16:9 直接透传（他们也用这套写法）
+ *   resolution    1k / 2k / 4k，来自模型 inputs 的 resolution（小写）
+ *   quality       我们的 hd/standard/fast 映射成他们的 high/medium/low
+ *
+ * 失败一律 throw，交给上层 failAndRefund 全额退款 —— 他们已经承诺失败不收费，
+ * 我们这边也必须退给客户，不能出现"上游退了、客户没退"。
+ */
+
+/**
+ * CatsAPI 的 params 只需要两个字段（实测确认）：
+ *   size       比例字符串，如 '1:1'（**不是像素**，传 '2048x2048' 会被当成非法值，
+ *              上游秒回一张 768x768 占位图，2 秒就"完成"，极易误判成功）
+ *   resolution '1k' / '2k' / '4k'（小写）
+ * 其它字段（quality / variant / background）交给上游默认值即可 —— 手动传
+ * quality:'high' 也会触发占位图，所以干脆不传。
+ */
+function catsParams(gen) {
+  const ratio = String(gen.ratio || '1:1');
+  /* resolution 只传 1k：
+     - 1k 已实测能出真图（1254x1254 / 1.5MB）
+     - 2k 那次拿到的是 768x768 占位图（17KB、2 秒完成），所以先不用
+     清晰度想升级的话，等确认 2k 正确的参数组合再说，不要拿用户的图去试。 */
+  return { size: ratio, resolution: '1k' };
+}
+async function callCatsApi(provider, gen) {
+  const key = provider.credential_ref ? process.env[provider.credential_ref] : '';
+  if (!key) throw new Error(`未配置 ${provider.credential_ref}`);
+  const base = String(provider.base_url || 'https://artart.icu').replace(/\/$/, '');
+  const isVideo = /video/i.test(String(gen.output_type || ''));
+  const upstreamModel = OPENAI_MODEL_MAP[gen.model] || gen.model;
+
+  const params = catsParams(gen);
+  const refs = refsOf(gen);
+
+  /* 不能用 BROWSER_HEADERS：它带着 origin/referer = wangpaiai.com。
+     拿 wangpai 的身份去调 artart.icu，上游会判定请求异常，秒回一张
+     768x768 占位图（2 秒"完成"、17KB），肉眼很像成功。
+     实测：同样的 body，干净 headers 出 1254x1254 真图，带 wangpai referer 出占位图。 */
+  const auth = {
+    'user-agent': BROWSER_HEADERS['user-agent'],
+    'accept': 'application/json',
+    'accept-language': BROWSER_HEADERS['accept-language'],
+    'content-type': 'application/json',
+    authorization: `Bearer ${key}`,
+  };
+  const sub = await upstreamFetch(`${base}/api/tasks`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({
+      model: upstreamModel,
+      prompt: String(gen.prompt || ''),
+      task_type: isVideo ? 'video' : 'image',
+      params,
+      num_images: 1,
+      ...(refs.length ? { images: [{ url: refs[0] }] } : {}),
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!sub.ok) {
+    const text = await sub.text().catch(() => '');
+    throw new Error(`上游 HTTP ${sub.status} ${text.slice(0, 200)}`);
+  }
+  const created = await sub.json().catch(() => ({}));
+  const taskId = created?.id || created?.task_id;
+  if (!taskId) throw new Error('上游没有返回任务号');
+
+  /* 轮询：他们图片一般 20~40 秒，视频更久。给 10 分钟上限。 */
+  const deadline = Date.now() + 10 * 60 * 1000;
+  let last = null;
+  while (Date.now() < deadline) {
+    await sleep(4000);
+    const r = await upstreamFetch(`${base}/api/tasks/${encodeURIComponent(taskId)}`, {
+      headers: { 'user-agent': BROWSER_HEADERS['user-agent'], accept: 'application/json', authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!r.ok) continue;
+    const d = await r.json().catch(() => ({}));
+    last = d;
+    if (d.status === 'completed' || d.status === 'succeeded' || d.status === 'success') {
+      const url = (d.result_images || [])[0] || d.result_video || d.result_url;
+      if (!url) throw new Error('上游完成但没有结果地址');
+      const cached = await cacheRemote(new URL(url, base).toString(), gen, isVideo ? 'video' : 'image', provider);
+      return { resultUrl: cached, thumbUrl: null, raw: d };
+    }
+    if (d.status === 'failed' || d.status === 'error') {
+      throw new Error(`上游任务失败：${String(d.error_message || d.failure || '未知').slice(0, 200)}`);
+    }
+  }
+  throw new Error(`上游任务超时（task ${taskId}，最后状态 ${last?.status || 'unknown'}）`);
+}
 async function callProvider(provider, gen) {
   const style0 = String(provider.style || 'wangpai');
   if (style0 === 'wangpai-v1') return callWangpaiV1(provider, gen);
   if (style0 === 'volcengine') return callVolcengine(provider, gen);
+  if (style0 === 'catsapi') return callCatsApi(provider, gen);
   // 灵境的视频是独立接口（/v1/videos），图片仍走下面的 openai 兼容分支
   if (style0 === 'lingjing' && /video/i.test(String(gen.output_type || ''))) return callLingjingVideo(provider, gen);
   const key = provider.credential_ref ? process.env[provider.credential_ref] : null;
@@ -487,7 +635,7 @@ async function callProvider(provider, gen) {
   const outputType = /video/i.test(String(gen.output_type || '')) ? 'video' : 'image';
   let cachedResult = null;
   if (resultUrl) {
-    cachedResult = await cacheRemote(new URL(resultUrl, provider.base_url).toString(), gen, outputType);
+    cachedResult = await cacheRemote(new URL(resultUrl, provider.base_url).toString(), gen, outputType, provider);
   } else if (data.data?.[0]?.b64_json) {
     const buffer = Buffer.from(data.data[0].b64_json, 'base64');
     if (!buffer.length || buffer.length > 50 * 1024 * 1024) throw new Error('上游 base64 产物大小不合法');
@@ -497,7 +645,7 @@ async function callProvider(provider, gen) {
   const thumb = data.thumbUrl || data.thumbnail || data.data?.[0]?.thumb_url;
   return {
     resultUrl: cachedResult,
-    thumbUrl: thumb ? await cacheRemote(new URL(thumb, provider.base_url).toString(), gen, 'thumb').catch(() => null) : null,
+    thumbUrl: thumb ? await cacheRemote(new URL(thumb, provider.base_url).toString(), gen, 'thumb', provider).catch(() => null) : null,
     bucketKey: data.bucketKey || data.bucket_key || null,
     raw: data,
   };
@@ -674,7 +822,7 @@ async function runJob(job) {
         provider = candidate;
       } catch (e) {
         providerError = e;
-        log.error(`[pipeline] provider ${candidate.name} failed, trying next:`, e?.message);
+        log.error(`[pipeline] provider ${candidate.name} failed, trying next:`, { message: e?.message, stack: String(e?.stack || '').split('\n').slice(0, 5).join(' | '), code: e?.code });
       }
     }
     if (!out && providerError) throw providerError;
