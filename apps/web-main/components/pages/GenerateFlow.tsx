@@ -542,6 +542,11 @@ export function GenerateFlow({
           // 交给估算推进器接管（火山等上游的 progress 恒为 0）
           startEstimate(el, kindOfModel(model));
           poll(gen.id, el);
+          /* 提交成功 → 通知提示词区清空附件和输入。
+             用户反馈「提交出去了对话框还有内容」，之前没有任何清理时机。 */
+          try {
+            window.dispatchEvent(new CustomEvent('generate-submitted', { detail: { modelId: model.id, prompt } }));
+          } catch { /* ignore */ }
         }
       } finally {
         window.setTimeout(() => { submitting = false; }, infinite ? 0 : 1200);

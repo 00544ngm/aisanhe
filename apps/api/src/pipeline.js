@@ -221,8 +221,14 @@ const INLINE_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', w
 function inlineRefIfLocal(url) {
   try {
     const raw = String(url || '').trim();
-    if (!/^\/(?:uploads|media-cache)\/[A-Za-z0-9._-]+$/.test(raw)) return url;
-    const file = path.join(VAR_DIR, raw);
+    /* 正则要允许 query：库里的 reference_urls 是 /media-cache/xxx.png?expires=…&signature=…，
+       原版只认不带参数的纯路径，一律不匹配 → 内联兜底失效 → 退回 publicRef →
+       拼成 https://aisanhe.com/media-cache/… 交给上游，上游抓到 401 就整单失败。
+       （用户看到「带参考图必失败、纯文生有时能成」就是这个原因） */
+    const m = /^\/(?:uploads|media-cache)\/[A-Za-z0-9._-]+(?:\?[^#]*)?$/.exec(raw);
+    if (!m) return url;
+    const bare = raw.split('?')[0];
+    const file = path.join(VAR_DIR, bare);
     if (!fs.existsSync(file)) return url;
     const st = fs.statSync(file);
     if (!st.isFile() || st.size > 8 * 1024 * 1024) return url;
@@ -626,6 +632,28 @@ function catsParams(gen, isVideo = false) {
   const resolution = VERIFIED.has(wanted) ? wanted : '1k';
   return { size: ratio, resolution };
 }
+/**
+ * 把一张参考图转成 ArtArt 要的 { base64, name }。
+ *
+ * 上游明确拒绝 URL 形态（422 原文见调用处的注释），必须自己编码。
+ * 优先吃 dataURL（refsOf 已经把本机文件内联过了），
+ * 剩下的公网 URL 现下载现编码。
+ */
+async function catsImagePayload(ref, index, provider) {
+  const raw = String(ref || '').trim();
+  const m = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(raw);
+  if (m) {
+    const subtype = m[1].toLowerCase().split('/')[1].replace('jpeg', 'jpg');
+    return { base64: m[2].replace(/\s+/g, ''), name: `ref${index + 1}.${subtype}` };
+  }
+  // 公网 URL：下载后编码
+  const res = await fetchMediaWithRetry(raw, provider, 'image', 2);
+  const buf = Buffer.from(await res.arrayBuffer());
+  const ct = String(res.headers.get('content-type') || 'image/png').toLowerCase();
+  const ext = ct.includes('jpeg') ? 'jpg' : ct.includes('webp') ? 'webp' : ct.includes('gif') ? 'gif' : 'png';
+  return { base64: buf.toString('base64'), name: `ref${index + 1}.${ext}` };
+}
+
 async function callCatsApi(provider, gen) {
   const key = provider.credential_ref ? process.env[provider.credential_ref] : '';
   if (!key) throw new Error(`未配置 ${provider.credential_ref}`);
@@ -656,7 +684,12 @@ async function callCatsApi(provider, gen) {
       task_type: isVideo ? 'video' : 'image',
       params,
       num_images: 1,
-      ...(refs.length ? { images: [{ url: refs[0] }] } : {}),
+      /* 参考图格式：上游要 [{ base64, name }]，不是 [{ url }]。
+         传 url 会直接 422：
+           "图片必须包含非空 base64 字段。正确格式: {"base64": "...", "name": "filename.png"}。
+            如需以 URL 作为参考图，请客户端先下载并自行 base64 编码后再提交"
+         所以这里自己把 dataURL 拆开，或者把公网 URL 下载下来再编码。 */
+      ...(refs.length ? { images: await Promise.all(refs.slice(0, 4).map((r, i) => catsImagePayload(r, i, provider))) } : {}),
     }),
     signal: AbortSignal.timeout(60_000),
   });

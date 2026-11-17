@@ -31,7 +31,9 @@ const LEVEL_NAME = (process.env.LOG_LEVEL || 'info').toLowerCase();
 const THRESHOLD = LEVELS[LEVEL_NAME] ?? LEVELS.info;
 
 const LOG_DIR =
-  process.env.LOG_DIR || path.join(import.meta.dirname, '..', '..', '..', 'var', 'logs');
+  /* 和其它模块一致：src/../../var/logs = apps/var/logs。
+     原来多一层，日志落到 <repo>/var/logs，和 out/err 日志分居两地。 */
+  process.env.LOG_DIR || path.join(import.meta.dirname, '..', '..', 'var', 'logs');
 const MAX_BYTES = Math.max(1, Number(process.env.LOG_MAX_MB || 16)) * 1024 * 1024;
 const KEEP_DAYS = Math.max(1, Number(process.env.LOG_KEEP_DAYS || 7));
 const TO_STDOUT = process.env.LOG_STDOUT !== '0';

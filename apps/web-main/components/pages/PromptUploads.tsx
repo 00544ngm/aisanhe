@@ -109,10 +109,18 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       window.__referenceInputs = window.__referenceInputs || {};
       window.__referenceInputs[slot] = data.url;
 
-      setItems((prev) => prev.map((it) => (it.id === id ? { ...it, url: data.url, uploading: false } : it)));
+      /* 上传成功后把 preview 换成服务端的 dataURL。
+         之前这里保留 blob: URL 又在 finally 里 revoke，缩略图就变成
+         "Failed to load" 的破图 —— 用户截图里那个裂图就是这个。 */
+      setItems((prev) => prev.map((it) => (it.id === id
+        ? { ...it, url: data.url, preview: data.url, uploading: false }
+        : it)));
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       setItems((prev) => prev.map((it) => (it.id === id ? { ...it, uploading: false, error: msg.slice(0, 30) } : it)));
+    } finally {
+      /* 只回收本地预览的 blob，不碰 dataURL */
+      setTimeout(() => { try { URL.revokeObjectURL(preview); } catch { /* ignore */ } }, 0);
     }
   }, []);
 
@@ -133,6 +141,30 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     if (it && window.__referenceInputs) delete window.__referenceInputs[it.slot];
     setItems((prev) => prev.filter((x) => x.id !== id));
   }, []);
+
+  /** 提交成功后清空：附件、参考池、输入框内容一起清。
+   *  GenerateFlow 在拿到 generation 后派发 generate-submitted。 */
+  const clearAll = useCallback(() => {
+    for (const it of itemsRef.current) {
+      if (window.__referenceInputs) delete window.__referenceInputs[it.slot];
+    }
+    setItems([]);
+    const ta = document.querySelector(`[data-block="${block}"] .generate-prompt-textarea`) as HTMLElement | null;
+    if (ta) {
+      ta.textContent = '';
+      ta.classList.add('rich-empty');
+      try {
+        // 有些实现监听 input 事件同步字数/按钮状态
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+      } catch { /* ignore */ }
+    }
+  }, [block]);
+
+  useEffect(() => {
+    const onSubmitted = () => clearAll();
+    window.addEventListener('generate-submitted', onSubmitted);
+    return () => window.removeEventListener('generate-submitted', onSubmitted);
+  }, [clearAll]);
 
   /** 把组件挂到提示词框里：插在可编辑区之前 = 输入框上方 */
   useEffect(() => {

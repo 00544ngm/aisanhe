@@ -5,7 +5,10 @@ import crypto from 'node:crypto';
 import { completeChat, resolveChatProviders } from '../lib/chat-upstream.js';
 import { modelCatalog } from '../lib/model-price.js';
 
-const VAR_DIR = path.join(import.meta.dirname, '..', '..', '..', 'var');
+/* 和其它模块对齐：src/../../var = apps/var。
+   原来多了一层 ..，算成 <repo>/var —— 于是「上传写到 A、pipeline 去 B 找」，
+   带参考图的生成拿不到文件，退回 https://aisanhe.com/... 被 401 拒掉。 */
+const VAR_DIR = path.join(import.meta.dirname, '..', '..', 'var');
 
 /**
  * 前端上传的参考图是 dataURL；上游只认公网 URL，
@@ -370,7 +373,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
       const pathname = new URL(url).pathname;
       const local = /^\/media-cache\/([a-zA-Z0-9._-]+)$/.exec(pathname);
       if (local) {
-        const file = path.join(import.meta.dirname, '..', '..', '..', 'var', 'media-cache', local[1]);
+        const file = path.join(import.meta.dirname, '..', '..', 'var', 'media-cache', local[1]);
         if (fs.existsSync(file)) {
           const buf = fs.readFileSync(file);
           if (buf.length > 12 * 1024 * 1024) return err(res, 400, '图片过大');
