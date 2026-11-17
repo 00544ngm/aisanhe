@@ -115,6 +115,15 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
         border:1px dashed var(--border-subtle,#2f3540);background:transparent;color:var(--text-muted,#8a8d94)}
       .prompt-uploads__add:hover{color:var(--accent-pink,#ff58ae);border-color:var(--accent-pink,#ff58ae)}
       .prompt-uploads__add[data-off="1"]{opacity:.35;pointer-events:none}
+      /* 提示词框底栏补下两角圆角。
+         .generate-prompt-box 本身是 8px 圆角，但里面 .generate-prompt-foot
+         自带背景和 1px 边框且 radius=0，把父元素的底部圆角盖成了直角。 */
+      .generate-prompt-foot{border-radius:0 0 8px 8px}
+      /* 媒体 tab 行原本只有上两角圆角（16px 16px 0 0），
+         它带浅灰底色，在深色侧栏上能看出下边缘是直的 ——
+         整个对话框里就这一处和提示词底栏是方的。
+         page.css 里有同名规则且优先级更高，这里必须 !important 才盖得住。 */
+      .generate-media-tabs{border-radius:16px !important}
     `;
     document.head.appendChild(style);
 
