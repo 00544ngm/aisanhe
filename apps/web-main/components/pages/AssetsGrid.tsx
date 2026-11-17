@@ -3,7 +3,6 @@ import { useModelLabel } from '@/lib/model-labels';
 
 import * as React from 'react';
 import raw from '@/data/assets-items.json';
-import { MosaicImage } from '@/components/ui/MosaicImage';
 import { MediaThumb } from '@/components/pages/MediaThumb';
 
 /**

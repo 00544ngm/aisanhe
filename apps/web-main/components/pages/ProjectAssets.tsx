@@ -3,7 +3,6 @@ import { MediaThumb } from '@/components/pages/MediaThumb';
 import { useModelLabel } from '@/lib/model-labels';
 
 import * as React from 'react';
-import { MosaicImage } from '@/components/ui/MosaicImage';
 
 /**
  * `/history` 项目素材弹层（**等价实现**）。

@@ -4,7 +4,6 @@
 // stricter than the attribute strings the original document ships.
 /* eslint-disable */
 import * as React from 'react';
-import { MosaicImage } from '@/components/ui/MosaicImage';
 import { MediaThumb } from '@/components/pages/MediaThumb';
 
 export function WorkspaceContent({

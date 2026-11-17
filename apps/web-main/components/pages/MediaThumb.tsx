@@ -1,16 +1,21 @@
 'use client';
 
 import * as React from 'react';
+import { MosaicImage } from '@/components/ui/MosaicImage';
 
 /**
- * 作品缩略图：按媒体类型自动选 <img> 还是 <video>。
+ * 作品缩略图：按媒体类型自动分流，**并且保住图片的马赛克渐显效果**。
  *
  * 为什么需要它：后端从来没生成过 thumbUrl（图片和视频都是 null），
  * 各处就都拿 resultUrl 兜底塞进 <img>。图片没问题，但视频的 resultUrl 是 .mp4，
  * <img> 无法解码 → 整块黑，看着像"加载失败"，其实是类型用错了。
  *
- * 视频这里用 preload="metadata" + #t=0.1，让浏览器解出第 0.1 秒并画出来当封面；
- * 悬停时播放，移开回到首帧。
+ * 分流规则：
+ *   - 视频 → <video> + preload="metadata" + #t=0.1，让浏览器解出第 0.1 秒当封面；
+ *            悬停时播放，移开回到首帧。
+ *   - 图片 → 交给 <MosaicImage>：灰骨架 → 粗方块逐级变清晰 → 真图。
+ *            这里是复用而不是自己画 <img>，否则每换一个新页面就把马赛克效果弄丢了
+ *            （素材页/社区页都踩过这个坑）。
  */
 export function MediaThumb({
   src,
@@ -57,6 +62,6 @@ export function MediaThumb({
     );
   }
 
-  /* eslint-disable-next-line @next/next/no-img-element */
-  return <img className={className} src={media} alt={alt} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', ...style }} />;
+  // 图片走马赛克渐显
+  return <MosaicImage src={media} alt={alt} className={className} style={style} />;
 }
