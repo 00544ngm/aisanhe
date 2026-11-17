@@ -10971,14 +10971,14 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 1,
+      "priceCredits": 1.98,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 1
+          "priceCredits": 1.98
         }
       ],
       "inputs": [
@@ -11042,14 +11042,14 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 1,
+      "priceCredits": 1.26,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 1
+          "priceCredits": 1.26
         }
       ],
       "inputs": [
@@ -11110,14 +11110,28 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 1,
+      "priceCredits": 2.16,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
       "priceTiers": [
         {
-          "inputs": {},
-          "priceCredits": 1
+          "inputs": {
+            "resolution": "1K"
+          },
+          "priceCredits": 2.16
+        },
+        {
+          "inputs": {
+            "resolution": "2K"
+          },
+          "priceCredits": 2.52
+        },
+        {
+          "inputs": {
+            "resolution": "4K"
+          },
+          "priceCredits": 3.96
         }
       ],
       "inputs": [
@@ -11190,14 +11204,14 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 1,
+      "priceCredits": 3.6,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 1
+          "priceCredits": 3.6
         }
       ],
       "inputs": [
@@ -11258,14 +11272,14 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 1,
+      "priceCredits": 1.08,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 1
+          "priceCredits": 1.08
         }
       ],
       "inputs": [
