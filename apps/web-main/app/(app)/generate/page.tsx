@@ -8,6 +8,7 @@ import { GenerateHistoryActions } from '@/components/pages/GenerateHistoryAction
 import { GenerateImageContent } from '@/components/pages/GenerateImageContent';
 import { GenerateAudioContent } from '@/components/pages/GenerateAudioContent';
 import { ReferenceUploads } from '@/components/pages/ReferenceUploads';
+import { PromptUploads } from '@/components/pages/PromptUploads';
 import { GeneratePromptTools } from '@/components/pages/GeneratePromptTools';
 import { ProjectSelector } from '@/components/pages/ProjectSelector';
 
@@ -48,6 +49,7 @@ export default async function GeneratePage({
         <GenerateHistoryActions />
         <ProjectSelector />
         <ReferenceUploads />
+        <PromptUploads />
       <GeneratePromptTools />
       </>
     );
@@ -61,6 +63,7 @@ export default async function GeneratePage({
         <GenerateHistoryActions />
         <ProjectSelector />
         <ReferenceUploads />
+        <PromptUploads />
       <GeneratePromptTools />
       </>
     );
@@ -74,6 +77,7 @@ export default async function GeneratePage({
         <GenerateHistoryActions />
       <ProjectSelector />
         <ReferenceUploads />
+        <PromptUploads />
       <GeneratePromptTools />
     </>
   );
