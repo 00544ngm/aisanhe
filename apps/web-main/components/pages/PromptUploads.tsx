@@ -269,6 +269,23 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       }
       items.length = 0;
       render();
+
+      /* 左侧「参考图片」槽位也要清 —— 用户实际用的是那边的 4 个格子，
+         提交后提示词空了、格子里的图还留着，看起来就像没清干净。
+         这里照 ReferenceUploads 的 resetOnTab 做法：移除缩略图节点、
+         把被隐藏的 + 图标恢复、计数归零。 */
+      document.querySelectorAll('[data-ref-thumb]').forEach((n) => n.remove());
+      document.querySelectorAll<SVGElement>('.generate-reference-tile svg, .generate-reference-slot svg, .generate-reference-media-grid svg')
+        .forEach((svg) => { svg.style.display = ''; });
+      document.querySelectorAll<HTMLElement>('.generate-reference-count').forEach((el) => {
+        const max = /\/\s*(\d+)\s*$/.exec(el.textContent || '')?.[1] || '4';
+        el.textContent = `0/${max}`;
+      });
+      const grid = document.querySelector('.generate-reference-grid');
+      if (grid) grid.removeAttribute('data-disabled');
+      // 左侧的自定义事件监听也让它重新算一遍计数
+      window.dispatchEvent(new CustomEvent('reference-uploads:reset'));
+
       const ta = document.querySelector(`.generate-prompt-textarea`) as HTMLElement | null;
       if (ta) {
         ta.textContent = '';

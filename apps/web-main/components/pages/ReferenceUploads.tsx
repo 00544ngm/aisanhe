@@ -273,10 +273,9 @@ export function ReferenceUploads() {
     const mo = new MutationObserver(() => attach());
     mo.observe(document.body, { childList: true, subtree: true });
 
-    // 切换生成模块时，清掉上一页残留的参考图，避免「界面空的、请求却带着旧图」
-    const resetOnTab = (event: Event) => {
-      const target = event.target as HTMLElement | null;
-      if (!target?.closest('.generate-media-tab, a[href^="/generate"]')) return;
+    // 清空所有参考槽位：缩略图节点、被藏起来的 + 图标、计数、全局池子。
+    // 切 tab 和提交成功都要用，抽出来共用。
+    const clearAllSlots = () => {
       window.__referenceUrls = [];
       window.__referenceInputs = {};
       document.querySelectorAll('[data-ref-thumb]').forEach((n) => n.remove());
@@ -287,7 +286,24 @@ export function ReferenceUploads() {
         const max = (el.textContent || '').split('/')[1] || '4';
         el.textContent = `0/${max.trim()}`;
       });
+      document.querySelectorAll<HTMLElement>('.generate-reference-grid').forEach((el) => el.removeAttribute('data-disabled'));
+      // 让 PromptUploads 那边重新算一次互斥
+      try { window.dispatchEvent(new CustomEvent('prompt-uploads:change', { detail: { count: 0, slots: [] } })); } catch { /* ignore */ }
     };
+
+    // 切换生成模块时，清掉上一页残留的参考图，避免「界面空的、请求却带着旧图」
+    const resetOnTab = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('.generate-media-tab, a[href^="/generate"]')) return;
+      clearAllSlots();
+    };
+
+    /* 提交成功后也清一次。
+       用户反馈：点生成后提示词空了，但左侧「参考图片」格子里的图还留着 ——
+       看起来像没提交干净，下次生成还会误用同一张。
+       这条以前完全没有，只有切 tab 才清。 */
+    const onSubmitted = () => clearAllSlots();
+    window.addEventListener('generate-submitted', onSubmitted);
     // 参考图还在上传时点击生成：拦一下，避免请求里没有参考图
     const guardSubmit = (event: Event) => {
       if (!pendingUploads) return;
@@ -305,6 +321,7 @@ export function ReferenceUploads() {
       mo.disconnect();
       document.removeEventListener('click', guardSubmit, true);
       document.removeEventListener('click', resetOnTab, true);
+      window.removeEventListener('generate-submitted', onSubmitted);
       for (const w of wired) {
         w.input.removeEventListener('change', w.handler);
         if (w.labelHandler) w.label?.removeEventListener('click', w.labelHandler);
