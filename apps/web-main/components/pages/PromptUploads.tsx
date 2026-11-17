@@ -407,6 +407,23 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     const onSubmitted = () => clearAll();
     window.addEventListener('generate-submitted', onSubmitted);
 
+    /* 双保险：除了等 GenerateFlow 派发 generate-submitted，再直接盯「生成」按钮。
+       实测用户反馈「提示词清空了但缩略图还在」—— 说明事件在某些路径下没派发到。
+       绑 document 的捕获阶段，而不是 querySelector('.generate-submit-row')：
+       那个容器在 effect 执行时可能还没渲染（拿到 null 就白绑了），
+       而且底部布局时它会被搬进 #wp-bottom-dock，元素身份会变。 */
+    const onGenerateClick = (e: Event) => {
+      const el = e.target as HTMLElement | null;
+      if (!el) return;
+      const btn = el.closest('button') as HTMLButtonElement | null;
+      if (!btn || btn.disabled) return;
+      if (!btn.closest('.generate-submit-row')) return;
+      if (!/生成/.test(String(btn.textContent || ''))) return;
+      // 等这一拍 DOM 更新完再清，避免和按钮自身的 disabled 变化打架
+      window.setTimeout(() => clearAll(), 0);
+    };
+    document.addEventListener('click', onGenerateClick, true);
+
     render();
 
     // 卸载时收拾干净（StrictMode 会重挂载，不能留下悬挂的定时器/监听）
@@ -419,6 +436,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       window.removeEventListener('resize', kick);
       window.removeEventListener('prompt-uploads:change', onRight);
       window.removeEventListener('generate-submitted', onSubmitted);
+      document.removeEventListener('click', onGenerateClick, true);
       bar.remove();
       fileInput.remove();
       style.remove();
