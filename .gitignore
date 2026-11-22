@@ -23,3 +23,5 @@ config/*.txt
 # 但里面带着 backups/*.csv、docs/*.md 这些文件，含 8 个以上明文上游 key
 # （sk-proj-…、ark-…、wp_live_…），绝不能进版本库。
 _vendor/
+# 本地备份文件，不进仓库
+*.bak
