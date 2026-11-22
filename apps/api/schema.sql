@@ -237,6 +237,25 @@ INSERT INTO site_settings(key, value) VALUES
   ('contact', '{"wechat":{"id":"","qrUrl":"","note":""},"telegram":{"username":"","url":"","note":""},"chat":{"online":true,"offlineMessage":""}}')
 ON CONFLICT DO NOTHING;
 
+-- ============ 邮箱验证码 ============
+-- 为什么需要这张表：`/api/auth/send-code` 早期只把 6 位码塞进邮件正文，
+-- 生成后即丢弃，全项目没有任何地方能校验它 —— 用户收到一串数字却没处填，
+-- 而 register 完全不看邮箱归属，随便填个地址就能建号。
+-- 现在把码的**哈希**落库（不存明文，库被读走也不能直接冒用），
+-- register 消费一次即置 used_at，配合 attempts 上限挡暴力猜码。
+CREATE TABLE email_codes (
+  id         TEXT PRIMARY KEY,
+  email      TEXT NOT NULL,
+  code_hash  TEXT NOT NULL,
+  purpose    TEXT NOT NULL DEFAULT 'register',
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  used_at    TIMESTAMPTZ,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_email_codes_lookup
+  ON email_codes (lower(email), purpose, created_at DESC);
+
 -- ============ 魔术链接 ============
 CREATE TABLE magic_links (
   token      TEXT PRIMARY KEY,
@@ -335,8 +354,14 @@ CREATE TABLE IF NOT EXISTS uploads (
   size       INTEGER,
   mime       TEXT,
   purpose    TEXT,
+  /* 素材收藏。generations / projects 一直有这一列，uploads 漏了 ——
+     但 extra.js 的 GET /uploads 和 user.js 的收藏切换都在查它，
+     于是 /api/uploads 一调就 500（column "is_favorite" does not exist）。
+     加 IF NOT EXISTS 让老库也能平滑补上。 */
+  is_favorite BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE uploads ADD COLUMN IF NOT EXISTS is_favorite BOOLEAN NOT NULL DEFAULT false;
 
 -- ============ 反馈附件 ============
 CREATE TABLE IF NOT EXISTS feedback_attachments (
@@ -534,3 +559,40 @@ CREATE INDEX IF NOT EXISTS idx_spaces_user  ON spaces(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_uploads_user ON uploads(user_id, created_at DESC);
 -- webhook 重试：按生成任务找待投递记录，两列都要进索引才是 SEARCH 而不是 SCAN
 CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_gen ON webhook_deliveries(generation_id, status);
+
+-- ============ 开放 API 用量计量（api_usage_daily）============
+-- admin.js 的 /api-keys、/api-usage 和 v1-chat.js 的 bumpUsage() 都在读写它，
+-- 但这份 schema 里从来没有这张表 —— 而它又不像 api_usage_model_daily 那样
+-- 在代码里带 CREATE TABLE IF NOT EXISTS 兜底，于是：
+--   管理台「API Key」「API 用量」两个页面一打开就 500（relation does not exist）。
+-- 这里补齐。主键 (key_id, day) 对应代码里的 ON CONFLICT(key_id, day)。
+CREATE TABLE IF NOT EXISTS api_usage_daily (
+  key_id            TEXT NOT NULL,
+  day               DATE NOT NULL,
+  calls             INTEGER NOT NULL DEFAULT 0,
+  prompt_tokens     BIGINT  NOT NULL DEFAULT 0,
+  completion_tokens BIGINT  NOT NULL DEFAULT 0,
+  credits           NUMERIC(14,2) NOT NULL DEFAULT 0,
+  PRIMARY KEY (key_id, day)
+);
+CREATE INDEX IF NOT EXISTS idx_api_usage_daily_day ON api_usage_daily(day);
+
+-- ============ 模型定价（model_pricing）============
+-- 管理台的「模型定价」「毛利」页面、model-cost.js 的成本播种、pricing.js 的
+-- 价格引擎、content.js 的公开报价、v1-chat.js 的别名映射全都依赖这张表。
+-- 同样在 schema 里缺失，导致 /api/admin/model-pricing 与 /api/admin/margin 双双 500。
+-- alias 唯一（代码里 ON CONFLICT(alias)），provider_id 指向 providers。
+CREATE TABLE IF NOT EXISTS model_pricing (
+  id             TEXT PRIMARY KEY,
+  alias          TEXT NOT NULL UNIQUE,
+  provider_id    TEXT,
+  upstream_model TEXT NOT NULL,
+  unit           TEXT NOT NULL DEFAULT 'image',   -- 1k_tokens | image | second
+  cost_price     NUMERIC(14,4),
+  sell_price     NUMERIC(14,4),
+  status         TEXT NOT NULL DEFAULT 'active',  -- active | disabled
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_model_pricing_provider ON model_pricing(provider_id);
+CREATE INDEX IF NOT EXISTS idx_model_pricing_status   ON model_pricing(status);

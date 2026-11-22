@@ -42,9 +42,14 @@ export function AssetsActions() {
       if (action === 'download') {
         const media = btn.getAttribute('data-asset-media');
         if (!media) return;
+        /* 文件名原来直接用 title，**没有扩展名** —— 下载下来是一个无后缀文件，
+           Windows 无法关联打开、也看不出格式。这里补上 URL 上的真实扩展名。 */
+        const ext = (media.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'jpg').toLowerCase();
+        const base = String(btn.getAttribute('data-asset-title') || 'asset').replace(/[/\\?%*:|"<>]/g, '_');
+        const name = /\.[a-z0-9]{2,5}$/i.test(base) ? base : `${base}.${ext}`;
         const a = document.createElement('a');
         a.href = media;
-        a.download = String(btn.getAttribute('data-asset-title') || 'asset').replace(/[/\\?%*:|"<>]/g, '_');
+        a.download = name;
         document.body.appendChild(a);
         a.click();
         a.remove();

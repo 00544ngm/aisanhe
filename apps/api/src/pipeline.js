@@ -194,11 +194,31 @@ async function callWangpaiV1(provider, gen) {
 // 视频：POST {base}/contents/generations/tasks → 轮询 GET .../tasks/{id}（异步）
 // 火山返回的是**有时效的 URL**，必须下载落盘到 media-cache 再入库，否则几天后全 404。
 const ARK_BASE = 'https://ark.cn-beijing.volces.com/api/v3';
-// 按能力挑模型：目录里的模型 ID 属于线上，不能直接发往火山
-// ⚠️ 图像模型需要先在火山控制台开通 Seedream；未开通时调用 404 → 管线自动回落本地渲染
-const ARK_IMG_T2I = 'doubao-seedream-5-0-flash-260915';
-const ARK_IMG_I2I = 'doubao-seedream-5-0-flash-260915';
-// 视频沿用 Seedance 1.0 Pro；图像使用已实测可用的 Seedream 5 Flash
+/* 火山实际提供的图像模型只有 Seedream 这一条产品线（实测 /api/v3/models 共 7 个：
+   5-5 / 5-0-pro / 5-0 / 5-0-flash / 4-5 / 4-0-250828 / 4-0-20260415）。
+   **没有** GPT Image、没有 Nano Banana —— 目录里那些名字是从王牌渠道抄过来的，
+   王牌被封后这些模型全落到火山，于是不管用户选哪个，出图都是同一个 Seedream。
+
+   原先 T2I 和 I2I 还都硬编码成 `5-0-flash`（最弱的一档），
+   实测后果：白底图场景「保持商品主体不变、只换背景」它根本不遵守，
+   直接按提示词凭空编了一个商品（电钻）出来 —— 参考图等于白传。
+
+   现在按「模型等级 + 是否带参考图」挑真正合适的变体：
+     · 带参考图 → 5-5（当前最强，对“保持主体”的遵循明显好于 flash）
+     · pro / max / ultra → 5-5
+     · lite / fast / mini → 5-0-flash
+     · 其余 → 5-0（标准档）
+   只使用 /api/v3/models 里明确声明 `images/generations: true` 的模型，
+   避免挑到未开通的变体后 404。 */
+const ARK_IMG = {
+  best: 'doubao-seedream-5-5-261028',      // images/generations ✓
+  std: 'doubao-seedream-5-0-260128',       // images/generations ✓
+  lite: 'doubao-seedream-5-0-flash-260915',// images/generations ✓
+};
+// 兼容旧引用
+const ARK_IMG_T2I = ARK_IMG.std;
+const ARK_IMG_I2I = ARK_IMG.best;
+// 视频沿用 Seedance 1.0 Pro
 const ARK_VID_T2V = 'doubao-seedance-1-0-pro-250528';
 const ARK_VID_I2V = 'doubao-seedance-1-0-pro-250528';   // Pro 同一模型用 content 里的 image_url 区分 t2v/i2v
 const ARK_SIZE = {
@@ -289,9 +309,17 @@ function publicRef(url) {
 function arkPlan(gen) {
   const isVideo = /video/i.test(String(gen.output_type || ''));
   const refs = refsOf(gen);
-  const model = isVideo
-    ? (refs.length ? ARK_VID_I2V : ARK_VID_T2V)
-    : (refs.length ? ARK_IMG_I2I : ARK_IMG_T2I);
+  if (isVideo) {
+    return { isVideo, model: refs.length ? ARK_VID_I2V : ARK_VID_T2V, refs };
+  }
+  /* 图像档位选择（见 ARK_IMG 注释）：
+     带参考图一律用最强的 best —— flash 对“保持商品主体不变、只换背景”几乎不遵守。 */
+  const key = String(gen.model || '').toLowerCase();
+  let model;
+  if (refs.length) model = ARK_IMG.best;
+  else if (/pro|max|ultra|hd|5-5/.test(key)) model = ARK_IMG.best;
+  else if (/lite|fast|mini|flash/.test(key)) model = ARK_IMG.lite;
+  else model = ARK_IMG.std;
   return { isVideo, model, refs };
 }
 
@@ -369,10 +397,13 @@ async function cacheRemote(url, gen, kind, provider = null) {
   const tmp = `${file}.${crypto.randomUUID()}.part`;
   const stream = fs.createWriteStream(tmp);
   let total = 0;
+  /* 边写边留前 64KB：落盘后要嗅探真实像素尺寸，判定上游给的是不是占位图。 */
+  let head = Buffer.alloc(0);
   try {
     for await (const chunk of res.body) {
       total += chunk.length;
       if (total > maxBytes) throw new Error('上游结果文件过大');
+      if (head.length < 65536) head = Buffer.concat([head, chunk.subarray(0, 65536 - head.length)]);
       if (!stream.write(chunk)) await new Promise((resolve, reject) => {
         stream.once('drain', resolve);
         stream.once('error', reject);
@@ -388,7 +419,79 @@ async function cacheRemote(url, gen, kind, provider = null) {
     await fs.promises.rm(tmp, { force: true }).catch(() => {});
     throw error;
   }
+
+  /* 占位图/降质图检测 —— 这是「用户拿到废图却算成功」的兜底。
+   *
+   * 实测（ArtArt / catsapi）：请求 1024×1024，上游回一张 512×512、29KB 的 WebP，
+   * 2 秒就报完成。它看起来像"成功"，但和参考图比起来只是缩略图，
+   * 用户会以为模型没干活（画面上就是原图糊了一下）。
+   * 火山那边也有类似情况：参数不合法时直接给占位图，而不是报错。
+   *
+   * 判定：图片输出只要
+   *   · 小于 20 KB，或
+   *   · 短边小于请求短边的 60%
+   * 就认定是占位图 —— 抛错让上层走「换下一个渠道 / 退款」，不给用户废图。 */
+  if (kind === 'image') {
+    const dim = imageSize(head);
+    const expect = ARK_SIZE[String(gen.ratio || '')] || '1024x1024';
+    const [ew, eh] = expect.split('x').map(Number);
+    const wantMin = Math.min(ew || 1024, eh || 1024);
+    /* 有尺寸就以尺寸为准（最可靠）；只有读不出尺寸时才退回体积判断。
+       不能两个条件并联 —— 纯色/极简 logo 的 1024×1024 PNG 也可能只有十几 KB，
+       并联会把它误判成占位图。 */
+    const bad = dim
+      ? Math.min(dim.w, dim.h) < wantMin * 0.6
+      : total < 20 * 1024;
+    if (bad) {
+      await fs.promises.rm(file, { force: true }).catch(() => {});
+      throw new Error(
+        `上游返回疑似占位图（${dim ? dim.w + 'x' + dim.h : '尺寸未知'} / ${Math.round(total / 1024)}KB，`
+        + `请求 ${expect}），已跳过该渠道`,
+      );
+    }
+  }
+
   return `/media-cache/${name}`;
+}
+
+/** 从文件头读图片宽高（PNG / JPEG / WebP），读不出返回 null */
+function imageSize(buf) {
+  if (!buf || buf.length < 24) return null;
+  // PNG: \x89PNG\r\n\x1a\n + IHDR
+  if (buf[0] === 0x89 && buf.toString('latin1', 1, 4) === 'PNG') {
+    return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  }
+  // WebP: RIFF....WEBP
+  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') {
+    const fmt = buf.toString('latin1', 12, 16);
+    if (fmt === 'VP8X' && buf.length >= 30) {
+      const w = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
+      const h = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+      return { w, h };
+    }
+    if (fmt === 'VP8 ' && buf.length >= 30) {
+      return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
+    }
+    if (fmt === 'VP8L' && buf.length >= 25) {
+      const b = buf.readUInt32LE(21);
+      return { w: (b & 0x3fff) + 1, h: ((b >> 14) & 0x3fff) + 1 };
+    }
+  }
+  // JPEG: 扫 SOFn
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) { i += 1; continue; }
+      const m = buf[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+      }
+      const len = buf.readUInt16BE(i + 2);
+      if (len < 2) return null;
+      i += 2 + len;
+    }
+  }
+  return null;
 }
 
 async function callVolcengine(provider, gen) {
@@ -405,7 +508,15 @@ async function callVolcengine(provider, gen) {
         prompt: String(gen.prompt || ''),
         size: ARK_SIZE[String(gen.ratio || '')] || '1024x1024',
         response_format: 'url',
-        ...(refs.length ? { image: refs[0] } : {}),
+        /* 参考图：从只传第一张改成传数组。
+           实测 confirm 过两件事：
+             · Ark 的 `image` 字段接受数组（多图参考），传 2 张 base64 返回 200；
+             · refsOf 对本地文件会经 inlineRefIfLocal 内联成 base64 dataURL，
+               所以不依赖公网可达（早前「Ark 下载 aisanhe.com 超时」只发生在手填 URL 的场景）。
+           原来只取 refs[0]，导致电商「商品主图 + 辅助图 + 模仿图」这类多参考需求
+           传上去只有第一张，模型看不到其它角度 —— 模仿/合成效果自然差。
+           上限 10 张（Seedream 组图模式的上限）。 */
+        ...(refs.length ? { image: refs.length === 1 ? refs[0] : refs.slice(0, 10) } : {}),
       }),
       signal: AbortSignal.timeout(180_000),
     });
@@ -624,14 +735,21 @@ async function callLingjingVideo(provider, gen) {
  */
 
 /**
- * CatsAPI 的 params 只需要两个字段（实测确认）：
- *   size       比例字符串，如 '1:1'（**不是像素**，传 '2048x2048' 会被当成非法值，
- *              上游秒回一张 768x768 占位图，2 秒就"完成"，极易误判成功）
- *   resolution '1k' / '2k' / '4k'（小写）
- * 其它字段（quality / variant / background）交给上游默认值即可 —— 手动传
- * quality:'high' 也会触发占位图，所以干脆不传。
+ * CatsAPI 的 params **按模型分化**（直连实测确认，2026-11-18）：
+ *
+ *   gptImage2 / gptImage25 / nanoBananaPro 这一族吃：
+ *     size        比例字符串 '1:1'（不是像素；传 '2048x2048' 被视为非法值 → 占位图）
+ *     resolution  '1k' / '2k'（实测：1k → 1254×1254，2k → 2560×2340，都是真图）
+ *
+ *   flux2Pro 这一族**不吃** size/resolution，它认 aspectRatio：
+ *     回显参数里能看到 {"size":"1:1","resolution":"1k","aspectRatio":"square"}
+ *     只传 size/resolution 时 aspectRatio 缺失 → 上游按默认 square 出 512×512 占位图。
+ *     这就是「FLUX.2 Pro 老是返回 512×512、被占位图校验拦住」的真正原因，
+ *     跟 ArtCat 服务端无关 —— 是我们没给它认识的字段。
+ *
+ * quality / variant / background 一律不传（传 quality:'high' 也会触发占位图）。
  */
-function catsParams(gen, isVideo = false) {
+function catsParams(gen, isVideo = false, provider = null) {
   if (isVideo) {
     /* 视频：官方节点的参数是 resolution + duration + aspect_ratio。
        Gemini Omni Flash 没有 resolution，少传一个上游会用默认值，不影响。 */
@@ -643,10 +761,26 @@ function catsParams(gen, isVideo = false) {
     p.aspect_ratio = String(gen.ratio || '16:9');
     return p;
   }
-  /* 图片：size 传比例字符串（不是像素），resolution 只放行验证过 1k 的 */
+
   const ratio = String(gen.ratio || '1:1');
   const wanted = String(gen.resolution || '').toLowerCase();
-  const VERIFIED = new Set(['1k']);
+
+  /* 哪些模型吃 aspectRatio 而不是 size/resolution。
+     目前实测确认的是 flux 系列；其余按 size+resolution 走（gptImage2 已验证正常）。
+     判断用「模型 id + 上游模型名」两个来源，避免只改了一处就漏掉。 */
+  const upstream = String(OPENAI_MODEL_MAP[gen.model] || gen.model || '').toLowerCase();
+  const key = `${String(gen.model || '').toLowerCase()} ${upstream}`;
+  if (/flux/.test(key)) {
+    const ASPECT = {
+      '1:1': 'square',
+      '3:4': 'portrait', '9:16': 'portrait', '2:3': 'portrait',
+      '4:3': 'landscape', '16:9': 'landscape', '3:2': 'landscape',
+    };
+    return { aspectRatio: ASPECT[ratio] || 'square' };
+  }
+
+  /* 其余图片模型：size 传比例字符串，resolution 放行实测可用的 1k / 2k */
+  const VERIFIED = new Set(['1k', '2k']);
   const resolution = VERIFIED.has(wanted) ? wanted : '1k';
   return { size: ratio, resolution };
 }
@@ -679,7 +813,7 @@ async function callCatsApi(provider, gen) {
   const isVideo = /video/i.test(String(gen.output_type || ''));
   const upstreamModel = OPENAI_MODEL_MAP[gen.model] || gen.model;
 
-  const params = catsParams(gen, isVideo);
+  const params = catsParams(gen, isVideo, provider);
   const refs = refsOf(gen);
 
   /* 不能用 BROWSER_HEADERS：它带着 origin/referer = wangpaiai.com。
@@ -773,10 +907,24 @@ async function callProvider(provider, gen) {
     ? `${provider.base_url.replace(/\/$/, '')}/images/generations`
     : `${provider.base_url.replace(/\/$/, '')}/generations`;
   const refs = refsOf(gen);
+
+  /* 这一支只打 /images/generations —— 按 OpenAI 规范它**不接受图片输入**
+     （图生图是 /images/edits，要 multipart 上传文件）。
+     之前这里往 body 里塞一个 `image` 字段，实际被上游直接忽略，
+     结果用户带着参考图提交、拿回来一张毫不相干的纯文生图，还以为图生效了。
+     实测：image-3 的 prompt 明写「保持参考图中的产品主体完全不变」，
+     火山失败回落到 Dragon 后，输出是一张圣诞商品图，跟参考的 logo 毫无关系。
+
+     所以带参考图时**直接跳过**这一支，让 pickProviders 去试下一个渠道
+     （支持图生图的是 volcengine / catsapi / wangpai-v1）。
+     宁可整单失败退款，也不能给用户一张假装用了图的结果。 */
+  if (openaiCompatible && refs.length) {
+    throw new Error(`${provider.name || provider.id} 不支持参考图（/images/generations 无图输入），跳过`);
+  }
+
   const body = openaiCompatible
     ? {
       model: OPENAI_MODEL_MAP[gen.model] || gen.model, prompt: gen.prompt, n: 1, size: '1024x1024', response_format: 'url',
-      ...(refs.length ? { image: refs[0] } : {}),
     }
     : {
       model: gen.model, prompt: gen.prompt, outputType: gen.output_type,

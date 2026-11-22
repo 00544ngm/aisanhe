@@ -331,14 +331,54 @@ export function AdminActions({ tab }: { tab: string }) {
             break;
           }
 
+          /* 改额度不再要求输入管理员密码：后端 /users/:id/credits 已去掉该校验，
+             这里同步删掉弹框，否则会白问一次然后请求其实不用密码。
+             仍然写 credit_logs + audit，改动可追溯。 */
           case 'grant': {
             const raw = await askText('调整积分（正数增加 / 负数扣减）', '1000');
             if (raw === null) return;
             const delta = Number(raw);
             if (!Number.isFinite(delta) || delta === 0) return say('请输入非零数字', false);
-            const pwd = await askPassword('输入当前管理员密码以调整额度');
-            if (pwd === null) return;
-            await call(`/api/admin/users/${id}/credits`, 'POST', { delta, currentPassword: pwd });
+            await call(`/api/admin/users/${id}/credits`, 'POST', { delta });
+            break;
+          }
+          /* 批量改额度：勾选若干用户 → 填增量 → 逐个调接口。
+             同样不再要密码；逐条 try/catch，一个失败不影响其余，最后汇总数量。 */
+          case 'batch-grant': {
+            const picked = [...document.querySelectorAll<HTMLInputElement>('input[data-admin-user-pick]:checked')];
+            if (!picked.length) return say('请先勾选要调整的用户', false);
+            const amountEl = document.querySelector<HTMLInputElement>('#admin-batch-amount');
+            const raw = amountEl?.value ?? '';
+            const delta = Number(raw);
+            if (!Number.isFinite(delta) || delta === 0) return say('请输入非零数字作为增量', false);
+            if (!await askConfirm(`将给选中的 ${picked.length} 个账号每人调整 ${delta > 0 ? '+' : ''}${delta} 积分，确认？`)) return;
+            let ok = 0; const failed: string[] = [];
+            for (const box of picked) {
+              const uid = box.getAttribute('data-admin-user-pick') || '';
+              if (!uid) continue;
+              try {
+                await call(`/api/admin/users/${uid}/credits`, 'POST', { delta }, { quiet: true });
+                ok += 1;
+              } catch (err) {
+                failed.push(`${uid.slice(0, 8)}…`);
+                void err;
+              }
+            }
+            say(
+              failed.length
+                ? `成功 ${ok} 个，失败 ${failed.length} 个（${failed.slice(0, 5).join('、')}）`
+                : `已为 ${ok} 个账号各调整 ${delta > 0 ? '+' : ''}${delta} 积分`,
+              failed.length === 0,
+            );
+            break;
+          }
+          case 'batch-clear': {
+            document.querySelectorAll<HTMLInputElement>('input[data-admin-user-pick]').forEach((b) => { b.checked = false; });
+            const all = document.querySelector<HTMLInputElement>('input[data-admin-pick-all]');
+            if (all) all.checked = false;
+            const cnt = document.querySelector<HTMLElement>('[data-admin-pick-count]');
+            if (cnt) cnt.textContent = '0';
+            say('已清空选择');
             break;
           }
           case 'plan': {
@@ -770,10 +810,31 @@ export function AdminActions({ tab }: { tab: string }) {
     };
     document.addEventListener('change', onFile, true);
 
+    /* 用户页批量改额度：维护「全选」与「已选 N 人」的联动。
+       这个页面是服务端组件 + DOM 委托，所以计数只能手动写回 DOM。 */
+    const onPickChange = (e: Event) => {
+      const t = e.target as HTMLInputElement;
+      if (!t) return;
+      const boxes = [...document.querySelectorAll<HTMLInputElement>('input[data-admin-user-pick]')];
+      if (t.matches('input[data-admin-pick-all]')) {
+        const on = t.checked;
+        boxes.forEach((b) => { b.checked = on; });
+      } else if (!t.matches('input[data-admin-user-pick]')) {
+        return;
+      }
+      const checked = boxes.filter((b) => b.checked).length;
+      const cnt = document.querySelector<HTMLElement>('[data-admin-pick-count]');
+      if (cnt) cnt.textContent = String(checked);
+      const all = document.querySelector<HTMLInputElement>('input[data-admin-pick-all]');
+      if (all) all.checked = boxes.length > 0 && checked === boxes.length;
+    };
+    document.addEventListener('change', onPickChange, true);
+
     document.addEventListener('click', onClick, true);
     return () => {
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('change', onFile, true);
+      document.removeEventListener('change', onPickChange, true);
       search?.removeEventListener('input', onSearch);
       audit?.removeEventListener('input', onAudit);
     };

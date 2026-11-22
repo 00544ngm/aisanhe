@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { LoginForm } from '@/components/pages/LoginForm';
+import { LoginIntroGate } from '@/components/pages/LoginIntroGate';
 import { resolveSession } from '@/lib/server-data';
 
 /**
@@ -40,6 +41,8 @@ export default async function LoginPage({
 
   return (
     <main className="login-split">
+      {/* 首页 → 登录页 的过渡：先播点亮动画，再露出表单 */}
+      <LoginIntroGate />
       {/* ---------------- 左：表单 ---------------- */}
       <section className="login-split__pane">
         <Link href="/" className="login-split__back" aria-label="返回首页">

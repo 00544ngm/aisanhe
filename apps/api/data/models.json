@@ -2457,7 +2457,7 @@
         },
         {
           "id": "image_url",
-          "type": "imageUrl",
+          "type": "image",
           "label": "参考图(可选)",
           "required": false
         }

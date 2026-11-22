@@ -324,9 +324,13 @@ export function AssetsDetailDialog() {
             onClick={() => {
               const url = detail?.video || detail?.media;
               if (!url) return;
+              /* 同 AssetsActions：原来只把 title 当文件名，没有扩展名 */
+              const ext = (url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'jpg').toLowerCase();
+              const base = String(detail?.title || 'asset').replace(/[\\/:*?"<>|]/g, '_');
+              const name = /\.[a-z0-9]{2,5}$/i.test(base) ? base : `${base}.${ext}`;
               const a = document.createElement('a');
               a.href = url;
-              a.download = (detail?.title || 'asset').replace(/[\\/:*?"<>|]/g, '_');
+              a.download = name;
               a.target = '_blank';
               a.rel = 'noopener';
               document.body.appendChild(a);

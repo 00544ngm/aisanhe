@@ -1,4 +1,13 @@
 export const ADMIN_ROLES = Object.freeze({
+  /* `owner` 是数据库里 `users.admin_role` 的实际取值（站点拥有者），
+     但早期角色表里只有 superadmin/content/support/finance/auditor —— 没有 owner。
+     于是 adminPermissionsOf() 对 owner 返回空数组，
+     hasAdminPermission() 恒为 false，requireAdmin 对所有非 superadmin 管理员一律 403 ——
+     连自己登录管理台都进不去。
+
+     这里把 owner 与 superadmin 等价（都是全权）。保留两个键是为了兼容
+     两种写法：DB 里存 owner，代码里也有地方按 superadmin 判断。 */
+  owner: ['*'],
   superadmin: ['*'],
   content: ['stats.read', 'system.read', 'cms.read', 'cms.write', 'cms.publish', 'content.read', 'content.write', 'models.read', 'models.write'],
   support: ['stats.read', 'support.read', 'support.write', 'feedback.read', 'feedback.write'],

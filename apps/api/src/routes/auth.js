@@ -57,6 +57,60 @@ export function createAuthRouter(ctx) {
   const MAIL_PROVIDER_URL = process.env.MAIL_PROVIDER_URL || '';
   const MAIL_DEV_LOG = process.env.MAIL_DEV_LOG === '1';
 
+  /* ============================================================
+   * 邮箱验证码
+   * ------------------------------------------------------------
+   * 早期实现：`send-code` 生成 6 位码塞进邮件正文后**直接丢弃**，
+   * 库里没有任何地方存它，也没有任何端点能校验 —— 用户收到一串数字却没处填，
+   * 而 `register` 完全不看邮箱归属，随便填个地址就能建号。
+   *
+   * 现在：码的**哈希**落库（不存明文，库被读走也不能直接冒用），
+   * `register` 消费一次即置 `used_at`，配 `attempts` 上限挡暴力猜码。
+   * 哈希里带 lower(email)，所以同一个码不能换邮箱用。
+   * ============================================================ */
+  function emailCodeHash(email, code) {
+    return crypto.createHash('sha256')
+      .update(`${String(code)}:${String(email).toLowerCase()}`)
+      .digest('hex');
+  }
+
+  /** 校验并消费一次验证码。返回 { ok, reason }，reason 用于给前端精确提示 */
+  async function consumeEmailCode(email, purpose, code) {
+    const key = String(email || '').toLowerCase();
+    const raw = String(code || '').trim();
+    if (!key || !raw) return { ok: false, reason: 'missing' };
+
+    const row = (await q(
+      `SELECT * FROM email_codes
+       WHERE lower(email) = $1 AND purpose = $2 AND used_at IS NULL
+       ORDER BY created_at DESC LIMIT 1`,
+      [key, purpose],
+    )).rows[0];
+    if (!row) return { ok: false, reason: 'no-code' };
+    if (new Date(row.expires_at).getTime() <= Date.now()) return { ok: false, reason: 'expired' };
+    if (Number(row.attempts) >= 5) return { ok: false, reason: 'too-many' };
+
+    if (emailCodeHash(key, raw) !== row.code_hash) {
+      // 只累加 attempt，不删记录 —— 否则攻击者猜错一次就能把码清掉，逼用户重发
+      await q(`UPDATE email_codes SET attempts = attempts + 1 WHERE id = $1`, [row.id]);
+      return { ok: false, reason: 'mismatch' };
+    }
+
+    await q(`UPDATE email_codes SET used_at = now() WHERE id = $1`, [row.id]);
+    return { ok: true };
+  }
+
+  /** 把 reason 翻成用户能看懂的话 */
+  function emailCodeMessage(reason) {
+    switch (reason) {
+      case 'expired': return '验证码已过期，请重新获取';
+      case 'too-many': return '验证码错误次数过多，请重新获取';
+      case 'mismatch': return '验证码不正确';
+      case 'no-code': return '请先获取邮箱验证码';
+      default: return '请填写邮箱验证码';
+    }
+  }
+
   /** 真实发信：优先 SMTP，其次 MAIL_PROVIDER_URL，最后 MAIL_DEV_LOG；都不可用返回 false */
   async function sendMail(to, subject, text) {
     const smtp = await sendMailSmtp({ to, subject, text });
@@ -328,29 +382,40 @@ export function createAuthRouter(ctx) {
 
   // ---------------------------------------------------------------- 注册
   auth.post('/register', async (req, res) => {
-    const { username, name, email, password, captchaToken } = req.body || {};
+    const { username, name, email, password, captchaToken, emailCode } = req.body || {};
     const display = username || name;
     if (!display || !email || !password) return err(res, 400, FAIL.required);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email))) return err(res, 400, FAIL.badEmail);
     if (isDisposableEmail(email)) return err(res, 400, '请使用常用邮箱注册，临时邮箱已被禁用');
 
-    // 注册限速：原实现只有 login / send-code 有桶，register 完全裸奔 ——
-    // 一个 IP 一分钟内能刷出成千上万个账号（每个还预置一个 Personal 项目）。
-    // 邮箱维度挡「同一邮箱反复试探」，IP 维度挡「批量注册」。
     const emailKey = String(email).toLowerCase();
     const ipKey = String(req.ip || req.socket?.remoteAddress || 'unknown');
-    if (!(await rateLimit('register:email', emailKey, 3, REGISTER_WINDOW_MS)))
-      return err(res, 429, FAIL.rateLimited, { retryAfter: 60 });
-    if (!(await rateLimit('register:ip', ipKey, 10, REGISTER_WINDOW_MS)))
-      return err(res, 429, FAIL.rateLimited, { retryAfter: 60 });
 
     // 口令策略与改密路径共用 lib/password.js，避免两处规则再次分叉
     const pwError = passwordPolicyError(password);
     if (pwError) return err(res, 400, pwError);
 
-    if (!(await verifyCaptcha(req, captchaToken))) return err(res, 400, FAIL.captcha);
+    /* 邮箱验证码是注册的主闸：它同时证明「这个邮箱真实可达」和「操作者能收信」。
+       这比 Turnstile 更强 —— Turnstile 只能证明「不是脚本」，证明不了邮箱归属。
+       所以这里不再要求 captchaToken（否则用户要为同一件事过两次人机验证），
+       Turnstile 保留在 send-code 上，用来保护「发信」这个真正有成本的动作。 */
+    const codeCheck = await consumeEmailCode(emailKey, 'register', emailCode);
+    if (!codeCheck.ok) return err(res, 400, emailCodeMessage(codeCheck.reason));
+
     const dup = await q('SELECT 1 FROM users WHERE lower(email) = lower($1)', [email]);
     if (dup.rowCount) return err(res, 400, '该邮箱已被注册');
+
+    /* 注册限速放在**验证码校验之后**。
+       原来的顺序是「先进桶再验码」，而 rateLimit 是「调一次就 +1」——
+       用户把验证码打错三次、甚至密码不合规一次，都会白烧掉一小时配额，
+       然后被关在门外一小时（实测就这样把一个真实用户挡了）。
+       挪到此处后：只有「码对了、邮箱没被占用」这种真正要建号的请求才计数，
+       猜码暴力则由 email_codes.attempts 单独限（每码 5 次），两者互不干扰。 */
+    if (!(await rateLimit('register:email', emailKey, 3, REGISTER_WINDOW_MS)))
+      return err(res, 429, FAIL.rateLimited, { retryAfter: 60 });
+    if (!(await rateLimit('register:ip', ipKey, 10, REGISTER_WINDOW_MS)))
+      return err(res, 429, FAIL.rateLimited, { retryAfter: 60 });
+
     const id = cuid();
     const hash = await bcrypt.hash(String(password), 10);
     const initial = Number(process.env.INITIAL_CREDITS || 0);
@@ -391,14 +456,30 @@ export function createAuthRouter(ctx) {
     const ipKey = String(req.ip || req.socket?.remoteAddress || 'unknown');
     if (!(await rateLimit('send-code:ip', ipKey, 10, REDEEM_WINDOW_MS))) return err(res, 429, FAIL.rateLimited);
 
+    const emailKey = String(email).toLowerCase();
     const code = String(crypto.randomInt(100000, 1000000));
-    const delivered = await sendMail(email, 'SanHe AI 邮箱验证码', `你的验证码是 ${code}，10 分钟内有效。`);
+    const hash = emailCodeHash(emailKey, code);
+    const codeId = cuid();
+
+    /* 先落库再发信。
+       顺序不能反：如果先发信、后落库，中间崩一次，用户就拿到一串库里没有的码，
+       填进去永远是「验证码不正确」，而他完全没有办法自查。 */
+    await q(
+      `INSERT INTO email_codes (id, email, code_hash, purpose, attempts, expires_at)
+       VALUES ($1, $2, $3, 'register', 0, $4)`,
+      [codeId, emailKey, hash, new Date(Date.now() + 10 * 60_000).toISOString()],
+    );
+
+    const delivered = await sendMail(emailKey, 'SanHe AI 邮箱验证码', `你的验证码是 ${code}，10 分钟内有效。`);
     if (!delivered) {
+      /* 发不出去就把刚写的记录清掉 —— 留一条用户永远拿不到的码，
+         只会让他在 10 分钟内反复收到「验证码不正确」。 */
+      await q(`DELETE FROM email_codes WHERE id = $1`, [codeId]).catch(() => {});
       // 未配置发信通道：明确告知未发出，而不是假装成功
       return err(res, 501,
         '邮件服务未配置。本地联调请设 MAIL_DEV_LOG=1（验证码打到服务端日志），或设 MAIL_PROVIDER_URL 指向真实发信服务。');
     }
-    send(res, 200, { ok: true });
+    send(res, 200, { ok: true, expiresIn: 600 });
   });
 
   auth.post('/magic-link/send', async (req, res) => {

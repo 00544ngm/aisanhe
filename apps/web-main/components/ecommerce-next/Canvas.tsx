@@ -13,6 +13,8 @@ type Props = {
   onReuse: (tile: GenImage, withImage?: boolean) => void;
   onDownload: (tile: GenImage) => void;
   onAnnotate?: (tile: GenImage) => void;
+  /** 卡片快捷动作条（常驻显示）。异步：需要先把图片转成 dataURL 再填到左栏。 */
+  onQuickAction?: (tile: GenImage, action: 'upscale' | 'editText' | 'removeWatermark' | 'toTask' | 'zoom') => void | Promise<void>;
 };
 
 const TPL_KEY = 'ecommerce-templates-v1';
@@ -20,10 +22,12 @@ type Template = { id: string; label: string; prompt: string; model: string; at: 
 
 const keyOf = (t: GenImage) => t.id || t.url;
 
-export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate }: Props) {
+export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onQuickAction }: Props) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = React.useState(1);
+  /* 点图片看大图 */
+  const [openTile, setOpenTile] = React.useState<GenImage | null>(null);
   const [pan, setPan] = React.useState({ x: 0, y: 0 });
   const [panning, setPanning] = React.useState(false);
   const [panMode, setPanMode] = React.useState(false);
@@ -260,7 +264,14 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 ) : tile.kind === 'video' ? (
                   <video src={tile.url} controls playsInline preload="metadata" />
                 ) : (
-                  <img src={tile.url} alt={tile.prompt || '生成结果'} loading="lazy" />
+                  <img
+                    src={tile.url}
+                    alt={tile.prompt || '生成结果'}
+                    loading="lazy"
+                    style={{ cursor: 'zoom-in' }}
+                    onClick={() => setOpenTile(tile)}
+                    title="点击查看大图"
+                  />
                 )}
               </div>
               <footer className="ec-tile-foot">
@@ -292,6 +303,17 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onDownload(tile)}>下载</button>
                 </span>
               </footer>
+              {/* 快捷动作条常驻显示（不再藏进「⋯」里）—— 这些都是高频操作，
+                  藏起来用户根本不知道有。只放底部已有的 标注/复用/+图/下载 之外的能力。 */}
+              {tile.status === 'done' && tile.kind !== 'video' && onQuickAction ? (
+                <div className="ec-tile-quick">
+                  <button type="button" onClick={() => onQuickAction(tile, 'upscale')}>变高清</button>
+                  <button type="button" onClick={() => onQuickAction(tile, 'editText')}>编辑文字</button>
+                  <button type="button" onClick={() => onQuickAction(tile, 'removeWatermark')}>去除水印</button>
+                  <button type="button" onClick={() => onQuickAction(tile, 'toTask')}>添加到左侧任务</button>
+                  <button type="button" onClick={() => setOpenTile(tile)}>放大查看</button>
+                </div>
+              ) : null}
             </article>
           ))}
         </div>
@@ -360,6 +382,39 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
         </span>
         <span className="ec-minimap-view" style={{ left: mm.x, top: mm.y, width: mm.w, height: mm.h }} />
       </button>
+
+      {/* 点图看大图：点背景或 × 关闭，Esc 也能关 */}
+      {openTile ? (
+        <div
+          role="dialog"
+          aria-label="查看大图"
+          onClick={() => setOpenTile(null)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setOpenTile(null); }}
+          tabIndex={-1}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 3000,
+            background: 'rgba(0,0,0,.78)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: 32,
+          }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: '92vw', maxHeight: '92vh' }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={openTile.url}
+              alt={openTile.prompt || '生成结果'}
+              style={{ maxWidth: '92vw', maxHeight: '80vh', objectFit: 'contain', borderRadius: 8, background: '#111' }}
+            />
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', color: '#e9e9ef', fontSize: 12.5 }}>
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.8 }}>
+                {openTile.model || ''}{openTile.prompt ? ` · ${openTile.prompt.slice(0, 90)}` : ''}
+              </span>
+              <button type="button" className="ec-ghost" onClick={() => onDownload(openTile)}>下载</button>
+              <button type="button" className="ec-ghost" onClick={() => setOpenTile(null)}>关闭</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

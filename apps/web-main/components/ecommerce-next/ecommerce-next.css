@@ -1326,3 +1326,31 @@ html[data-theme='dark'] .ec-combo-add { background: var(--bg-secondary); border-
 html[data-theme='dark'] .ec-combo-add:hover { background: var(--bg-card-hover); border-color: #ff58ae80; color: #ff8cc6; }
 html[data-theme='dark'] .ec-combo-tag { color: var(--text-muted); }
 html[data-theme='dark'] .ec-combo-tag i { background: #ff8cc626; color: #ff8cc6; }
+
+/* ---- 画布卡片的「⋯」快捷动作条 ----------------------------------------
+   只放底部已有的 标注/复用/+图/下载 之外的能力，避免重复按钮占位置。
+   配色全部走主题变量，深浅色都跟随。 */
+.ec-tile-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-top: 1px dashed var(--border-subtle, rgba(0, 0, 0, .1));
+}
+.ec-tile-quick button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, .12));
+  background: var(--bg-primary, #fff);
+  color: var(--text-primary, #1b1d22);
+  white-space: nowrap;
+  transition: border-color .15s, color .15s;
+}
+.ec-tile-quick button:hover {
+  border-color: var(--accent-pink, #ff58ae);
+  color: var(--accent-pink, #ff58ae);
+}

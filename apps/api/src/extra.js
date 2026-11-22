@@ -429,6 +429,8 @@ export function createExtraRouter({ requireAuth, q, tx, cuid, send, err }) {
 
   // ================================================================ 空间模板
   r.get('/space-templates', async (req, res) => {
+    /* 注意：space_templates.published 是 **integer**（不是 boolean），
+       所以这里必须用 `= 1`。曾误改成 `= true` 会抛 integer = boolean。 */
     const rows = (await q(
       `SELECT id,slug,title,description,thumbnail,tags,node_count,favorite_count,created_at
        FROM space_templates WHERE published = 1 ORDER BY created_at DESC LIMIT 100`

@@ -1196,3 +1196,125 @@ html[data-theme='dark'] [data-role='user'] [data-chat-bubble="1"] {
   .login-split__visual { display: none; }
   .login-split__pane { border-right: 0; }
 }
+/* ---------- 首页 → 登录页 的点亮动画过渡 ---------- */
+.login-intro{
+  position:fixed;
+  inset:0;
+  z-index:99990;
+  background:#050506;
+  opacity:1;
+  transition:opacity .6s ease;
+  pointer-events:none;
+}
+.login-intro.is-out{opacity:0}
+.login-intro iframe{width:100%;height:100%;border:0;display:block;background:transparent}
+
+/* ===================================================================
+   模型下拉的推荐标（热销 / 活动 / 精选）
+   由 GenerateFlow.tsx 写到 .mp-trigger-label 的 data-badge 上，
+   这里用 ::after 渲染 —— 那个元素的 textContent 每帧都被 JS 重写，
+   塞真实节点会被覆盖，伪元素不受影响。
+   =================================================================== */
+.mp-trigger-label[data-badge]::after {
+  content: attr(data-badge);
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.2px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+/* 热销：品牌粉实心，最抢眼 */
+.mp-trigger-label[data-badge][data-badge-tone='hot']::after {
+  color: #fff;
+  background: var(--accent-pink, #ff58ae);
+}
+
+/* 活动：橙色描边，促销感 */
+.mp-trigger-label[data-badge][data-badge-tone='promo']::after {
+  color: #ff9f43;
+  background: color-mix(in srgb, #ff9f43 16%, transparent);
+  border: 1px solid color-mix(in srgb, #ff9f43 45%, transparent);
+}
+
+/* 精选：低调的金色描边 */
+.mp-trigger-label[data-badge][data-badge-tone='pick']::after {
+  color: #e8b923;
+  background: color-mix(in srgb, #e8b923 14%, transparent);
+  border: 1px solid color-mix(in srgb, #e8b923 40%, transparent);
+}
+
+/* 深色主题下把描边版本再提亮一点，避免糊在深底上 */
+html[data-theme='dark'] .mp-trigger-label[data-badge][data-badge-tone='promo']::after {
+  color: #ffb86b;
+  background: color-mix(in srgb, #ffb86b 18%, transparent);
+}
+html[data-theme='dark'] .mp-trigger-label[data-badge][data-badge-tone='pick']::after {
+  color: #f0cd5a;
+  background: color-mix(in srgb, #f0cd5a 16%, transparent);
+}
+/* ===================================================================
+   修复 Chrome 自动填充把暗色输入框刷成白底
+   -------------------------------------------------------------------
+   现象：浏览器里存过账号（比如 admin@123）后，再次打开登录页
+        Chrome 会自动填充，并强制给 input 加一层白/淡黄背景
+        （内联的 -internal-light-dark），但我们的文字色是暗色主题的
+        浅灰 #e8eaee —— 白底浅灰字，等于看不见。
+   为什么不用 background-color 覆盖：
+        Chrome 用的是 !important 级别的内部样式，直接改 background
+        无效。业界通行做法是用一个超大的 inset box-shadow 把背景
+        「盖」住，再把文字色用 -webkit-text-fill-color 钉死。
+       最后那个 transition 是为了让 Chrome 别在动画结束时把
+       box-shadow 撤掉（5000s 让它"永远"停在过渡里）。
+   =================================================================== */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: #e8eaee !important;
+  -webkit-box-shadow: 0 0 0 1000px #1c1d21 inset !important;
+  box-shadow: 0 0 0 1000px #1c1d21 inset !important;
+  caret-color: #e8eaee;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* 亮色主题下用浅背景、深文字 */
+html[data-theme='light'] input:-webkit-autofill,
+html[data-theme='light'] input:-webkit-autofill:hover,
+html[data-theme='light'] input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #1a1b1e !important;
+  -webkit-box-shadow: 0 0 0 1000px #f3f4f6 inset !important;
+  box-shadow: 0 0 0 1000px #f3f4f6 inset !important;
+  caret-color: #1a1b1e;
+}
+
+/* ================================================================
+ * 修复：主按钮「白底白字」导致文字消失（社区提示词卡片的空白方块）
+ * ----------------------------------------------------------------
+ * 站点有 16+ 个主按钮写成内联样式：
+ *     background: var(--accent, #4f8cff); color: #fff;
+ * 但 --accent 在主题里被定义成了**文字主色**：
+ *     暗色 --accent: #f9fbfc;   （近白）
+ *     亮色 --accent: #0f0f10;   （近黑）
+ * 于是暗色主题下这些按钮 = 白底白字，按钮里的文字整个看不见，
+ * 只剩一个空白方块（社区「提示词」每张卡片右侧那个白块就是这个）。
+ *
+ * 而本文件与站点 CSS 自身两处 var(--accent, #ff4d8d) 的 fallback 都是粉色，
+ * 说明 --accent 的原意就是品牌主色，不是文字色。
+ * 这里统一把它指回品牌主色 --accent-pink，一行修好全部按钮，
+ * 不用逐个改 16 个 tsx 的内联样式。
+ *
+ * 用 html 选择器 + !important 盖过主题块里 :root 的定义。
+ * ================================================================ */
+html,
+html[data-theme='dark'],
+html[data-theme='light'] {
+  --accent: var(--accent-pink, #ff58ae) !important;
+}

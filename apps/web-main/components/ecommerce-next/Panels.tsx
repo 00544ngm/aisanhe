@@ -236,7 +236,16 @@ export function ReferenceCard({
 }
 
 const RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'];
-const SIZES = ['1024x1024', '1280x720', '720x1280', '1536x1024'];
+/* 尺寸选项后面标出像素。1440×1440 是新增的电商主图常用档
+ * （火山 Seedream 实测支持，size 回显精确；ArtCat 只认 1k/2k，会就近出 1254/2560）。 */
+const SIZES = [
+  { v: '1024x1024', label: '1:1 · 1K（1024×1024）' },
+  { v: '1440x1440', label: '1:1 · 1.5K（1440×1440）' },
+  { v: '2048x2048', label: '1:1 · 2K（2048×2048）' },
+  { v: '1280x720', label: '16:9（1280×720）' },
+  { v: '720x1280', label: '9:16（720×1280）' },
+  { v: '1536x1024', label: '3:2（1536×1024）' },
+];
 const QUALITIES = ['high', 'medium', 'low'];
 
 export function ParamsCard({
@@ -246,6 +255,7 @@ export function ParamsCard({
   onSize,
   quality,
   onQuality,
+  modelArgs,
 }: {
   ratio: string;
   onRatio: (v: string) => void;
@@ -253,43 +263,65 @@ export function ParamsCard({
   onSize: (v: string) => void;
   quality: string;
   onQuality: (v: string) => void;
+  /** 当前模型支持的参数名（来自 /api/generate/models）。不支持的就隐藏对应控件，
+   *  避免用户选了半天、结果参数根本没传给上游。接口没返回时默认全显示。 */
+  modelArgs?: string[];
 }) {
+  const args = Array.isArray(modelArgs) && modelArgs.length ? modelArgs : null;
+  const showRatio = !args || args.includes('aspect_ratio');
+  const showSize = !args || args.includes('resolution') || args.includes('size');
+  const showQuality = !args || args.includes('quality');
+  const cols = [showRatio, showSize].filter(Boolean).length;
+
   return (
     <Section title="参数">
-      <div className="generate-quick-controls">
-        <div>
-          <label className="ec-label">比例</label>
-          <Dropdown triggerClassName="mp-trigger"
-            value={ratio}
-            ariaLabel="比例"
-            options={RATIOS.map((r) => ({ value: r, label: r }))}
-            onChange={onRatio}
-          />
+      {cols > 0 ? (
+        <div className="generate-quick-controls" style={cols === 1 ? { gridTemplateColumns: '1fr' } : undefined}>
+          {showRatio ? (
+            <div>
+              <label className="ec-label">比例</label>
+              <Dropdown triggerClassName="mp-trigger"
+                value={ratio}
+                ariaLabel="比例"
+                options={RATIOS.map((r) => ({ value: r, label: r }))}
+                onChange={onRatio}
+              />
+            </div>
+          ) : null}
+          {showSize ? (
+            <div>
+              <label className="ec-label">尺寸</label>
+              <Dropdown triggerClassName="mp-trigger"
+                value={size}
+                ariaLabel="尺寸"
+                options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
+                onChange={onSize}
+              />
+            </div>
+          ) : null}
         </div>
-        <div>
-          <label className="ec-label">尺寸</label>
-          <Dropdown triggerClassName="mp-trigger"
-            value={size}
-            ariaLabel="尺寸"
-            options={SIZES.map((s) => ({ value: s, label: s }))}
-            onChange={onSize}
-          />
-        </div>
-      </div>
-      <label className="ec-label">质量</label>
-      <div className="ec-chips">
-        {QUALITIES.map((q) => (
-          <button
-            key={q}
-            type="button"
-            className="ec-chip"
-            data-active={quality === q}
-            onClick={() => onQuality(q)}
-          >
-            {q === 'high' ? '高清' : q === 'medium' ? '标准' : '快速'}
-          </button>
-        ))}
-      </div>
+      ) : null}
+      {!showSize && cols > 0 ? (
+        <div className="ec-card-hint" style={{ marginTop: 4 }}>当前模型不提供分辨率档位。</div>
+      ) : null}
+      {showQuality ? (
+        <>
+          <label className="ec-label">质量</label>
+          <div className="ec-chips">
+            {QUALITIES.map((q) => (
+              <button
+                key={q}
+                type="button"
+                className="ec-chip"
+                data-active={quality === q}
+                onClick={() => onQuality(q)}
+              >
+                {q === 'high' ? '高清' : q === 'medium' ? '标准' : '快速'}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
     </Section>
   );
 }

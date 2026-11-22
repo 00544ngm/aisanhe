@@ -24,9 +24,17 @@ export function pickChatModel(raw) {
 
 /** 按 Dragon NewAPI → CF 备用域的顺序准备可用 provider。 */
 export async function resolveChatProviders(q) {
+  /* 对话/识图走哪些渠道。
+   *
+   * 原来只收 style='openai'（Dragon 两个），于是识图只有 grok-4.7-build-fast 一个模型可选；
+   * 火山 Ark 的 /api/v3 本身也是 OpenAI 兼容的 chat/completions，而且带 doubao-seed-2-x 这一批
+   * 原生中文 VLM —— 做「九段式电商视觉分析」比 grok 更对味、也更便宜。
+   * 这里把 volcengine 一并纳入，排在 openai 之后作后备（不改变原有优先顺序）。
+   */
   const rows = (await q(
-    `SELECT * FROM providers WHERE status = 'active' AND style = 'openai'
-     ORDER BY CASE id WHEN 'provider-newapi' THEN 0 WHEN 'provider-dragon-cf' THEN 1 ELSE 2 END`
+    `SELECT * FROM providers WHERE status = 'active' AND style IN ('openai', 'volcengine')
+     ORDER BY CASE style WHEN 'openai' THEN 0 ELSE 1 END,
+              CASE id WHEN 'provider-newapi' THEN 0 WHEN 'provider-dragon-cf' THEN 1 ELSE 2 END`
   )).rows;
   return rows
     .filter((p) => p.base_url && p.credential_ref && process.env[p.credential_ref])

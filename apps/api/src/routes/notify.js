@@ -15,8 +15,13 @@ export function createNotifyRouter(ctx) {
   // ---------------------------------------------------------------- 通知
   r.get('/notifications', requireAuth, async (req, res) => {
     const tab = String(req.query.tab || 'whatsNew');
+    /* `published` 在 Postgres 里是 boolean，写成 `published = 1` 会抛
+       「operator does not exist: boolean = integer」。
+       更要命的是：旧版 Express 不接 async 抛错，这个异常变成 unhandledRejection，
+       请求永远不返回 —— 前端表现为这个接口挂死到超时。
+       布尔列一律用 true/false 比较。 */
     const { rows } = await q(
-      `SELECT * FROM notifications WHERE published = 1 AND tab=$1
+      `SELECT * FROM notifications WHERE published = true AND tab=$1
          AND (site_id IS NULL OR site_id = $2) ORDER BY created_at DESC LIMIT 50`,
       [tab, req.site?.id ?? null]);
     const reads = await q('SELECT notification_id FROM notification_reads WHERE user_id=$1', [req.user.id]);

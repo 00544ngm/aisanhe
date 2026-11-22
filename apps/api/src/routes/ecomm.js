@@ -4,11 +4,21 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { completeChat, resolveChatProviders } from '../lib/chat-upstream.js';
 import { modelCatalog } from '../lib/model-price.js';
+import { signMediaUrl } from '../lib/media-access.js';
 
-/* 和其它模块对齐：src/../../var = apps/var。
-   原来多了一层 ..，算成 <repo>/var —— 于是「上传写到 A、pipeline 去 B 找」，
-   带参考图的生成拿不到文件，退回 https://aisanhe.com/... 被 401 拒掉。 */
-const VAR_DIR = path.join(import.meta.dirname, '..', '..', 'var');
+/* 和其它模块对齐，但注意本文件在 **routes/ 子目录**里：
+ *   import.meta.dirname = apps/api/src/routes
+ *   所以要到 apps/var 必须跳三层（routes → src → api → apps），
+ *   而 src/ 根目录下的文件（server.js / extra.js / pipeline.js）只需两层。
+ *
+ * 之前这里写的是 `'..','..','var'` —— 少跳一层，算出 apps/api/var。
+ * 后果：电商上传的参考图写到 apps/api/var/uploads，
+ * 而 static 与 pipeline 都去 apps/var/uploads 找 —— 文件永远找不到，
+ * 火山那边拿到签名 URL 也是 404，于是报
+ * 「InvalidParameter: The parameter image ... Error while downloading」，
+ * 用户看到的就是「参考素材或参数不符合要求」。
+ */
+const VAR_DIR = path.join(import.meta.dirname, '..', '..', '..', 'var');
 
 /**
  * 前端上传的参考图是 dataURL；上游只认公网 URL，
@@ -97,6 +107,23 @@ function absUrl(req, url) {
   const host = req.get('x-forwarded-host') || req.get('host');
   const proto = req.get('x-forwarded-proto') || req.protocol || 'http';
   return `${proto}://${host}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+/**
+ * 站内素材必须签名后再给前端。
+ *
+ * `/uploads` 与 `/media-cache` 都挂了 media guard：没有 `?expires=&signature=`
+ * 一律 401。电商这边的历史记录/生成结果原先只做 `absUrl()` 拼域名，
+ * 于是前端拿到的 `/media-cache/xxx.jpg` 直接 401 —— 画布上的卡片图片加载不出来，
+ * 浏览器只好把 `<img alt>` 显示出来，用户看到的就是一张"写着提示词的卡片"。
+ *
+ * 生成页那边一直是对的：`view.js` 的 genOf() 走 `signMediaUrl()`。
+ * 这里补齐同样处理：先签名，再拼绝对地址。
+ */
+function signedUrl(req, url) {
+  if (!url) return url;
+  if (/^(https?:|data:)/i.test(url)) return url;   // 上游外链不需要签
+  return absUrl(req, signMediaUrl(url));
 }
 
 /** 参考图转文字：把本地 dataURL 交给视觉模型，产出可拼进提示词的外观描述 */
@@ -222,12 +249,17 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
 
   /** GET /api/history —— 把本站 generations 映射成原项目的历史记录形状 */
   r.get('/history', requireAuth, async (req, res) => {
+    /* 这里要**连失败记录一起返回**。
+       以前只查 status='done'，于是：用户点一次生成 → 上游失败（如 ArtCat 返回占位图）
+       → 画布上的失败卡片在刷新后就没了，历史里也查不到，看起来像「凭空消失」，
+       用户根本不知道发生过什么。现在 done + failed 都返回，
+       failed 的 item 带 status/error，前端可以把它们放进「到期 / 失败」分组继续显示。 */
     const { rows } = await q(
-      `SELECT id, type, model, prompt, result_url, result_urls, cost_credits, status, created_at
+      `SELECT id, type, model, prompt, result_url, result_urls, cost_credits, status, error, created_at
          FROM generations
-        WHERE user_id = $1 AND status = 'done'
+        WHERE user_id = $1 AND status IN ('done', 'failed')
         ORDER BY created_at DESC
-        LIMIT 40`,
+        LIMIT 60`,
       [req.user.id]
     );
     const toItem = (row) => {
@@ -244,50 +276,103 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
         action: row.type || 'image',
         model: modelNameById.get(row.model) || row.model,
         image_count: urls.length,
-        metadata: { images: [...new Set(urls)].map((url) => absUrl(req, url)), prompt: row.prompt || '', summary: row.prompt || '' },
+        status: row.status,
+        error: row.error || null,
+        metadata: { images: [...new Set(urls)].map((url) => signedUrl(req, url)), prompt: row.prompt || '', summary: row.prompt || '' },
       };
     };
     const items = rows.map(toItem);
     send(res, 200, {
       ok: true,
       promptHistory: items.filter((item) => item.action !== 'video' && item.metadata.prompt).slice(0, 20),
+      /* imageHistory 只放有图的（done）；失败的单列 failedHistory，
+         前端可以把它们显示成「失败」卡片，而不是刷新后凭空消失。 */
       imageHistory: items.filter((item) => item.action !== 'video' && item.metadata.images.length).slice(0, 20),
+      failedHistory: items.filter((item) => item.status === 'failed').slice(0, 20),
       retentionHours: 0,
     });
   });
 
-  /** POST /api/reverse —— 识图反推：把图交给对话上游的视觉模型，返回一段可用的生图提示词 */
+  /** POST /api/reverse —— 识图反推：把图交给对话上游的视觉模型，返回一段可用的生图提示词
+   *
+   * 两种调用方式，对应两条用途完全不同的链路：
+   *
+   * 【A】单图 + 自动追加收尾（原来的行为，留给「视觉解析」tab）
+   *     body: { imageBase64, instructionTemplate }
+   *     → system 与 template 拼成一段 user 文本，末尾追加「不要解释、不要编号…」
+   *
+   * 【B】多图 + 调用方自带 systemPrompt（模仿套图用，照搬线上原版的结构）
+   *     body: { images: [...], instructionTemplate, systemPrompt }
+   *     → systemPrompt 原样作为 system 消息；多张图逐张作为 image_url part 挂在 user 消息上；
+   *       **不追加任何收尾指令** —— 九段式提示词要求「以序号.标题开头输出 7 段」，
+   *       追加「不要编号」会直接把它毁掉（这是原版能出九段式、我们出不来的根本原因）。
+   *
+   * 注：原来只收单张 imageBase64，导致「前 N 张产品图 + 最后 1 张竞品图」这种多图分析做不了，
+   * 反推时模型看不到产品长什么样，只能凭空猜。
+   */
   r.post('/reverse', requireAuth, async (req, res) => {
-    const raw = String(req.body?.imageBase64 || '');
-    if (!raw) return err(res, 400, '请先上传图片');
-    const dataUrl = /^data:image\/[a-z0-9.+-]+;base64,/i.test(raw)
-      ? raw
-      : `data:image/jpeg;base64,${raw.replace(/^data:[^,]*,/, '')}`;
-    if (dataUrl.length > 1_600_000) return err(res, 413, '图片太大，请压缩后再试');
-
-    const system = String(req.body?.systemPrompt || '').slice(0, 2000);
-    const template = String(req.body?.instructionTemplate || '').slice(0, 2000);
-    const ask = [system, template, '请直接输出一段可直接用于图像生成的提示词正文：不要解释、不要编号、不要引号、不要 markdown。']
+    /* ---- 1. 收集图片：数组优先，兼容旧的单张字段 ---- */
+    const toDataUrl = (v) => {
+      const s = String(v || '').trim();
+      if (!s) return '';
+      return /^data:image\/[a-z0-9.+-]+;base64,/i.test(s)
+        ? s
+        : `data:image/jpeg;base64,${s.replace(/^data:[^,]*,/, '')}`;
+    };
+    const list = Array.isArray(req.body?.images) ? req.body.images : [];
+    const single = String(req.body?.imageBase64 || req.body?.image || '');
+    const images = (list.length ? list : single ? [single] : [])
+      .map(toDataUrl)
       .filter(Boolean)
-      .join('\n\n');
+      .slice(0, 6);
+    if (!images.length) return err(res, 400, '请先上传图片');
+    const totalBytes = images.reduce((n, v) => n + v.length, 0);
+    if (totalBytes > 10_000_000) return err(res, 413, '图片过大，请压缩后再试');
+
+    const customSystem = String(req.body?.systemPrompt || '').trim().slice(0, 8000);
+    const template = String(req.body?.instructionTemplate || '').trim().slice(0, 8000);
+    const useStructured = Boolean(customSystem);
+
+    /* ---- 2. 组织消息：结构化模式下 system 原样送，不加工 ---- */
+    let messages;
+    if (useStructured) {
+      messages = [
+        { role: 'system', content: customSystem },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: template || '请按要求分析这些图片并输出生图提示词。' },
+            ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+          ],
+        },
+      ];
+    } else {
+      const ask = [
+        customSystem,
+        template,
+        '请直接输出一段可直接用于图像生成的提示词正文：不要解释、不要编号、不要引号、不要 markdown。',
+      ].filter(Boolean).join('\n\n');
+      messages = [{
+        role: 'user',
+        content: [
+          { type: 'text', text: ask },
+          ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+        ],
+      }];
+    }
 
     const providers = await resolveChatProviders(q);
     if (!providers.length) return err(res, 503, '对话上游未配置，暂时无法识图');
 
-    const messages = [{
-      role: 'user',
-      content: [
-        { type: 'text', text: ask },
-        { type: 'image_url', image_url: { url: dataUrl } },
-      ],
-    }];
-
-    // 可用 REVERSE_CHAT_MODELS="a,b,c" 覆盖；默认用当前上游唯一支持视觉输入的对话模型
+    /* ---- 3. 模型选择：调用方指定优先，其次环境变量，最后默认 ---- */
+    const requested = String(req.body?.model || '').trim();
     const modelList = String(process.env.REVERSE_CHAT_MODELS || '')
       .split(',')
       .map((m) => m.trim())
       .filter(Boolean);
-    const models = modelList.length ? modelList : ['grok-4.7-build-fast'];
+    const models = requested
+      ? [requested, ...modelList.filter((m) => m !== requested)]
+      : modelList.length ? modelList : ['grok-4.7-build-fast'];
 
     let lastError = null;
     for (const model of models) {
@@ -373,7 +458,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
       const pathname = new URL(url).pathname;
       const local = /^\/media-cache\/([a-zA-Z0-9._-]+)$/.exec(pathname);
       if (local) {
-        const file = path.join(import.meta.dirname, '..', '..', 'var', 'media-cache', local[1]);
+        const file = path.join(VAR_DIR, 'media-cache', local[1]);
         if (fs.existsSync(file)) {
           const buf = fs.readFileSync(file);
           if (buf.length > 12 * 1024 * 1024) return err(res, 400, '图片过大');
@@ -488,7 +573,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     }
     if (!urls.length && row.result_url) urls = [row.result_url];
     if (!urls.length) return send(res, 200, { ok: false, status: 'failed', error: '上游未返回图片' });
-    send(res, 200, { ok: true, status: 'done', generationId: id, data: urls.map((url) => ({ url: absUrl(req, url) })) });
+    send(res, 200, { ok: true, status: 'done', generationId: id, data: urls.map((url) => ({ url: signedUrl(req, url) })) });
   });
 
   /** POST /api/ecomm/finalize-edit —— 局部修改：保存前端合成后的成品并替换生成记录产物 */
@@ -502,7 +587,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
       'UPDATE generations SET result_url=$2, result_urls=$3, thumb_url=NULL, updated_at=now() WHERE id=$1',
       [id, url, JSON.stringify([url])]
     );
-    send(res, 200, { ok: true, url: absUrl(req, url) });
+    send(res, 200, { ok: true, url: signedUrl(req, url) });
   });
 
   /** POST /api/video/generate —— 原项目视频形状，转成本站生成任务 */
@@ -542,7 +627,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     prompt: row.prompt,
     model: modelNameById.get(row.model) || row.model,
     modelName: modelNameById.get(row.model) || row.model,
-    resultUrl: row.result_url ? absUrl(req, row.result_url) : undefined,
+    resultUrl: row.result_url ? signedUrl(req, row.result_url) : undefined,
     thumbUrl: row.thumb_url || undefined,
     cost: row.cost_credits,
     error: row.error || undefined,

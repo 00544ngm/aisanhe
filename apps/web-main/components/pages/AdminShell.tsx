@@ -590,14 +590,49 @@ export function AdminShell({
   // ---------------------------------------------------------------- 用户
   if (tab === 'users') {
     const users = pickList(data.users);
+    const canGrant = permissions.includes('*') || permissions.includes('users.credits');
     return shell(
       <Card
         title={`用户（${users.length}）`}
         extra={<input id="admin-user-search" placeholder="搜索邮箱 / 名称 / ID" defaultValue="" style={{ ...btn, height: 30, width: 220, cursor: 'text' }} />}
       >
+        {/* 批量改额度：勾选若干用户 → 填一个增量 → 一次改完。
+            额度是「增量」语义（正数加、负数扣），和行内「改额度」按钮一致。 */}
+        {canGrant ? (
+          <div
+            style={{
+              display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
+              padding: '10px 12px', marginBottom: 12, borderRadius: 10,
+              border: '1px solid var(--border, #e6e6ea)', background: 'var(--bg-secondary, #f1f1f3)',
+            }}
+          >
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
+              <input type="checkbox" data-admin-pick-all="1" />
+              全选
+            </label>
+            <span style={{ fontSize: 12.5, color: 'var(--text-secondary, #5a5a62)' }}>
+              已选 <b data-admin-pick-count="1">0</b> 人
+            </span>
+            <input
+              id="admin-batch-amount"
+              type="number"
+              defaultValue={1000}
+              placeholder="增量，如 1000 或 -500"
+              style={{ ...btn, height: 30, width: 190, cursor: 'text' }}
+            />
+            <button type="button" style={btn} data-admin="batch-grant">批量改额度</button>
+            <button type="button" style={btn} data-admin="batch-clear">清空选择</button>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary, #5a5a62)' }}>
+              正数增加 / 负数扣减；需校验管理员密码，逐条写审计日志
+            </span>
+          </div>
+        ) : null}
         <Table
-          head={['邮箱', '名称', '积分', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']}
+          head={canGrant
+            ? ['', '邮箱', '名称', '积分', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']
+            : ['邮箱', '名称', '积分', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']}
           rows={users.map((u: any) => [
+            ...(canGrant ? [<input key="pick" type="checkbox" data-admin-user-pick={u.id} />] : []),
             <span key="e" style={{ wordBreak: 'break-all' }}>{u.email}</span>,
             u.name ?? '—',
             <strong key="c">{u.credits ?? 0}</strong>,

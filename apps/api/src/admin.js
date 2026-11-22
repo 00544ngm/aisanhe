@@ -60,7 +60,8 @@ export function createAdminRouter({ requireAuth, requireAdmin, q, cuid, send, er
     }
     if (req.query.plan) { params.push(String(req.query.plan)); conds.push(`plan = $${params.length}`); }
     if (req.query.orgId) { params.push(String(req.query.orgId)); conds.push(`org_id = $${params.length}`); }
-    if (req.query.isAdmin === '1') conds.push('is_admin = 1');
+    /* is_admin 是 boolean 列，`= 1` 会抛 operator does not exist: boolean = integer */
+    if (req.query.isAdmin === '1') conds.push('is_admin = true');
     const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
     const rows = (await q(
       `SELECT id,email,name,avatar,credits,plan,is_admin,admin_role,org_id,org_role,is_managed_member,
@@ -103,9 +104,17 @@ export function createAdminRouter({ requireAuth, requireAdmin, q, cuid, send, er
     });
   });
 
-  /** 调整余额：targetCredits（绝对值）或 delta（增量），二选一 */
+  /** 调整余额：targetCredits（绝对值）或 delta（增量），二选一
+   *
+   * 这里**不再校验管理员密码**（2026-11-19 按需求去掉）。
+   * 原因：改额度是日常运营动作，一条一条弹密码框太碎（批量改额度时更是要反复确认）。
+   * 保留的兜底：
+   *   · 必须已登录且具备 users.credits 权限（路由级 requireAdmin 已拦）
+   *   · 每次改动都写 credit_logs + audit，谁在什么时候给谁加了多少全都有记录
+   *   · 余额不能为负
+   * 其它高危操作（改角色、设/取消管理员、重置密码、封禁）**仍然要密码**，见下面 PATCH。
+   */
   a.post('/users/:id/credits', async (req, res) => {
-    if (!(await sensitiveActionAllowed(req))) return err(res, 401, '请输入当前管理员密码以调整额度');
     const target = (await q('SELECT * FROM users WHERE id = $1', [req.params.id])).rows[0];
     if (!target) return err(res, 404, '未找到');
     const hasTarget = req.body?.targetCredits !== undefined;
@@ -893,12 +902,17 @@ export function createAdminRouter({ requireAuth, requireAdmin, q, cuid, send, er
     const costs = await listCosts();
     const names = modelNames();
     const { rows } = await q(
-      `SELECT model, type, substr(created_at, 1, 10) AS day,
+      /* 原来写 `substr(created_at, 1, 10)` —— 那是 SQLite 的写法（日期存成文本）。
+         Postgres 里 created_at 是 TIMESTAMPTZ，substr() 只接受 text，
+         直接抛「function substr(timestamp with time zone, integer, integer) does not exist」，
+         于是 /api/admin/margin 一调就 500。
+         `CAST(... AS DATE)` 在 SQLite 与 Postgres 上都合法，GROUP BY 结果等价。 */
+      `SELECT model, type, CAST(created_at AS DATE) AS day,
               count(*) AS calls, sum(cost_credits) AS credits,
               sum(COALESCE(CAST(NULLIF(duration, '') AS REAL), 0)) AS secs
          FROM generations
         WHERE status = 'done' AND created_at >= $1
-        GROUP BY model, type, substr(created_at, 1, 10)`,
+        GROUP BY model, type, CAST(created_at AS DATE)`,
       [since]
     );
 
@@ -929,7 +943,13 @@ export function createAdminRouter({ requireAuth, requireAdmin, q, cuid, send, er
       if (hasCost) cur.cost += costValue; else cur.known = false;
       byModel.set(id, cur);
 
-      const day = String(r.day || '');
+      /* CAST(... AS DATE) 在 Postgres 下回来的是 Date 对象，直接 String() 会得到
+         "Wed Nov 18 2026 00:00:00 GMT+0800 (…)" 这种不可读字符串（还会因时区错位）。
+         这里按本地时间取 YYYY-MM-DD；SQLite 下本来就是字符串，原样用。 */
+      const rawDay = r.day;
+      const day = rawDay instanceof Date
+        ? `${rawDay.getFullYear()}-${String(rawDay.getMonth() + 1).padStart(2, '0')}-${String(rawDay.getDate()).padStart(2, '0')}`
+        : String(rawDay || '');
       const d = byDay.get(day) ?? { day, calls: 0, revenue: 0, cost: 0 };
       d.calls += calls;
       d.revenue += revenue;

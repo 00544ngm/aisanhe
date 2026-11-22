@@ -7,6 +7,7 @@ import {
   loadHistory,
   loadPresets,
   loadModels,
+  loadModelArgs,
   reversePrompt,
   submitImage,
   finalizeLocalEdit,
@@ -22,6 +23,7 @@ import { ExtraFields, ModelPicker, ParamsCard, PromptCard, ReferenceCard, Sectio
 import type { ExtraFieldDef } from './Panels';
 import { Dropdown } from './Dropdown';
 import { AnnotateModal } from './AnnotateModal';
+import { ImitatePanel } from './ImitatePanel';
 import { LocalEditSelector } from './LocalEditSelector';
 import { compositeRegion, cropRegion, type EditRect } from './localEdit';
 import { buildImageOptimizationPrompt, IMAGE_OPTIMIZATION_TEMPLATE_LENGTH } from './imageOptimizationPrompt';
@@ -83,6 +85,12 @@ const SIZE_MAP: Record<string, string> = {
   '16:9': '1280x720',
   '9:16': '720x1280',
 };
+
+/** 单次最多出几张（同时也决定参考图位数的默认上限）。
+ *  原来到处写死 4：参考位能「加位」到 5、6，出图张数却卡在 4 —— 两者对不上，
+ *  用户看着 5 张参考图却只能出 4 张。统一到这里，加位与出图张数就联动了。
+ *  10 是上游单次请求的常见上限，再高容易被拒。 */
+const MAX_IMAGE_COUNT = 10;
 
 const MARKETING_TOOLS = [
   { key: 'buyerShow', label: '买家秀' },
@@ -149,6 +157,8 @@ const PROMPT_PRESETS: Record<string, { label: string; text: string }[]> = {
 export default function EcommerceWorkspace() {
   const [tab, setTab] = React.useState<TabKey>('image');
   const [models, setModels] = React.useState<ModelOption[]>([]);
+  /** 模型 → 支持的参数名（来自 /api/generate/models 的 inputs） */
+  const [modelArgs, setModelArgs] = React.useState<Record<string, string[]>>({});
   const [model, setModel] = React.useState('');
   const [prompt, setPrompt] = React.useState(EMPTY_PROMPT.image);
   const [negative, setNegative] = React.useState('');
@@ -220,6 +230,9 @@ export default function EcommerceWorkspace() {
         if (first) setModel(first.displayName);
       })
       .catch(() => undefined);
+    /* 同时拉「每个模型支持哪些参数」，用来决定显示哪些下拉。
+       不同模型差别很大：image-2/3/8 有 quality，ArtCat 那几个没有 resolution。 */
+    loadModelArgs().then((map) => { if (alive) setModelArgs(map); }).catch(() => undefined);
     return () => { alive = false; };
   }, []);
 
@@ -264,6 +277,20 @@ export default function EcommerceWorkspace() {
         if (!alive) return;
         const seeded: GenImage[] = [];
         items.forEach((item) => {
+          // 失败记录：没有图，但要让用户看到「这次生成过、失败了、原因是 X」，
+          // 否则刷新后卡片消失，用户会以为是系统丢了他的作品。
+          if (item.status === 'failed') {
+            seeded.push({
+              id: `${item.id}-failed`,
+              url: '',
+              prompt: item.prompt || '',
+              model: item.model || '',
+              status: 'failed',
+              error: item.error || '生成失败',
+              kind: 'image',
+            });
+            return;
+          }
           (item.images || []).forEach((url, index) => {
             if (!url) return;
             seeded.push({
@@ -376,8 +403,9 @@ export default function EcommerceWorkspace() {
     const next = [...refs, ...encoded].slice(0, refMax);
     setRefs(next);
     setEditRect(null);
-    // 多张参考图默认一图出一张，避免多图被上游拼成一张宫格
-    if (next.length >= 2) setImageCount(Math.min(4, next.length));
+    /* 出图张数**不再跟随参考图数量**。
+       之前这里是「加几张参考图就把张数改成几张」，结果把用户手选的张数覆盖掉 ——
+       想好出 2 张，一上传参考图就被改成 4 张。现在张数完全由用户自己点 ＋/－ 决定。 */
   };
 
   const removeRef = (index: number) => {
@@ -393,9 +421,7 @@ export default function EcommerceWorkspace() {
     if (!picked.length) return;
     const encoded = await Promise.all(picked.map((f) => fileToDataUrl(f)));
     setter([...current, ...encoded].slice(0, 4));
-    if (which === 'A' && current.length + encoded.length > 1) {
-      setImageCount(Math.min(4, current.length + encoded.length));
-    }
+    /* 同上：组合场景也不再自动改出图张数，交给用户自己选 */
   };
 
   const removeCombo = (which: 'A' | 'B', index: number) => {
@@ -415,9 +441,17 @@ export default function EcommerceWorkspace() {
   );
 
   const download = (tile: GenImage) => {
+    /* 后缀必须跟真实内容一致。
+       原来写死 `.png`，但上游返回的都是 JPEG —— 用户下下来一个叫 xxx.png 的文件，
+       多数看图软件还能打开（靠嗅探），可一旦要「再上传当参考图」，
+       服务端是按字节判断格式的，后缀对不上会让人以为是格式问题。
+       这里优先取 URL 上的真实扩展名（media-cache 的文件名本身就带 .jpg/.webp/.png），
+       拿不到再按类型兜底。 */
+    const fromUrl = (tile.url || '').split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1];
+    const ext = (fromUrl || (tile.kind === 'video' ? 'mp4' : 'jpg')).toLowerCase();
     const a = document.createElement('a');
     a.href = tile.url;
-    a.download = `${tile.model || 'sanhe'}-${Date.now()}.${tile.kind === 'video' ? 'mp4' : 'png'}`;
+    a.download = `${tile.model || 'sanhe'}-${Date.now()}.${ext}`;
     a.target = '_blank';
     a.rel = 'noreferrer';
     a.click();
@@ -562,7 +596,7 @@ export default function EcommerceWorkspace() {
     abortRef.current = controller;
     // 生成数量：逐张提交，一张一个任务（上游 n 固定为 1）。
     // 每次只带一张参考图：多张参考图一起传会被上游合成一张四宫格/拼图。
-    const total = isLocalEdit ? 1 : Math.max(1, Math.min(4, imageCount || 1));
+    const total = isLocalEdit ? 1 : Math.max(1, Math.min(MAX_IMAGE_COUNT, imageCount || 1));
     const refFor = (i: number) => (isLocalEdit ? [localCrop] : refs.length ? [refs[i % refs.length]] : []);
     const pendings: GenImage[] = Array.from({ length: total }, (_, i) => ({
       id: `pending-${Date.now()}-${i}`,
@@ -598,8 +632,15 @@ export default function EcommerceWorkspace() {
                   if (!r.id) return r;
                   const url = await finalizeLocalEdit({ generationId: r.id, dataUrl: merged });
                   return { ...r, url };
-                } catch {
-                  return r; // 合成/落库失败时至少保留模型产出的局部图
+                } catch (e) {
+                  /* 合成/落库失败**必须让用户知道**。
+                     之前这里是空的 catch，只是悄悄返回裁剪块 ——
+                     用户看到卡片里是一块放大的局部图，完全不知道
+                     「贴回原图」那一步失败了（常见原因：请求体超过 body 限制被 413）。
+                     现在至少把原因写进错误提示，同时保留局部图不丢。 */
+                  const msg = e instanceof Error ? e.message : String(e);
+                  setError(`已生成局部结果，但合成回原图失败：${msg}`);
+                  return r;
                 }
               }),
             );
@@ -663,7 +704,7 @@ export default function EcommerceWorkspace() {
       abortRef.current = null;
       return setError(e instanceof Error ? `图片分析失败：${e.message}` : '图片分析失败，请重试');
     }
-    const total = Math.max(1, Math.min(4, imageCount || comboA.length || 1));
+    const total = Math.max(1, Math.min(MAX_IMAGE_COUNT, imageCount || comboA.length || 1));
     const parts = [
       prompt.trim() || '把 A 组产品放进 B 组场景中，生成一套可直接用于电商详情页的商品图。',
       `【A 组产品】${aDesc}`,
@@ -837,6 +878,33 @@ export default function EcommerceWorkspace() {
 
       <div className="ec-body" data-wide={tab === 'history'}>
         <aside className="ec-left">
+          {/* 模仿套图是**两步式**工作流（先反推方案 → 审核 → 再出图），
+              和其余 tab「填提示词直接出图」的结构完全不同，所以整块交给独立面板，
+              这里直接短路掉后面的通用 PromptCard / ReferenceCard / ParamsCard。
+              面板内部只用现有的 ec-* / generate-reference-* 样式，不引入任何新视觉。 */}
+          {tab === 'imitate' ? (
+            <ImitatePanel
+              model={model}
+              models={imageModels}
+              modelArgs={modelArgs[model] || []}
+              onModel={setModel}
+              notify={notify}
+              onPending={({ id, name }) => {
+                /* 点「出图」立刻在画布上摆一张生成中卡片，别让人干等几十秒没反应 */
+                setTiles((prev) => [
+                  { id, url: '', status: 'pending', prompt: name, model, kind: 'image' } as GenImage,
+                  ...prev,
+                ]);
+              }}
+              onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
+              onGenerated={(urls) => {
+                setTiles((prev) => [
+                  ...urls.map<GenImage>((url) => ({ url, prompt: '', model, kind: 'image' })),
+                  ...prev,
+                ]);
+              }}
+            />
+          ) : null}
           {tab === 'history' ? (
             <Section title={`历史记录${history.length ? `（${history.length}）` : ''}`} extra={<button type="button" className="ec-ghost" onClick={() => patchTab('history')}>刷新</button>}>
               {historyLoading ? <div className="ec-card-hint">加载中…</div> : null}
@@ -927,7 +995,8 @@ export default function EcommerceWorkspace() {
             </>
           ) : null}
 
-          {tab !== 'history' && tab !== 'reverse' ? (
+          {/* imitate 走独立面板（见上面 ImitatePanel），不再复用这套通用卡片 */}
+          {tab !== 'history' && tab !== 'reverse' && tab !== 'imitate' ? (
             <>
               <ModelPicker models={imageModels} value={model} onChange={setModel} />
               {tab === 'optimize' ? (
@@ -1071,7 +1140,11 @@ export default function EcommerceWorkspace() {
               {tab === 'edit' ? (
                 refs[0] ? (
                   <Section title="修改区域">
-                    <LocalEditSelector src={refs[0]} rect={editRect} onChange={setEditRect} disabled={busy} />
+                    {/* 不要传 disabled={busy}：框选只改本地矩形、不发任何请求，
+                        生成过程中禁用纯属自缚 —— 之前 busy 一挂就是几分钟
+                        （ArtCat 返回占位图会重试 3 次、轮询上限 4 分钟），
+                        用户想先框好区域再生成，结果鼠标一直是禁止符号。 */}
+                    <LocalEditSelector src={refs[0]} rect={editRect} onChange={setEditRect} />
                     <div className="ec-card-hint">提示词只描述框内要改成什么；框外画面会原样保留。</div>
                   </Section>
                 ) : (
@@ -1209,12 +1282,13 @@ export default function EcommerceWorkspace() {
                 onSize={setSize}
                 quality={quality}
                 onQuality={setQuality}
+                modelArgs={modelArgs[model] || []}
               />
               <div className="ec-native-row">
                 <div className="generate-count-stepper" role="group" aria-label="生成数量">
                   <button type="button" onClick={() => setImageCount((n) => Math.max(1, n - 1))} disabled={imageCount <= 1} aria-label="减少">−</button>
                   <span>{imageCount}</span>
-                  <button type="button" onClick={() => setImageCount((n) => Math.min(4, n + 1))} disabled={imageCount >= 4} aria-label="增加">＋</button>
+                  <button type="button" onClick={() => setImageCount((n) => Math.min(MAX_IMAGE_COUNT, n + 1))} disabled={imageCount >= MAX_IMAGE_COUNT} aria-label="增加">＋</button>
                 </div>
                 <div className="rapid-seg" role="group" aria-label="生成方式">
                   <button type="button" aria-pressed={runMode === 'single'} onClick={() => { stopInfiniteRef.current = true; setRunMode('single'); }}>单次</button>
@@ -1264,6 +1338,66 @@ export default function EcommerceWorkspace() {
             onRemove={(key) => setTiles((prev) => prev.filter((t) => (t.id || t.url) !== key))}
             onReuse={reuse}
             onDownload={download}
+            /* 卡片快捷动作：**必须把图一起带过去**，只填提示词等于没带（之前就是这个毛病）。
+               不同 tab 读的图片状态不一样，所以这里按 tab 分别写：
+                 主图优化  → optRef（单张「商品原图」）
+                 局部修改  → refs[0]
+                 其余      → reuse(tile, true) 走原来的复用逻辑
+               转 dataURL 时先走 /api/image-to-base64，失败再退回浏览器端 fetch，
+               避免一次接口异常就只剩提示词。 */
+            onQuickAction={async (tile, action) => {
+              const toDataUrl = async (): Promise<string> => {
+                if (/^data:image\//i.test(tile.url)) return tile.url;
+                try {
+                  return await urlToDataUrl(tile.url);
+                } catch {
+                  const res = await fetch(tile.url, { credentials: 'include' });
+                  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                  const blob = await res.blob();
+                  return await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result || ''));
+                    reader.onerror = () => reject(new Error('图片读取失败'));
+                    reader.readAsDataURL(blob);
+                  });
+                }
+              };
+
+              if (action === 'toTask') {
+                await reuse(tile, true);
+                return;
+              }
+
+              let dataUrl = '';
+              try {
+                dataUrl = await toDataUrl();
+              } catch (e) {
+                notify(`图片读取失败：${e instanceof Error ? e.message : e}`);
+                return;
+              }
+
+              if (action === 'upscale') {
+                setOptRef(dataUrl);
+                patchTab('optimize');
+                notify('已带入「主图优化」，点生成即可出高清版');
+                return;
+              }
+              if (action === 'editText') {
+                setRefs([dataUrl]);
+                setEditRect(null);
+                patchTab('edit');
+                setPrompt('把图中的文字替换为新文案，字体、字号、颜色、描边与排版保持不变');
+                notify('已带入「局部修改」，框选文字区域后生成');
+                return;
+              }
+              if (action === 'removeWatermark') {
+                setRefs([dataUrl]);
+                setEditRect(null);
+                patchTab('edit');
+                setPrompt('去除画面中的水印与角标，补全被遮挡的画面内容，保持光影与材质一致');
+                notify('已带入「局部修改」，框选水印区域后生成');
+              }
+            }}
           />
         )}
       </div>

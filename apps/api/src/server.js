@@ -428,6 +428,12 @@ if (DEV_ENDPOINTS_ENABLED) {
 // 电商模块会上传多张参考图（dataURL），单张压缩后约 300–500KB，多图叠加会超过 2MB：
 // 这两条路径单独放宽到 12MB，其余接口仍是 2MB。
 app.use(['/api/generate', '/api/reverse'], express.json({ limit: '12mb' }));
+/* 局部修改的成品是**前端 canvas 合成出来的整图 PNG**（最长边 1600），
+   base64 后常有 4~11MB，远超全局 2MB。之前没把这条列进来，
+   请求直接 413，前端 catch 掉之后静默回退成"裁剪块"，
+   于是用户永远看不到「带局部修改的原图」——以为局部修改没生效。
+   persistEditDataUrl 允许到 16MB 二进制（≈21.3MB base64），这里给 24mb 留余量。 */
+app.use('/api/ecomm/finalize-edit', express.json({ limit: '24mb' }));
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 
@@ -853,14 +859,36 @@ app.use('/api', createExtraRouter({ requireAuth, q, tx: dbTx, cuid, send, err, e
 // ================================================================ 静态媒体
 const mediaHeaders = (res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'private, max-age=60');
 };
+
+/* 用户上传的原始素材：保留签名守卫。
+   这是用户的私有素材（人脸、商品原图），签名能挡住「拿到别人链接就能翻」的情况。 */
 app.use('/uploads', optionalAuth, createMediaGuard({ q, kind: 'uploads' }), express.static(path.join(VAR_DIR, 'uploads'), {
-  setHeaders: mediaHeaders,
+  setHeaders: (res) => {
+    mediaHeaders(res);
+    res.setHeader('Cache-Control', 'private, max-age=60');
+  },
   fallthrough: false,
 }));
-app.use('/media-cache', optionalAuth, createMediaGuard({ q, kind: 'media-cache' }), express.static(path.join(VAR_DIR, 'media-cache'), {
-  setHeaders: mediaHeaders,
+
+/* 生成结果（media-cache）：**公开固定链接，不签名**。
+ *
+ * 为什么去掉守卫：
+ *   1) 文件名是内容的 sha256（64 位十六进制），不可枚举、不可猜测 ——
+ *      「谁知道链接谁就能看」本来就是这类媒体文件的常规模型；
+ *   2) 签名带 expires，1 小时后失效，而前端会把 URL 缓存下来
+ *      （sessionStorage / 列表快照），过期后 manifest 为 401 → 图片裂成 alt 文字，
+ *      用户看到的就是「一张写着提示词的卡片」；
+ *   3) 这些是用户自己生成的作品，不是敏感数据；换成固定链接后浏览器能正常缓存，
+ *      加载更快，也不会再出现「过一会儿自己坏掉」。
+ *
+ * 文件名本身就是内容哈希，等于天然的不可伪造标识，不需要额外签名。 */
+app.use('/media-cache', express.static(path.join(VAR_DIR, 'media-cache'), {
+  setHeaders: (res) => {
+    mediaHeaders(res);
+    // 内容哈希命名 → 文件永不变，可以长缓存
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  },
   fallthrough: false,
 }));
 
@@ -868,6 +896,70 @@ app.use('/media-cache', optionalAuth, createMediaGuard({ q, kind: 'media-cache' 
 // 仅开发端点开启时注册 —— 生产不该有任何「一请求就抛错」的路由可被外界触发。
 if (DEV_ENDPOINTS_ENABLED) {
   app.get('/__diag/boom', async () => { throw new Error('intentional'); });
+}
+
+/* ============================================================
+ * 给所有 async 路由补上错误通道
+ * ------------------------------------------------------------
+ * Express 4 只认同步 throw：`async (req,res) => { throw x }` 返回的是一个
+ * rejected Promise，Express 不会 await 它 —— 于是：
+ *   · 下面的错误中间件收不到（那个 4 参 handler 根本不会被调用）
+ *   · 异常变成 process 级 unhandledRejection，被日志记一笔
+ *   · **请求永远不返回**，前端一直等到超时
+ *
+ * 线上实测就踩到了：notifications 表里 published 是 boolean，SQL 写成
+ * `published = 1` 抛「operator does not exist: boolean = integer」，
+ * 结果 /api/notifications 挂死 30 秒无响应 —— 用户看到的是「接口坏了」，
+ * 日志里却只有一条和请求对不上的 unhandledRejection。
+ *
+ * 这里遍历已挂载的所有 router，把 async handler 包一层 .catch(next)，
+ * 让它落到下面那个错误中间件，正常返回 500/4xx 而不是悬挂。
+ * 必须放在所有 app.use(...) 之后、404 兜底之前。
+ * ============================================================ */
+function patchAsyncHandlers(app) {
+  const seen = new WeakSet();
+  let patched = 0;
+
+  const wrapHolder = (holder) => {
+    const fn = holder && holder.handle;
+    if (typeof fn !== 'function' || seen.has(fn)) return;
+    if (fn.constructor?.name !== 'AsyncFunction') return;   // 只包 async
+    if (fn.length >= 4) return;                              // 4 参是错误中间件，不能包
+    seen.add(fn);
+    holder.handle = function patchedAsync(req, res, next) {
+      let out;
+      try {
+        out = fn.call(this, req, res, next);
+      } catch (e) {
+        return next(e);
+      }
+      if (out && typeof out.then === 'function') out.catch(next);
+      return out;
+    };
+    patched += 1;
+  };
+
+  const walk = (stack) => {
+    if (!Array.isArray(stack)) return;
+    for (const layer of stack) {
+      if (!layer) continue;
+      if (layer.route && Array.isArray(layer.route.stack)) {
+        for (const s of layer.route.stack) wrapHolder(s);
+      } else if (layer.handle && Array.isArray(layer.handle.stack)) {
+        walk(layer.handle.stack);       // 子 router（app.use('/api', router)）
+      } else {
+        wrapHolder(layer);              // 直接 app.use(async ...)
+      }
+    }
+  };
+
+  walk(app._router?.stack || app.router?.stack || []);
+  return patched;
+}
+
+{
+  const n = patchAsyncHandlers(app);
+  log.info('async.handlers.patched', { count: n });
 }
 
 // 兜底

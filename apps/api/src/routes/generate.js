@@ -51,18 +51,24 @@ export function createGenerateRouter(ctx) {
        没录成本的模型退回目录里的 priceCredits，前端只认 priceCredits 一个字段就行。
        与扣费侧 priceCreditsOf 用同一个 sellForSync，保证「看到的价 = 扣的钱」。 */
     send(res, 200, {
-      models: models.map((m) => {
-        const engineSell = sellForSync(m.id);
-        // 分档定价的模型（按 duration × quality 出档位）保留原档位，不能被单一引擎价覆盖
-        const tiers = m.priceTiers || [];
-        const hasRealTiers = tiers.some((t) => t && t.inputs && Object.keys(t.inputs).length > 0);
-        return {
-          ...m,
-          priceCredits:
-            !hasRealTiers && engineSell !== null && Number.isFinite(engineSell) ? engineSell : m.priceCredits,
-          route: routeOfModel.get(m.id) || '',
-        };
-      }),
+      /* 下架/停用的模型不给前端。
+         之前这里原样吐全部 105 个，前端列表里就还挂着已下架的模型，
+         用户点进去提交才被拒 —— 看起来像"点了没反应"。
+         现在列表和提交口对齐：列表里没有的，提交也一定被拒。 */
+      models: models
+        .filter((m) => m && m.onSale !== false && m.enabled !== false)
+        .map((m) => {
+          const engineSell = sellForSync(m.id);
+          // 分档定价的模型（按 duration × quality 出档位）保留原档位，不能被单一引擎价覆盖
+          const tiers = m.priceTiers || [];
+          const hasRealTiers = tiers.some((t) => t && t.inputs && Object.keys(t.inputs).length > 0);
+          return {
+            ...m,
+            priceCredits:
+              !hasRealTiers && engineSell !== null && Number.isFinite(engineSell) ? engineSell : m.priceCredits,
+            route: routeOfModel.get(m.id) || '',
+          };
+        }),
     });
   });
   r.get('/generate/availability', requireAuth, (req, res) => send(res, 200, { w1: { usable: true } }));
@@ -112,7 +118,13 @@ export function createGenerateRouter(ctx) {
     const total = Number(countRows[0]?.c ?? rows.length);
 
     send(res, 200, {
-      generations: rows,
+      /* 必须过 genOf 投影，不能直接吐数据库行。
+         原因：库里是 snake_case（media_expires_at / result_url / error_kind …），
+         前端读的是 camelCase（mediaExpiresAt / resultUrl / errorKind …）。
+         这里原来直接 rows，导致前端 isExpired() 拿到的 mediaExpiresAt 永远是
+         undefined → 永远认为没过期 → 生成页的「到期图片」tab 恒为 0，
+         哪怕真有图过期了也不会出现在那儿。 */
+      generations: rows.map(genOf),
       total,
       limit,
       offset,
@@ -126,7 +138,14 @@ export function createGenerateRouter(ctx) {
     if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) return { status: 400, body: { error: '请输入参数' } };
     // 套用管理台改价/改名的同时，也要拒绝已停用的模型（直连 API 也不能绕过）
     const model = applyOverride(MODELS.find((m) => m.id === modelId));
-    if (model && model.enabled === false) return { status: 404, body: { error: FAIL.notFound } };
+    /* 下架（onSale=false）和停用（enabled=false）都必须在这里拦。
+       原先只查 enabled，于是 onSale:false 仅影响前端列表展示 ——
+       用户停在旧页面（或直连 API）提交已下架的模型，服务端照样受理、照样扣费，
+       然后因为没有任何可用厂商而失败退款。实测就发生过：
+       wp_wpai_bananaPro 下架 3 分钟后仍被提交，14 币扣了又退。 */
+    if (model && (model.enabled === false || model.onSale === false)) {
+      return { status: 404, body: { error: '该模型已下架' } };
+    }
     if (!model) return { status: 404, body: { error: FAIL.notFound } };
     if (!(model.outputTypes || []).includes(outputType)) return { status: 400, body: { error: FAIL.badOutput } };
     // 音频模型（ElevenLabs 音效）目前没有可用的上游通道：直接拒绝，避免扣费后回落成本地图片。

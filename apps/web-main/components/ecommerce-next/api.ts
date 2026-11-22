@@ -71,8 +71,35 @@ export async function loadModels(): Promise<ModelOption[]> {
   return out;
 }
 
-export function fileToDataUrl(file: File, maxEdge = 1280, quality = 0.85): Promise<string> {
-  return new Promise((resolve, reject) => {
+/**
+ * 拉每个模型支持哪些参数（供前端按模型动态显示下拉用）。
+ *
+ * `/api/models` 只给名字，没有参数表；`/api/generate/models` 才带 inputs。
+ * 这里把 inputs 归一成「参数名字符串数组」——后端返回的元素是对象（{id,...}），
+ * 直接当字符串用会变成 [object Object]。
+ *
+ * 返回：{ 模型显示名: ['prompt','resolution','aspect_ratio',...] }
+ */
+export async function loadModelArgs(): Promise<Record<string, string[]>> {
+  try {
+    const data = await jsonFetch<{ models?: { id?: string; displayName?: string; inputs?: unknown[] }[] }>('/api/generate/models');
+    const out: Record<string, string[]> = {};
+    for (const m of data.models || []) {
+      const key = String(m.displayName || m.id || '');
+      if (!key) continue;
+      const args = (m.inputs || [])
+        .map((i) => (typeof i === 'string' ? i : String((i as { id?: string; name?: string })?.id || (i as { name?: string })?.name || '')))
+        .filter(Boolean);
+      out[key] = args;
+      if (m.id && m.id !== key) out[m.id] = args; // 同时按 id 索引，防止上游用 id 查
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function fileToDataUrl(file: File, maxEdge = 1280, quality = 0.85): Promise<string> {  return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('读取图片失败'));
     reader.onload = () => {
@@ -204,6 +231,9 @@ export type HistoryItem = {
   model?: string;
   prompt?: string;
   images?: string[];
+  /** 'failed' 的历史项没有图，但有错误原因 —— 用来在画布上继续显示失败卡片 */
+  status?: string;
+  error?: string | null;
 };
 
 type RawHistoryItem = {
@@ -211,12 +241,14 @@ type RawHistoryItem = {
   created_at?: string;
   action?: string;
   model?: string;
+  status?: string;
+  error?: string | null;
   metadata?: { images?: string[]; prompt?: string; summary?: string };
 };
 
 export async function loadHistory(): Promise<HistoryItem[]> {
-  const data = await jsonFetch<{ promptHistory?: RawHistoryItem[]; imageHistory?: RawHistoryItem[] }>('/api/history');
-  const merged = [...(data.imageHistory || []), ...(data.promptHistory || [])];
+  const data = await jsonFetch<{ promptHistory?: RawHistoryItem[]; imageHistory?: RawHistoryItem[]; failedHistory?: RawHistoryItem[] }>('/api/history');
+  const merged = [...(data.imageHistory || []), ...(data.promptHistory || []), ...(data.failedHistory || [])];
   const seen = new Set<string>();
   return merged
     .filter((it) => {
@@ -232,6 +264,8 @@ export async function loadHistory(): Promise<HistoryItem[]> {
       model: it.model,
       prompt: it.metadata?.prompt || it.metadata?.summary || '',
       images: it.metadata?.images || [],
+      status: it.status,
+      error: it.error ?? null,
     }));
 }
 

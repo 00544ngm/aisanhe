@@ -242,7 +242,8 @@ export function createTeamRouter({ requireAuth, q, cuid, send, err, emitToUser }
     )).rows[0];
     if (!tm) return err(res, 404, '未找到');
     await q('DELETE FROM team_members WHERE org_id = $1 AND user_id = $2', [req.org.orgId, req.params.id]);
-    await q('UPDATE users SET org_id = NULL, org_role = NULL, is_managed_member = 0 WHERE id = $1', [req.params.id]);
+    /* is_managed_member 是 boolean 列，`= 0` 会抛 operator does not exist: boolean = integer */
+    await q('UPDATE users SET org_id = NULL, org_role = NULL, is_managed_member = false WHERE id = $1', [req.params.id]);
     await audit(req.user.id, 'team.managed-member.delete', req.params.id, {});
     send(res, 200, { ok: true });
   });

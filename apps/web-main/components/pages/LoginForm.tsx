@@ -73,7 +73,15 @@ const FIELD: React.CSSProperties = {
   borderRadius: 8,
   border: '1px solid var(--border, #2a3340)',
   background: 'var(--bg-primary, #0d0d0d)',
-  color: 'inherit',
+  /* 不能只写 color:'inherit'。
+     登录页的卡片在浅色主题下是白底，而全局 `.theme-dark .login-input:-webkit-autofill`
+     会把自动填充的文字钉成 -webkit-text-fill-color:#fff ——
+     于是 Chrome 一旦自动填充（或某些输入法回填），就是白底白字，完全看不见。
+     这里把文字色、填充色、光标色统一绑到主题的 --text-primary：
+     浅色主题 #0f0f10（深字）、深色主题 #f9fbfc（浅字），跟 --bg-primary 永远成对。 */
+  color: 'var(--text-primary, #f9fbfc)',
+  WebkitTextFillColor: 'var(--text-primary, #f9fbfc)',
+  caretColor: 'var(--text-primary, #f9fbfc)',
   fontSize: 13,
 };
 const BTN: React.CSSProperties = {
@@ -121,6 +129,10 @@ export function LoginForm({
   const [captchaToken, setCaptchaToken] = React.useState('');
   const captchaRef = React.useRef<HTMLDivElement | null>(null);
   const captchaWidget = React.useRef<string>('');
+  /* 邮箱验证码：注册必须凭它（证明邮箱真实可达），见后端 auth.js 的 consumeEmailCode */
+  const [emailCode, setEmailCode] = React.useState('');
+  const [codeSending, setCodeSending] = React.useState(false);
+  const [cooldown, setCooldown] = React.useState(0);
 
   React.useEffect(() => {
     const sp = new URL(window.location.href).searchParams;
@@ -178,11 +190,77 @@ export function LoginForm({
     };
   }, [tab]);
 
+  /* 倒计时：发码成功后 60 秒内不让再点，既是 UX 提示，也和后端 3 次/邮箱 的限速对齐 */
+  React.useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = window.setTimeout(() => setCooldown((n) => n - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [cooldown]);
+
+  /**
+   * 发邮箱验证码。
+   *
+   * 顺序很重要：Turnstile token **只能用一次**（siteverify 兑换即失效）。
+   * 发码用掉一次之后，注册那一步如果还要 token 就必须让用户重新解一次，
+   * 所以这里发完立刻 reset 控件 —— 用户只需解一次（发码时），
+   * 注册那一步凭邮箱码通过，不再要求 captchaToken。
+   */
+  const sendCode = async () => {
+    if (codeSending || cooldown > 0) return;
+    const addr = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) {
+      setMsg({ text: '请先填写正确的邮箱', ok: false });
+      return;
+    }
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setMsg({ text: '请先完成人机验证', ok: false });
+      return;
+    }
+    setCodeSending(true);
+    setMsg(null);
+    try {
+      /* 发码本来就要发一封真邮件，服务端实测 ~1.8s；
+         加上 Cloudflare 隧道与本地代理，给 30 秒上限，超时明确告知而不是无限等 */
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), 30_000);
+      let res: Response;
+      try {
+        res = await fetch('/api/auth/send-code', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: addr, captchaToken }),
+          signal: ctrl.signal,
+        });
+      } finally {
+        window.clearTimeout(timer);
+      }
+      const data = (await res.json().catch(() => ({}))) as any;
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      setMsg({ text: '验证码已发送，请查收邮箱（10 分钟内有效）', ok: true });
+      setCooldown(60);
+      setCaptchaToken('');
+    } catch (err: any) {
+      setMsg({
+        text: err?.name === 'AbortError'
+          ? '发送超时，网络太慢。请稍后重试；若邮箱已收到验证码可直接填写'
+          : String(err?.message || err),
+        ok: false,
+      });
+    } finally {
+      setCodeSending(false);
+      // 无论成功失败都 reset：失败时 token 可能已被消耗，成功时更需要新 token
+      if (window.turnstile && captchaWidget.current) {
+        try { window.turnstile.reset(captchaWidget.current); } catch { /* ignore */ }
+        setCaptchaToken('');
+      }
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (tab === 'register' && TURNSTILE_SITE_KEY && !captchaToken) {
-      setMsg({ text: '请先完成人机验证', ok: false });
+    if (tab === 'register' && !emailCode.trim()) {
+      setMsg({ text: '请先获取并填写邮箱验证码', ok: false });
       return;
     }
     setBusy(true);
@@ -192,12 +270,24 @@ export function LoginForm({
       const body =
         tab === 'login'
           ? { email: email.trim(), password, ...(needTotp ? { totp: totp.trim() } : {}) }
-          : { username: username.trim(), email: email.trim(), password, captchaToken };
-      const res = await fetch(path, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+          : { username: username.trim(), email: email.trim(), password, captchaToken, emailCode: emailCode.trim() };
+      /* 必须带超时。
+         实测：服务端建号只要 134ms，但经 Cloudflare 隧道 + 本地代理回程能拖到 40 秒以上，
+         而这里是裸 await —— 网络一慢就一直「提交中…」，用户既不知道成没成、也没法重试。
+         25 秒后主动断开并给出可操作的提示（服务端大概率已经建好了，让他直接去登录）。 */
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), 25_000);
+      let res: Response;
+      try {
+        res = await fetch(path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: ctrl.signal,
+        });
+      } finally {
+        window.clearTimeout(timer);
+      }
       const data = (await res.json().catch(() => ({}))) as any;
       if (!res.ok) {
         if (data?.twoFactorRequired) setNeedTotp(true);
@@ -207,7 +297,13 @@ export function LoginForm({
       router.push('/workspace');
       router.refresh();
     } catch (err: any) {
-      setMsg({ text: String(err?.message || err), ok: false });
+      const aborted = err?.name === 'AbortError';
+      setMsg({
+        text: aborted
+          ? '请求超时，网络太慢。你的操作可能已经成功——请刷新页面，或直接尝试登录'
+          : String(err?.message || err),
+        ok: false,
+      });
       // Turnstile token 一次性有效：请求过后必须重置，否则再点一次必然「人机验证失败」
       setCaptchaToken('');
       try {
@@ -291,10 +387,42 @@ export function LoginForm({
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder={tab === 'register' ? '至少 8 位' : '••••••••'}
+            placeholder={tab === 'register' ? '至少 10 位，含字母和数字' : '••••••••'}
             autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
           />
         </label>
+        {tab === 'register' && (
+          <label style={{ display: 'grid', gap: 5 }}>
+            <span style={{ opacity: 0.75, fontSize: 12 }}>邮箱验证码</span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                style={{ ...FIELD, flex: 1, minWidth: 0 }}
+                inputMode="numeric"
+                value={emailCode}
+                onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="邮件里的 6 位数字"
+                autoComplete="one-time-code"
+              />
+              <button
+                type="button"
+                onClick={sendCode}
+                disabled={codeSending || cooldown > 0}
+                style={{
+                  ...FIELD,
+                  width: 116,
+                  flex: '0 0 auto',
+                  cursor: codeSending || cooldown > 0 ? 'default' : 'pointer',
+                  opacity: codeSending || cooldown > 0 ? 0.55 : 1,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {codeSending ? '发送中…' : cooldown > 0 ? `${cooldown}s 后重发` : '发送验证码'}
+              </button>
+            </div>
+          </label>
+        )}
         {tab === 'login' && needTotp && (
           <label style={{ display: 'grid', gap: 5 }}>
             <span style={{ opacity: 0.75, fontSize: 12 }}>两步验证码</span>

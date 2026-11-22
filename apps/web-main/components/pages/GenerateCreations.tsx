@@ -132,6 +132,24 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
     void load();
   }, [load]);
 
+  /* 切换 tab（我的作品 / 我的模板 / 到期图片）时，清掉 GenerateFlow 手工插进来的卡片。
+   *
+   * 为什么需要：提交生成时 `makeTile()` 会 `host.prepend(el)` 往 tilegrid 里塞一个
+   * 原生 div（`data-local-flow="1"`），轮询回来再把结果画进它。而三个 tab 共用
+   * **同一个** tilegrid 容器，React 切 tab 只重渲染自己的子节点，不认识这个外来节点 ——
+   * 于是它留在原地，用户切到「我的模板」「到期图片」也能看到它，看起来像在三个 tab
+   * 之间"穿梭"。
+   *
+   * 清完顺手重拉一次列表：真正生成完的那张图此时已经落库，会从「我的作品」里
+   * 以正常卡片的形式回来，不会因为清掉临时节点而丢失。
+   */
+  React.useEffect(() => {
+    const strays = document.querySelectorAll('[data-local-flow]');
+    const had = strays.length > 0;
+    strays.forEach((n) => n.remove());
+    if (had) void load();
+  }, [tab, load]);
+
   const expiredItems = React.useMemo(() => items.filter(isExpired), [items]);
   const counts = React.useMemo(
     () => ({ works: total, templates: templates.length, expired: expiredItems.length }),
