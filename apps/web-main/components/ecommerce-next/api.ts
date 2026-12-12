@@ -42,10 +42,23 @@ export type VideoTask = {
 };
 
 async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  let bearer = '';
+  try {
+    if (typeof window !== 'undefined') {
+      bearer =
+        window.localStorage.getItem('sanhe.feishu.apiKey') ||
+        window.localStorage.getItem('sanhe.iframe.token') ||
+        '';
+    }
+  } catch { /* ignore */ }
   const res = await fetch(url, {
     credentials: 'include',
     ...init,
-    headers: { 'content-type': 'application/json', ...(init?.headers || {}) },
+    headers: {
+      'content-type': 'application/json',
+      ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+      ...(init?.headers || {}),
+    },
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(String((data as { error?: string })?.error || `请求失败（${res.status}）`));
@@ -81,17 +94,70 @@ export async function loadModels(): Promise<ModelOption[]> {
  * 返回：{ 模型显示名: ['prompt','resolution','aspect_ratio',...] }
  */
 export async function loadModelArgs(): Promise<Record<string, string[]>> {
+  const specs = await loadModelArgSpecs();
+  const out: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries(specs)) out[k] = v.ids;
+  return out;
+}
+
+/** 每个模型每个参数的候选值，例如 { 'MT · GPT Image 2': { aspect_ratio: ['1:1','4:3','3:4'] } } */
+export type ModelArgSpec = {
+  ids: string[];
+  options: Record<string, string[]>;
+  supportsRef?: boolean;
+  priceCredits?: number;
+};
+
+function cleanModelDisplayName(raw: string): string {
+  const clean = String(raw || '').replace(/\s*[（(]\s*[A-Za-z0-9][A-Za-z0-9._-]{1,40}\s*[)）]\s*$/, '').trim();
+  return clean || String(raw || '');
+}
+
+/**
+ * 参数级 + 选项级映射。
+ *
+ * `loadModelArgs` 只知道「模型有哪些参数」，不知道「每个参数能取哪些值」，
+ * 于是模型只支持 1:1/4:3/3:4 时，前端下拉里仍然会出现 2:3、21:9 这些选不了的值。
+ * 这里把 options 一起读出来，前端据此过滤下拉选项。
+ *
+ * 接口没返回 options 时该参数留空数组，前端回落到「显示全部」。
+ */
+export async function loadModelArgSpecs(): Promise<Record<string, ModelArgSpec>> {
   try {
-    const data = await jsonFetch<{ models?: { id?: string; displayName?: string; inputs?: unknown[] }[] }>('/api/generate/models');
-    const out: Record<string, string[]> = {};
+    const data = await jsonFetch<{
+      models?: {
+        id?: string;
+        name?: string;
+        displayName?: string;
+        priceCredits?: number;
+        supportsRef?: boolean;
+        inputs?: { id?: string; name?: string; options?: unknown[] }[] | string[];
+      }[];
+    }>('/api/generate/models');
+    const out: Record<string, ModelArgSpec> = {};
     for (const m of data.models || []) {
-      const key = String(m.displayName || m.id || '');
-      if (!key) continue;
-      const args = (m.inputs || [])
-        .map((i) => (typeof i === 'string' ? i : String((i as { id?: string; name?: string })?.id || (i as { name?: string })?.name || '')))
-        .filter(Boolean);
-      out[key] = args;
-      if (m.id && m.id !== key) out[m.id] = args; // 同时按 id 索引，防止上游用 id 查
+      const primary = String(m.displayName || (m.name ? cleanModelDisplayName(m.name) : '') || m.id || '');
+      if (!primary) continue;
+      const raw = Array.isArray(m.inputs) ? m.inputs : [];
+      const ids: string[] = [];
+      const options: Record<string, string[]> = {};
+      for (const i of raw) {
+        if (typeof i === 'string') { ids.push(i); continue; }
+        const id = String(i?.id || i?.name || '');
+        if (!id) continue;
+        ids.push(id);
+        const opts = Array.isArray(i?.options) ? i.options.map((o) => String(o)) : [];
+        if (opts.length) options[id] = opts;
+      }
+      const spec: ModelArgSpec = {
+        ids,
+        options,
+        supportsRef: m.supportsRef,
+        priceCredits: typeof m.priceCredits === 'number' ? m.priceCredits : undefined,
+      };
+      out[primary] = spec;
+      if (m.name && m.name !== primary) out[m.name] = spec;
+      if (m.id && m.id !== primary) out[m.id] = spec;
     }
     return out;
   } catch {
@@ -163,7 +229,8 @@ export async function submitImage(input: SubmitImageInput): Promise<GenImage[]> 
   }
   const started = Date.now();
   while (Date.now() - started < 240_000) {
-    await new Promise((r) => setTimeout(r, 1500));
+    const elapsed = Date.now() - started;
+    await new Promise((r) => setTimeout(r, elapsed < 10_000 ? 2000 : 3000));
     if (input.signal?.aborted) throw new Error('已取消');
     const r = await jsonFetch<{ status: string; data?: { url: string }[]; error?: string }>(
       `/api/generate/result?id=${encodeURIComponent(first.generationId)}`,
@@ -285,6 +352,16 @@ export async function analyzeImageSet(images: string[], purpose: 'product' | 'sc
   return String(data.text || '').trim();
 }
 
+/** 沃尔玛美国站 A+B 组合图前置视觉识别（单次同时分析 A/B 主体外形、商标Logo、自然比例与美式场景） */
+export async function analyzeCombo<T = Record<string, unknown>>(imageA: string, imageB: string, signal?: AbortSignal): Promise<T | null> {
+  const data = await jsonFetch<{ ok?: boolean; analysis?: T }>('/api/ecomm/analyze-combo', {
+    method: 'POST',
+    body: JSON.stringify({ imageA, imageB }),
+    signal,
+  });
+  return data.analysis ?? null;
+}
+
 /** 把画布里的图片地址转成 dataURL，作为参考图提交 */
 export async function urlToDataUrl(url: string): Promise<string> {
   if (/^data:image\//i.test(url)) return url;
@@ -302,4 +379,23 @@ export type PromptPreset = { id: string; label: string; prompt: string; sort?: n
 export async function loadPresets(): Promise<Record<string, PromptPreset[]>> {
   const data = await jsonFetch<{ presets?: Record<string, PromptPreset[]> }>('/api/ecommerce/presets');
   return data.presets || {};
+}
+
+export type GenFeedbackInput = {
+  generationId?: string;
+  rating: 'up' | 'down';
+  tags?: string[];
+  note?: string;
+  screenshots?: string[];
+  modelName?: string;
+  prompt?: string;
+  resultUrl?: string;
+};
+
+/** 提交单张作品的 👍/👎 反馈（支持备注与最多 3 张截图粘贴） */
+export async function submitGenFeedback(input: GenFeedbackInput): Promise<{ ok: boolean; feedback?: { id: string; rating: 'up' | 'down' } }> {
+  return jsonFetch('/api/ecomm/feedback', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }

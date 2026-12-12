@@ -1,10 +1,12 @@
 import express from 'express';
+import { applyNegativeConstraint } from '../lib/negative.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { completeChat, resolveChatProviders } from '../lib/chat-upstream.js';
 import { modelCatalog } from '../lib/model-price.js';
 import { signMediaUrl } from '../lib/media-access.js';
+import { fetchPublic } from '../v1-media.js';
 
 /* 和其它模块对齐，但注意本文件在 **routes/ 子目录**里：
  *   import.meta.dirname = apps/api/src/routes
@@ -71,10 +73,6 @@ const CROSS_BORDER_TEMPLATE = {
   sort_order: 10,
 };
 
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
 /** 对外的模型名：去掉尾部的内部 id（wp_xxx / image-3 之类） */
 function displayName(model) {
   const raw = String(model.name || model.id || '');
@@ -126,30 +124,6 @@ function signedUrl(req, url) {
   return absUrl(req, signMediaUrl(url));
 }
 
-/** 参考图转文字：把本地 dataURL 交给视觉模型，产出可拼进提示词的外观描述 */
-async function describeReference(dataUrl, q) {
-  try {
-    if (!/^data:image\//i.test(String(dataUrl || ''))) return '';
-    const providers = await resolveChatProviders(q);
-    if (!providers.length) return '';
-    const messages = [{
-      role: 'user',
-      content: [
-        { type: 'text', text: '用一段中文描述这张商品参考图的主体、颜色、材质、形状与关键细节，供后续文生图还原。只输出描述本身，不要编号、不要解释，120 字以内。' },
-        { type: 'image_url', image_url: { url: dataUrl } },
-      ],
-    }];
-    for (const model of ['gemini-3.8-flash', 'gpt-5.6']) {
-      try {
-        const out = await completeChat({ providers, model, messages });
-        const text = String(out.text || '').replace(/\s+/g, ' ').trim();
-        if (text) return text.slice(0, 240);
-      } catch { /* 换下一个模型 */ }
-    }
-  } catch { /* 描述失败就按纯文生图走 */ }
-  return '';
-}
-
 export const DEFAULT_PROMPT_PRESETS = [
   { module: 'image', label: '白底主图', prompt: '电商主图：纯白背景，产品居中，占画面 80%，柔和棚拍光，细节清晰，不要文字' },
   { module: 'image', label: '场景图', prompt: '产品放在真实使用场景中，生活化布光，浅景深，突出产品质感' },
@@ -163,6 +137,29 @@ export const DEFAULT_PROMPT_PRESETS = [
   { module: 'combo', label: '桌面场景', prompt: '产品置于木质桌面，暖光，背景虚化，商业摄影' },
   { module: 'crossBorder', label: '欧美白底', prompt: '欧美合规白底商品图：纯白背景，正面微侧，无文字、无水印、无边框' },
 ];
+
+export async function ensureGenFeedbackTable(q) {
+  await q(`CREATE TABLE IF NOT EXISTS generation_feedbacks (
+    id text PRIMARY KEY,
+    generation_id text,
+    user_id text NOT NULL,
+    user_email text,
+    rating text NOT NULL,
+    tags text,
+    note text,
+    screenshots text,
+    model text,
+    model_name text,
+    provider text,
+    upstream_task_id text,
+    prompt text,
+    params text,
+    reference_urls text,
+    result_url text,
+    status text NOT NULL DEFAULT 'open',
+    created_at text NOT NULL
+  )`);
+}
 
 export async function ensurePromptPresets(q) {
   await q(`CREATE TABLE IF NOT EXISTS ecommerce_prompt_presets (
@@ -199,9 +196,12 @@ export async function listPromptPresets(q, module) {
   return rows || [];
 }
 
-export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGeneration }) {
+export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGeneration, rateLimit }) {
   const r = express.Router();
-  const modelNameById = new Map(MODELS.map((m) => [m.id, displayName(m)]));
+  const modelDisplayName = (id) => {
+    const found = MODELS.find((m) => m.id === id);
+    return found ? displayName(found) : id;
+  };
   ensurePromptPresets(q).catch(() => undefined);
 
   /* 模型清单统一走 modelCatalog：全站只有 model-price.js 那一处过滤 enabled */
@@ -254,34 +254,50 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
        → 画布上的失败卡片在刷新后就没了，历史里也查不到，看起来像「凭空消失」，
        用户根本不知道发生过什么。现在 done + failed 都返回，
        failed 的 item 带 status/error，前端可以把它们放进「到期 / 失败」分组继续显示。 */
+    const nowIso = new Date().toISOString();
     const { rows } = await q(
       `SELECT id, type, model, prompt, result_url, result_urls, cost_credits, status, error, created_at
          FROM generations
         WHERE user_id = $1 AND status IN ('done', 'failed')
+          AND media_deleted_at IS NULL AND deleted_at IS NULL
+          AND (media_expires_at IS NULL OR media_expires_at > $2)
         ORDER BY created_at DESC
         LIMIT 60`,
-      [req.user.id]
+      [req.user.id, nowIso]
     );
+    const localExists = (u) => {
+      const m = /^\/media-cache\/([a-zA-Z0-9._-]+)$/.exec(String(u || '').split('?')[0]);
+      if (!m) return true;
+      return fs.existsSync(path.join(VAR_DIR, 'media-cache', m[1]));
+    };
+    const aliveRows = [];
+    for (const row of rows) {
+      if (row.status === 'done' && row.result_url && !localExists(row.result_url)) {
+        q('UPDATE generations SET media_deleted_at = $2 WHERE id = $1 AND media_deleted_at IS NULL', [row.id, nowIso]).catch(() => {});
+        continue;
+      }
+      aliveRows.push(row);
+    }
     const toItem = (row) => {
       const urls = [];
-      if (row.result_url) urls.push(row.result_url);
+      if (row.result_url && localExists(row.result_url)) urls.push(row.result_url);
       try {
         const list = JSON.parse(row.result_urls || '[]');
-        if (Array.isArray(list)) urls.push(...list);
+        if (Array.isArray(list)) urls.push(...list.filter(localExists));
       } catch {}
       return {
         id: row.id,
         created_at: row.created_at,
         username: req.user.email || null,
         action: row.type || 'image',
-        model: modelNameById.get(row.model) || row.model,
+        model: modelDisplayName(row.model),
         image_count: urls.length,
         status: row.status,
         error: row.error || null,
         metadata: { images: [...new Set(urls)].map((url) => signedUrl(req, url)), prompt: row.prompt || '', summary: row.prompt || '' },
       };
     };
-    const items = rows.map(toItem);
+    const items = aliveRows.map(toItem);
     send(res, 200, {
       ok: true,
       promptHistory: items.filter((item) => item.action !== 'video' && item.metadata.prompt).slice(0, 20),
@@ -311,6 +327,11 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
    * 反推时模型看不到产品长什么样，只能凭空猜。
    */
   r.post('/reverse', requireAuth, async (req, res) => {
+    const revMax = Math.max(1, Number(process.env.REVERSE_RATE_MAX || 20));
+    const revWindowMs = Math.max(1000, Number(process.env.REVERSE_RATE_WINDOW_MS || 5 * 60_000));
+    if (rateLimit && !(await rateLimit('reverse:user', req.user.id, revMax, revWindowMs))) {
+      return err(res, 429, `识图请求太频繁，请稍后再试（每 ${Math.round(revWindowMs / 60000)} 分钟最多 ${revMax} 次）`);
+    }
     /* ---- 1. 收集图片：数组优先，兼容旧的单张字段 ---- */
     const toDataUrl = (v) => {
       const s = String(v || '').trim();
@@ -398,6 +419,11 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
 
   /** POST /api/ecomm/analyze-set —— 分析一组图片（产品组或场景组），返回可写进提示词的描述 */
   r.post('/ecomm/analyze-set', requireAuth, async (req, res) => {
+    const anMax = Math.max(1, Number(process.env.REVERSE_RATE_MAX || 20));
+    const anWindowMs = Math.max(1000, Number(process.env.REVERSE_RATE_WINDOW_MS || 5 * 60_000));
+    if (rateLimit && !(await rateLimit('analyze:user', req.user.id, anMax, anWindowMs))) {
+      return err(res, 429, `图片分析请求太频繁，请稍后再试（每 ${Math.round(anWindowMs / 60000)} 分钟最多 ${anMax} 次）`);
+    }
     const list = Array.isArray(req.body?.images) ? req.body.images : [];
     const images = list
       .map((v) => String(v || ''))
@@ -439,6 +465,95 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     }
   });
 
+  /**
+   * POST /api/ecomm/analyze-combo —— 沃尔玛美国站 A+B 组合图前置视觉识别。
+   * 一次多模态调用同时看图 1（主品 A）和图 2（辅品 B），提取：
+   *  - A/B 各自精确的通用英文品类、外形结构、颜色材质（锁主体防变形/串色）
+   *  - 画面中检测到的任何商标/品牌词/Logo（供生图阶段强制抹除）
+   *  - 图 1 是否纯白主图、A/B 自然大小比例、最合适的美式生活场景
+   */
+  r.post('/ecomm/analyze-combo', requireAuth, async (req, res) => {
+    const anMax = Math.max(1, Number(process.env.REVERSE_RATE_MAX || 30));
+    const anWindowMs = Math.max(1000, Number(process.env.REVERSE_RATE_WINDOW_MS || 5 * 60_000));
+    if (rateLimit && !(await rateLimit('analyze-combo:user', req.user.id, anMax, anWindowMs))) {
+      return err(res, 429, `识别请求太频繁，请稍后再试`);
+    }
+    const imageA = String(req.body?.imageA || '').trim();
+    const imageB = String(req.body?.imageB || '').trim();
+    const isDataImg = (v) => /^data:image\/[a-z0-9.+-]+;base64,/i.test(v);
+    if (!isDataImg(imageA) || !isDataImg(imageB)) {
+      return err(res, 400, '请同时上传 A 主品图和 B 辅品图');
+    }
+    if (imageA.length + imageB.length > 10_000_000) {
+      return err(res, 413, '图片体积过大，请压缩后再试');
+    }
+
+    const providers = await resolveChatProviders(q);
+    if (!providers.length) return err(res, 503, '对话上游未配置，暂时无法识别图片');
+
+    const ask = [
+      'You are a Walmart.com (US) e-commerce product analyst. Inspect Image 1 (Product A, main hero) and Image 2 (Product B, add-on).',
+      'Return ONLY a compact valid JSON object (no markdown fences, no commentary) with this exact schema:',
+      '{',
+      '  "productA": { "name": "generic English product type without any brand", "appearance": "exact shape, silhouette, color, material, key parts/count, 1-2 short sentences", "logosFound": ["list any brand name, logo, watermark or printed text visible on Product A or its packaging"] },',
+      '  "productB": { "name": "generic English product type without any brand", "appearance": "exact shape, silhouette, color, material, key parts/count, 1-2 short sentences", "logosFound": ["list any brand name, logo, watermark or printed text visible on Product B or its packaging"] },',
+      '  "image1Type": "white_bg" or "lifestyle_infographic",',
+      '  "naturalScale": "brief realistic relative size between A and B in English, e.g. A is larger (~70%) and B is compact (~30%)",',
+      '  "recommendedUsScene": "one authentic modern American home/lifestyle setting where A and B are naturally used together, in English, concise"',
+      '}',
+      'Be strictly factual to what is visible in Image 1 and Image 2. Do NOT invent brands or features.',
+    ].join('\n');
+
+    const messages = [{
+      role: 'user',
+      content: [
+        { type: 'text', text: ask },
+        { type: 'image_url', image_url: { url: imageA } },
+        { type: 'image_url', image_url: { url: imageB } },
+      ],
+    }];
+
+    try {
+      const out = await completeChat({
+        providers,
+        model: String(process.env.ANALYZE_CHAT_MODEL || 'grok-4.7-build-fast'),
+        messages,
+        extra: { reasoning_effort: 'low' },
+      });
+      const rawText = String(out.text || '').replace(/^```(?:json)?\s*|\s*```$/gi, '').trim();
+      const jsonMatch = /\{[\s\S]*\}/.exec(rawText);
+      const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+      if (!parsed || !parsed.productA || !parsed.productB) {
+        return err(res, 502, '未能解析出商品主体信息');
+      }
+      const cleanStr = (v, max = 320) => String(v || '').trim().slice(0, max);
+      const cleanArr = (v) =>
+        Array.isArray(v) ? v.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 12) : [];
+      return send(res, 200, {
+        ok: true,
+        analysis: {
+          productA: {
+            name: cleanStr(parsed.productA?.name, 80),
+            appearance: cleanStr(parsed.productA?.appearance, 320),
+            logosFound: cleanArr(parsed.productA?.logosFound),
+          },
+          productB: {
+            name: cleanStr(parsed.productB?.name, 80),
+            appearance: cleanStr(parsed.productB?.appearance, 320),
+            logosFound: cleanArr(parsed.productB?.logosFound),
+          },
+          image1Type: parsed.image1Type === 'white_bg' ? 'white_bg' : 'lifestyle_infographic',
+          naturalScale: cleanStr(parsed.naturalScale, 160),
+          recommendedUsScene: cleanStr(parsed.recommendedUsScene, 220),
+        },
+        model: out.model,
+      });
+    } catch (e) {
+      const raw = String(e?.message || e).slice(0, 160);
+      return err(res, 502, `主体识别失败：${raw}`);
+    }
+  });
+
   /** GET /api/cross-border/templates */
   r.get('/cross-border/templates', (_req, res) => {
     send(res, 200, { ok: true, templates: [CROSS_BORDER_TEMPLATE] });
@@ -467,11 +582,13 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
           return send(res, 200, { ok: true, dataUrl: `data:${type};base64,${buf.toString('base64')}` });
         }
       }
-      const resp = await fetch(url, { signal: AbortSignal.timeout(15000) });
-      if (!resp.ok) return err(res, 400, `读取图片失败（HTTP ${resp.status}）`);
-      const type = resp.headers.get('content-type') || 'image/png';
+      /* 只允许公网直链：fetchPublic 会解析 DNS、逐跳校验重定向、拦掉内网与云元数据地址
+         （169.254.169.254 / 127.0.0.1 / [::ffff:127.0.0.1] 等都在 v1-media 的禁区内）。 */
+      const got = await fetchPublic(url, 12 * 1024 * 1024);
+      if (!got.ok) return err(res, 400, `读取图片失败：${got.why}`);
+      const type = String(got.contentType || '').split(';')[0].trim().toLowerCase();
       if (!type.startsWith('image/')) return err(res, 400, '目标不是图片');
-      const buf = Buffer.from(await resp.arrayBuffer());
+      const buf = got.buf;
       if (buf.length > 12 * 1024 * 1024) return err(res, 400, '图片过大');
       send(res, 200, { ok: true, dataUrl: `data:${type};base64,${buf.toString('base64')}` });
     } catch (e) {
@@ -487,6 +604,11 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     const body = req.body || {};
     // 本站自己的生成请求带 modelId/outputType，交给后面的 /api/generate
     if (body.modelId && !body.module) return next();
+    const max = Math.max(1, Number(process.env.GENERATE_RATE_MAX || 30));
+    const windowMs = Math.max(1000, Number(process.env.GENERATE_RATE_WINDOW_MS || 5 * 60_000));
+    if (rateLimit && !(await rateLimit('generate:user', req.user.id, max, windowMs))) {
+      return err(res, 429, `提交太快了，请稍后再试（每 ${Math.round(windowMs / 60000)} 分钟最多 ${max} 次）`);
+    }
     const modelId = String(body.model || body.modelId || '');
     if (!modelId) return err(res, 400, '请选择模型');
     const model = resolveModel(await modelCatalog(MODELS), modelId);
@@ -509,37 +631,65 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
       refs.push(String(body.batchSlots[0].reference));
     }
     refs = refs.slice(0, 4);
-    // dataURL 落盘成公网可取的 /uploads 地址，真正走图生图，而不是靠识图转文字
+    // dataURL 落盘成公网可取的 /uploads 地址，真正走图生图，而不是靠识图转文字。
+    // 只收两种来源：data:image/ 与 http(s):// 公网直链。
+    // 裸路径（例如别人作品的 /uploads/xxx.png）一律丢弃 —— 否则 inlineRefIfLocal 会读盘，
+    // 等于把任意本地文件当参考图发给上游。
     const persisted = [];
     for (const u of refs) {
-      if (!/^data:image\//i.test(u)) { persisted.push(u); continue; }
-      const url = persistDataUrl(u);
-      if (url) persisted.push(url);
+      if (/^data:image\//i.test(u)) {
+        const url = persistDataUrl(u);
+        if (url) persisted.push(url);
+        continue;
+      }
+      if (/^https?:\/\//i.test(u)) persisted.push(u);
+      // 其余（相对路径、file://、裸文件名）直接忽略
     }
     refs = persisted;
 
-    const prompt = [
-      body.prompt,
-      body.negativePrompt ? `\n避免：${body.negativePrompt}` : '',
-    ].filter(Boolean).join('\n').trim();
+    /* 负向词不再拼成「避免：xxx」这种中文尾巴 —— 统一转成英文强约束，放在 prompt 最末尾 */
+    const prompt = applyNegativeConstraint(
+      String(body.prompt || '').trim(),
+      body.negativePrompt || '',
+    );
     if (!prompt) return err(res, 400, '请输入提示词');
 
     const inputIds = new Set((model.inputs || []).map((f) => f.id));
     const inputs = {};
     if (inputIds.has('prompt')) inputs.prompt = prompt;
     const ratio = String(body.imageRatio || body.ratio || IMAGE_FALLBACK_RATIO);
-    if (inputIds.has('aspect_ratio')) inputs.aspect_ratio = ratio;
-    if (inputIds.has('ratio')) inputs.ratio = ratio;
+    /* 比例也要对齐模型声明过的枚举 —— 模型不支持 16:9 时直接拒单会让用户看不懂，
+       这里和 quality 一样走 pickOption，对不上就不传、用模型默认值 */
+    if (inputIds.has('aspect_ratio')) {
+      const arPicked = pickOption((model.inputs || []).find((f) => f.id === 'aspect_ratio'), ratio);
+      if (arPicked) inputs.aspect_ratio = arPicked;
+    }
+    if (inputIds.has('ratio')) {
+      const rPicked = pickOption((model.inputs || []).find((f) => f.id === 'ratio'), ratio);
+      if (rPicked) inputs.ratio = rPicked;
+    }
     const qualityField = (model.inputs || []).find((f) => f.id === 'quality');
     const quality = pickOption(qualityField, body.quality);
     if (quality) inputs.quality = quality;
     if (inputIds.has('resolution') && body.imageSize) {
-      const reso = String(body.imageSize).match(/^(\d{3,4})/)?.[1];
-      const map = { 1024: '1K', 1536: '2K', 2048: '2K', 4096: '4K' };
-      if (reso && map[Number(reso)]) {
+      /* 按「长边」归档：前端下拉里有 1440×1440 / 1280×720 / 720×1280，
+         以前只认 1024/1536/2048/4096，这些尺寸被静默丢掉，等于清晰度没生效。 */
+      const dims = String(body.imageSize).match(/(\d{3,5})\s*[x×*]\s*(\d{3,5})/i);
+      let longEdge = 0;
+      if (dims) {
+        longEdge = Math.max(Number(dims[1]), Number(dims[2]));
+      } else {
+        const single = String(body.imageSize).match(/(\d{3,5})/);
+        if (single) longEdge = Number(single[1]);
+      }
+      if (longEdge > 0) {
+        const wanted = longEdge <= 1280 ? '1K' : longEdge <= 2560 ? '2K' : '4K';
         const resField = (model.inputs || []).find((f) => f.id === 'resolution');
-        const picked = pickOption(resField, map[Number(reso)]);
-        if (picked) inputs.resolution = picked;
+        /* 模型不支持这一档时，往下退一档（4K → 2K → 1K），别让清晰度白填 */
+        for (const tier of wanted === '4K' ? ['4K', '2K', '1K'] : wanted === '2K' ? ['2K', '1K'] : ['1K']) {
+          const picked = pickOption(resField, tier);
+          if (picked) { inputs.resolution = picked; break; }
+        }
       }
     }
     const outputType = (model.outputTypes || [])[0];
@@ -581,13 +731,132 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     const id = String(req.body?.generationId || '');
     const url = persistEditDataUrl(req.body?.dataUrl);
     if (!id || !url) return err(res, 400, '参数不合法');
-    const row = (await q('SELECT id FROM generations WHERE id=$1 AND user_id=$2', [id, req.user.id])).rows[0];
+    const row = (await q('SELECT id, result_url FROM generations WHERE id=$1 AND user_id=$2', [id, req.user.id])).rows[0];
     if (!row) return err(res, 404, '生成记录不存在');
     await q(
       'UPDATE generations SET result_url=$2, result_urls=$3, thumb_url=NULL, updated_at=now() WHERE id=$1',
       [id, url, JSON.stringify([url])]
     );
+    // 清理被替换的旧局部图文件，避免 media-cache 产生孤儿文件
+    if (row.result_url && row.result_url !== url) {
+      const m = /^\/media-cache\/([a-zA-Z0-9._-]+)$/.exec(String(row.result_url).split('?')[0]);
+      if (m) fs.promises.unlink(path.join(VAR_DIR, 'media-cache', m[1])).catch(() => {});
+    }
     send(res, 200, { ok: true, url: signedUrl(req, url) });
+  });
+
+  /**
+   * POST /api/ecomm/feedback —— 画布作品 👍/👎 反馈（支持快捷标签、文字备注、最多 3 张 Ctrl+V 粘贴截图）
+   * 自动从 generations + providers 表拉取完整溯源信息（厂商、模型、参数、提示词、原参考图、成品图、上游任务号）。
+   */
+  r.post('/ecomm/feedback', requireAuth, async (req, res) => {
+    const b = req.body || {};
+    const rating = b.rating === 'up' ? 'up' : b.rating === 'down' ? 'down' : '';
+    if (!rating) return err(res, 400, '请选择好评或差评');
+
+    const rawTags = Array.isArray(b.tags) ? b.tags : [];
+    const tags = rawTags.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 8);
+    const note = String(b.note || '').trim().slice(0, 2000);
+
+    // 落盘用户粘贴/上传的截图（最多 3 张）
+    const rawShots = Array.isArray(b.screenshots) ? b.screenshots : [];
+    const savedShots = [];
+    for (const s of rawShots.slice(0, 3)) {
+      if (typeof s === 'string' && /^data:image\//i.test(s)) {
+        const saved = persistDataUrl(s);
+        if (saved) savedShots.push(saved);
+      }
+    }
+
+    try {
+      await ensureGenFeedbackTable(q);
+
+      // 查找对应的生成记录，补全厂商/模型/参数/提示词/原参考图/成品图
+      const genId = String(b.generationId || '').trim();
+      let genRow = null;
+      if (genId && !genId.startsWith('pending-')) {
+        genRow = (await q('SELECT * FROM generations WHERE id = $1 AND user_id = $2', [genId, req.user.id])).rows[0] || null;
+      }
+      if (!genRow && typeof b.resultUrl === 'string' && b.resultUrl) {
+        const cleanPath = String(b.resultUrl).replace(/^https?:\/\/[^/]+/i, '').split('?')[0];
+        if (cleanPath.startsWith('/media-cache/')) {
+          genRow = (await q(
+            'SELECT * FROM generations WHERE user_id = $1 AND result_url = $2 ORDER BY created_at DESC LIMIT 1',
+            [req.user.id, cleanPath],
+          )).rows[0] || null;
+        }
+      }
+
+      // 解析上游厂商名称
+      let providerLabel = genRow?.upstream_provider || '';
+      if (providerLabel) {
+        try {
+          const pRow = (await q('SELECT name, route_label FROM providers WHERE id = $1', [providerLabel])).rows[0];
+          if (pRow?.name) {
+            providerLabel = pRow.route_label ? `${pRow.name} (${pRow.route_label})` : pRow.name;
+          }
+        } catch { /* ignore */ }
+      }
+
+      const modelId = genRow?.model || String(b.modelName || '').trim();
+      const catalog = await modelCatalog(MODELS);
+      const mObj = catalog.find((m) => m.id === modelId || displayName(m) === modelId);
+      const modelLabel = mObj ? displayName(mObj) : (String(b.modelName || '').trim() || modelId);
+
+      let refUrls = [];
+      const rawRefs = genRow?.reference_urls;
+      if (Array.isArray(rawRefs)) refUrls = rawRefs.filter(Boolean);
+      else if (typeof rawRefs === 'string' && rawRefs.trim()) {
+        try {
+          const parsed = JSON.parse(rawRefs);
+          if (Array.isArray(parsed)) refUrls = parsed.filter(Boolean);
+        } catch { /* ignore */ }
+      }
+
+      const paramsObj = {
+        ratio: genRow?.ratio || null,
+        resolution: genRow?.resolution || null,
+        quality: genRow?.quality || null,
+        costCredits: genRow?.cost_credits ?? null,
+        status: genRow?.status || null,
+      };
+      const resultUrl = genRow?.result_url || (typeof b.resultUrl === 'string' ? b.resultUrl.replace(/^https?:\/\/[^/]+/i, '').split('?')[0] : '');
+      const promptText = genRow?.prompt || String(b.prompt || '').trim();
+      const id = `gfb_${crypto.randomBytes(8).toString('hex')}`;
+      const nowIso = new Date().toISOString();
+
+      await q(
+        `INSERT INTO generation_feedbacks
+         (id, generation_id, user_id, user_email, rating, tags, note, screenshots, model, model_name, provider, upstream_task_id, prompt, params, reference_urls, result_url, status, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'open',$17)`,
+        [
+          id,
+          genRow?.id || genId || null,
+          req.user.id,
+          req.user.email || null,
+          rating,
+          JSON.stringify(tags),
+          note,
+          JSON.stringify(savedShots),
+          modelId || null,
+          modelLabel || null,
+          providerLabel || null,
+          genRow?.upstream_task_id || null,
+          promptText || null,
+          JSON.stringify(paramsObj),
+          JSON.stringify(refUrls),
+          resultUrl || null,
+          nowIso,
+        ],
+      );
+
+      send(res, 200, {
+        ok: true,
+        feedback: { id, rating, tags, note, screenshotsCount: savedShots.length, createdAt: nowIso },
+      });
+    } catch (e) {
+      err(res, 500, `保存反馈失败：${e?.message || e}`);
+    }
   });
 
   /** POST /api/video/generate —— 原项目视频形状，转成本站生成任务 */
@@ -596,7 +865,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     const model = resolveModel(await modelCatalog(MODELS), body.model);
     if (!model) return err(res, 400, `模型不存在：${body.model || ''}`);
     if (!(model.outputTypes || []).includes('videoUrl')) return err(res, 400, '该模型不支持视频');
-    const prompt = String(body.prompt || '').trim();
+    const prompt = applyNegativeConstraint(String(body.prompt || '').trim(), body.negativePrompt || '');
     if (!prompt) return err(res, 400, '请输入提示词');
 
     const allowed = new Set((model.inputs || []).map((f) => f.id));
@@ -605,9 +874,28 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     for (const [k, v] of Object.entries(body.options || {})) {
       if (allowed.has(k) && v !== undefined && v !== null && v !== '') inputs[k] = v;
     }
+
+    /* 前端 submitVideo 把参考图放在 media 里（api.ts: media: input.references）。
+       以前后端不读这个字段，图生视频静默退化成文生视频。
+       这里和 /generate 用同一套规则：只收 data:image/ 与 http(s) 公网直链。 */
+    const rawMedia = Array.isArray(body.media) ? body.media : [];
+    const videoRefs = [];
+    for (const u of rawMedia.slice(0, 4)) {
+      if (typeof u !== 'string') continue;
+      if (/^data:image\//i.test(u)) {
+        const saved = persistDataUrl(u);
+        if (saved) videoRefs.push(saved);
+        continue;
+      }
+      if (/^https?:\/\//i.test(u)) videoRefs.push(u);
+    }
+
     const result = await submitGeneration({
       user: req.user, site: req.site,
-      body: { modelId: model.id, inputs, outputType: 'videoUrl' },
+      body: {
+        modelId: model.id, inputs, outputType: 'videoUrl',
+        ...(videoRefs.length ? { referenceNames: videoRefs } : {}),
+      },
     });
     if (result.status !== 200) return send(res, result.status, result.body);
     send(res, 200, {
@@ -625,10 +913,10 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     status: row.status,
     progress: Number(row.progress || 0),
     prompt: row.prompt,
-    model: modelNameById.get(row.model) || row.model,
-    modelName: modelNameById.get(row.model) || row.model,
+    model: modelDisplayName(row.model),
+    modelName: modelDisplayName(row.model),
     resultUrl: row.result_url ? signedUrl(req, row.result_url) : undefined,
-    thumbUrl: row.thumb_url || undefined,
+    thumbUrl: row.thumb_url ? signedUrl(req, row.thumb_url) : undefined,
     cost: row.cost_credits,
     error: row.error || undefined,
     createdAt: row.created_at,

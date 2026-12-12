@@ -25,6 +25,7 @@ import { createContentRouter } from './routes/content.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createGenerateRouter } from './routes/generate.js';
 import { createEcommRouter } from './routes/ecomm.js';
+import { createFeishuRouter } from './routes/feishu.js';
 import { createWorkspaceRouter } from './routes/workspace.js';
 import { createStorageRouter } from './routes/storage.js';
 import { createNotifyRouter } from './routes/notify.js';
@@ -426,8 +427,8 @@ if (DEV_ENDPOINTS_ENABLED) {
 }
 
 // 电商模块会上传多张参考图（dataURL），单张压缩后约 300–500KB，多图叠加会超过 2MB：
-// 这两条路径单独放宽到 12MB，其余接口仍是 2MB。
-app.use(['/api/generate', '/api/reverse'], express.json({ limit: '12mb' }));
+// 这几条路径单独放宽到 12MB，其余接口仍是 2MB。
+app.use(['/api/generate', '/api/reverse', '/api/ecomm/analyze-set', '/api/ecomm/analyze-combo', '/api/ecomm/feedback'], express.json({ limit: '12mb' }));
 /* 局部修改的成品是**前端 canvas 合成出来的整图 PNG**（最长边 1600），
    base64 后常有 4~11MB，远超全局 2MB。之前没把这条列进来，
    请求直接 413，前端 catch 掉之后静默回退成"裁剪块"，
@@ -539,9 +540,37 @@ app.use((req, res, next) => {
 const send = (res, code, body) => res.status(code).json(body);
 const err = (res, code, message, extra = {}) => res.status(code).json({ error: message, ...extra });
 
-/** 认证中间件：校验 JWT + tokenVersion（实测：登出/改密后旧 token 必须失效） */
+/** 认证中间件：校验 JWT + tokenVersion，或开放 API Key（wp_live_...，供飞书边栏插件等使用） */
 async function requireAuth(req, res, next) {
-  const token = req.cookies?.[COOKIE];
+  const authHeader = String(req.headers.authorization || '');
+  const bearer = /^Bearer\s+(\S+)$/i.exec(authHeader)?.[1] || '';
+
+  // 1) 若显式传入 wp_live_ / sk- 等开放 API Key，直接查 api_keys 表
+  if (bearer && bearer.startsWith('wp_live_')) {
+    try {
+      const hash = crypto.createHash('sha256').update(bearer).digest('hex');
+      const kRow = (await q('SELECT id, user_id, expires_at FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL', [hash])).rows[0];
+      if (!kRow) return err(res, 401, 'API Key 无效或已吊销');
+      if (kRow.expires_at && new Date(kRow.expires_at).getTime() < Date.now()) {
+        return err(res, 401, 'API Key 已过期');
+      }
+      const user = (await q('SELECT * FROM users WHERE id = $1', [kRow.user_id])).rows[0];
+      if (!user) return err(res, 401, FAIL.unauthorized);
+      q('UPDATE api_keys SET last_used_at = $1 WHERE id = $2', [new Date().toISOString(), kRow.id]).catch(() => {});
+      req.user = user;
+      try {
+        req.site = user.site_id
+          ? (await q('SELECT * FROM sites WHERE id = $1', [user.site_id])).rows[0] ?? null
+          : await resolveSite(req);
+      } catch { req.site = null; }
+      return next();
+    } catch {
+      return err(res, 401, FAIL.unauthorized);
+    }
+  }
+
+  // 2) 常规 JWT 会话（Cookie 或 Bearer JWT）
+  const token = bearer || req.cookies?.[COOKIE];
   if (!token) return err(res, 401, FAIL.unauthorized);
   let claims;
   try {
@@ -677,8 +706,9 @@ const generateRouter = createGenerateRouter({
 // 电商模块兼容层必须在 generateRouter 之前挂载：它提供 /api/models、/api/history、
 // /api/cross-border/templates 与「同步出图」版本的 /api/generate；本站请求会 next() 掉。
 app.use('/api', createEcommRouter({
-  requireAuth, q, send, err, MODELS, submitGeneration: generateRouter.submitGeneration,
+  requireAuth, q, send, err, MODELS, submitGeneration: generateRouter.submitGeneration, rateLimit,
 }));
+app.use('/api', createFeishuRouter({ requireAuth, send, err, VAR_DIR }));
 app.use('/api', generateRouter);
 
 // ================================================================ 项目 / 空间

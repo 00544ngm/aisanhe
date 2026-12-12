@@ -3,7 +3,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 
-export type DropdownOption = { value: string; label: string };
+export type DropdownOption = { value: string; label: string; disabled?: boolean; badge?: string };
 
 /** 与站点一致的下拉：自绘面板，不用系统 select 的原生弹层 */
 export function Dropdown({
@@ -112,18 +112,24 @@ export function Dropdown({
               }}
             >
               {options.map((opt) => (
-                <li key={opt.value} role="option" aria-selected={opt.value === value}>
+                <li key={opt.value} role="option" aria-selected={opt.value === value} aria-disabled={opt.disabled || undefined}>
                   <button
                     type="button"
                     className="ec-dd-item"
                     data-active={opt.value === value}
+                    disabled={opt.disabled}
+                    style={opt.disabled ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
                     onClick={() => {
+                      if (opt.disabled) return;
                       onChange(opt.value);
                       setOpen(false);
                     }}
                   >
-                    <span>{opt.label}</span>
-                    {opt.value === value ? <span className="ec-dd-check">✓</span> : null}
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{opt.label}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      {opt.badge ? <span style={{ fontSize: 11, color: '#8a8f99' }}>{opt.badge}</span> : null}
+                      {opt.value === value ? <span className="ec-dd-check">✓</span> : null}
+                    </span>
                   </button>
                 </li>
               ))}

@@ -1,9 +1,18 @@
 import { Router } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
 import { genOf, makeProfileOf } from '../lib/view.js';
 import { passwordPolicyError } from '../lib/password.js';
 import { intParam } from '../lib/query.js';
 import { generateTotpSecret, otpauthUrl, verifyTotp } from '../lib/totp.js';
 import { listLogins, recordLogin } from '../lib/login-events.js';
+
+const VAR_DIR = path.join(import.meta.dirname, '..', '..', '..', 'var');
+function localMediaExists(u) {
+  const m = /^\/media-cache\/([a-zA-Z0-9._-]+)$/.exec(String(u || '').split('?')[0]);
+  if (!m) return true;
+  return fs.existsSync(path.join(VAR_DIR, 'media-cache', m[1]));
+}
 
 /**
  * 用户域：个人资料 / 改密 / 注销 / 统计 / 作品历史 / 收藏 / 数据导出（11 条路由）。
@@ -119,8 +128,10 @@ export function createUserRouter({
     const typeArg = type ? [type] : [];
     const nowIso = new Date().toISOString();
     const [works, templates, expired] = await Promise.all([
-      q(`SELECT count(*)::int AS n FROM generations WHERE user_id = $1 AND deleted_at IS NULL${typeCond}`,
-        [req.user.id, ...typeArg]),
+      q(`SELECT count(*)::int AS n FROM generations
+         WHERE user_id = $1 AND deleted_at IS NULL AND media_deleted_at IS NULL
+           AND (media_expires_at IS NULL OR media_expires_at > $${type ? 3 : 2})${typeCond}`,
+        [req.user.id, ...typeArg, nowIso]),
       q('SELECT count(*)::int AS n FROM prompts WHERE user_id = $1', [req.user.id]),
       q(`SELECT count(*)::int AS n FROM generations
          WHERE user_id = $1 AND deleted_at IS NULL AND media_deleted_at IS NULL
@@ -140,8 +151,14 @@ export function createUserRouter({
     const page = intParam(req.query.page, { fallback: 1, min: 1 });
     // type 与 /generate/history 保持一致：生成页三个 tab 只取自己那一类作品
     const type = String(req.query.type || '').trim();
-    const conds = ['user_id = $1', 'deleted_at IS NULL'];
-    const params = [req.user.id];
+    const nowIso = new Date().toISOString();
+    const conds = [
+      'user_id = $1',
+      'deleted_at IS NULL',
+      'media_deleted_at IS NULL',
+      '(media_expires_at IS NULL OR media_expires_at > $2)',
+    ];
+    const params = [req.user.id, nowIso];
     if (type) {
       params.push(type);
       conds.push(`type = $${params.length}`);
@@ -153,10 +170,18 @@ export function createUserRouter({
        ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
+    const alive = [];
+    for (const row of rows) {
+      if (row.result_url && !localMediaExists(row.result_url)) {
+        q('UPDATE generations SET media_deleted_at = $2 WHERE id = $1 AND media_deleted_at IS NULL', [row.id, nowIso]).catch(() => {});
+        continue;
+      }
+      alive.push(row);
+    }
     const total = (await q(
       `SELECT count(*)::int AS n FROM generations WHERE ${where}`,
       params.slice(0, params.length - 2))).rows[0].n;
-    send(res, 200, { generations: rows.map(genOf), total, page, limit });
+    send(res, 200, { generations: alive.map(genOf), total: Math.max(alive.length, total - (rows.length - alive.length)), page, limit });
   });
 
   r.delete('/history/:id', requireAuth, async (req, res) => {

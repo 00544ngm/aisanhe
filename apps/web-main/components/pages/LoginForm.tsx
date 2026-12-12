@@ -116,7 +116,7 @@ export function LoginForm({
     ? { ...CARD, position: 'static', right: 'auto', bottom: 'auto', width: '100%', maxWidth: 380, padding: '20px 20px 16px' }
     : CARD;
   const [open, setOpen] = React.useState(true);
-  const [tab, setTab] = React.useState<'login' | 'register'>(initialTab);
+  const [tab, setTab] = React.useState<'login' | 'register' | 'reset'>(initialTab);
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [username, setUsername] = React.useState('');
@@ -155,7 +155,7 @@ export function LoginForm({
   }, [variant]);
 
   React.useEffect(() => {
-    if (!TURNSTILE_SITE_KEY || tab !== 'register') return;
+    if (!TURNSTILE_SITE_KEY || (tab !== 'register' && tab !== 'reset')) return;
     let disposed = false;
 
     const render = () => {
@@ -228,7 +228,7 @@ export function LoginForm({
         res = await fetch('/api/auth/send-code', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email: addr, captchaToken }),
+          body: JSON.stringify({ email: addr, captchaToken, purpose: tab === 'reset' ? 'reset' : 'register' }),
           signal: ctrl.signal,
         });
       } finally {
@@ -259,18 +259,25 @@ export function LoginForm({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (tab === 'register' && !emailCode.trim()) {
+    if ((tab === 'register' || tab === 'reset') && !emailCode.trim()) {
       setMsg({ text: '请先获取并填写邮箱验证码', ok: false });
       return;
     }
     setBusy(true);
     setMsg(null);
     try {
-      const path = tab === 'login' ? '/api/auth/login' : '/api/auth/register';
+      const path =
+        tab === 'login'
+          ? '/api/auth/login'
+          : tab === 'register'
+          ? '/api/auth/register'
+          : '/api/auth/reset-password';
       const body =
         tab === 'login'
           ? { email: email.trim(), password, ...(needTotp ? { totp: totp.trim() } : {}) }
-          : { username: username.trim(), email: email.trim(), password, captchaToken, emailCode: emailCode.trim() };
+          : tab === 'register'
+          ? { username: username.trim(), email: email.trim(), password, captchaToken, emailCode: emailCode.trim() }
+          : { email: email.trim(), emailCode: emailCode.trim(), newPassword: password };
       /* 必须带超时。
          实测：服务端建号只要 134ms，但经 Cloudflare 隧道 + 本地代理回程能拖到 40 秒以上，
          而这里是裸 await —— 网络一慢就一直「提交中…」，用户既不知道成没成、也没法重试。
@@ -292,6 +299,13 @@ export function LoginForm({
       if (!res.ok) {
         if (data?.twoFactorRequired) setNeedTotp(true);
         throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      if (tab === 'reset') {
+        setPassword('');
+        setEmailCode('');
+        setTab('login');
+        setMsg({ text: '密码已重置，请使用新密码登录', ok: true });
+        return;
       }
       setMsg({ text: tab === 'login' ? '登录成功，正在进入工作台…' : '注册成功，正在进入工作台…', ok: true });
       router.push('/workspace');
@@ -328,32 +342,50 @@ export function LoginForm({
   }
 
   return (
-    <form onSubmit={submit} style={card} aria-label={tab === 'login' ? '登录' : '注册'}>
+    <form onSubmit={submit} style={card} aria-label={tab === 'login' ? '登录' : tab === 'register' ? '注册' : '重置密码'}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <button
-          type="button"
-          onClick={() => { setTab('login'); setMsg(null); }}
-          style={{
-            flex: 1, height: 30, border: 0, borderRadius: 8, cursor: 'pointer', fontSize: 13,
-            background: tab === 'login' ? 'var(--bg-card-hover, #1e1e1e)' : 'transparent',
-            color: 'inherit', fontWeight: tab === 'login' ? 600 : 400,
-          }}
-        >
-          登录
-        </button>
-        <button
-          type="button"
-          onClick={() => { setTab('register'); setMsg(null); }}
-          onMouseEnter={() => { void ensureTurnstile(); }}
-          onFocus={() => { void ensureTurnstile(); }}
-          style={{
-            flex: 1, height: 30, border: 0, borderRadius: 8, cursor: 'pointer', fontSize: 13,
-            background: tab === 'register' ? 'var(--bg-card-hover, #1e1e1e)' : 'transparent',
-            color: 'inherit', fontWeight: tab === 'register' ? 600 : 400,
-          }}
-        >
-          注册
-        </button>
+        {tab === 'reset' ? (
+          <>
+            <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>重置密码</span>
+            <button
+              type="button"
+              onClick={() => { setTab('login'); setMsg(null); setEmailCode(''); }}
+              style={{
+                height: 28, padding: '0 10px', border: 0, borderRadius: 8, cursor: 'pointer',
+                fontSize: 12, background: 'var(--bg-card-hover, #1e1e1e)', color: 'inherit',
+              }}
+            >
+              返回登录
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => { setTab('login'); setMsg(null); }}
+              style={{
+                flex: 1, height: 30, border: 0, borderRadius: 8, cursor: 'pointer', fontSize: 13,
+                background: tab === 'login' ? 'var(--bg-card-hover, #1e1e1e)' : 'transparent',
+                color: 'inherit', fontWeight: tab === 'login' ? 600 : 400,
+              }}
+            >
+              登录
+            </button>
+            <button
+              type="button"
+              onClick={() => { setTab('register'); setMsg(null); }}
+              onMouseEnter={() => { void ensureTurnstile(); }}
+              onFocus={() => { void ensureTurnstile(); }}
+              style={{
+                flex: 1, height: 30, border: 0, borderRadius: 8, cursor: 'pointer', fontSize: 13,
+                background: tab === 'register' ? 'var(--bg-card-hover, #1e1e1e)' : 'transparent',
+                color: 'inherit', fontWeight: tab === 'register' ? 600 : 400,
+              }}
+            >
+              注册
+            </button>
+          </>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -381,17 +413,32 @@ export function LoginForm({
           <input style={FIELD} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
         </label>
         <label style={{ display: 'grid', gap: 5 }}>
-          <span style={{ opacity: 0.75, fontSize: 12 }}>密码</span>
+          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ opacity: 0.75, fontSize: 12 }}>{tab === 'reset' ? '新密码' : '密码'}</span>
+            {tab === 'login' && (
+              <button
+                type="button"
+                onClick={() => { setTab('reset'); setMsg(null); setPassword(''); setEmailCode(''); }}
+                onMouseEnter={() => { void ensureTurnstile(); }}
+                style={{
+                  border: 0, background: 'transparent', padding: 0, cursor: 'pointer',
+                  fontSize: 12, color: 'var(--accent-pink, #ff58ae)', opacity: 0.9,
+                }}
+              >
+                忘记密码？
+              </button>
+            )}
+          </span>
           <input
             style={FIELD}
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder={tab === 'register' ? '至少 10 位，含字母和数字' : '••••••••'}
+            placeholder={tab === 'login' ? '••••••••' : '至少 10 位，含字母和数字'}
             autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
           />
         </label>
-        {tab === 'register' && (
+        {(tab === 'register' || tab === 'reset') && (
           <label style={{ display: 'grid', gap: 5 }}>
             <span style={{ opacity: 0.75, fontSize: 12 }}>邮箱验证码</span>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -438,10 +485,10 @@ export function LoginForm({
         )}
       </div>
 
-      {tab === 'register' ? <div ref={captchaRef} style={{ marginTop: 10 }} /> : null}
+      {tab === 'register' || tab === 'reset' ? <div ref={captchaRef} style={{ marginTop: 10 }} /> : null}
 
       <button type="submit" style={{ ...BTN, marginTop: 12, opacity: busy ? 0.6 : 1 }} disabled={busy}>
-        {busy ? '提交中…' : tab === 'login' ? '登录' : '创建账号'}
+        {busy ? '提交中…' : tab === 'login' ? '登录' : tab === 'register' ? '创建账号' : '确认重置密码'}
       </button>
 
       {tab === 'login' && googleReady && (

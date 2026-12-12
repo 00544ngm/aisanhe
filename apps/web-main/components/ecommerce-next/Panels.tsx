@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { askConfirm, notify } from '@/lib/dialog';
-import type { ModelOption } from './api';
+import type { ModelArgSpec, ModelOption } from './api';
 import { Dropdown } from './Dropdown';
 
 export function Section({ title, extra, children }: { title: string; extra?: React.ReactNode; children: React.ReactNode }) {
@@ -22,19 +22,32 @@ export function ModelPicker({
   value,
   onChange,
   hint,
+  requireRef = false,
+  modelSpecs,
 }: {
   models: ModelOption[];
   value: string;
   onChange: (v: string) => void;
   hint?: string;
+  /** 当前模块必须传参考图时，不支持参考图的纯文生模型置灰不可选 */
+  requireRef?: boolean;
+  modelSpecs?: Record<string, ModelArgSpec>;
 }) {
+  const options = models.map((m) => {
+    const spec = modelSpecs?.[m.displayName] || modelSpecs?.[m.id];
+    const noRef = spec?.supportsRef === false;
+    const disabled = Boolean(requireRef && noRef);
+    const price = spec?.priceCredits !== undefined ? `${spec.priceCredits}币` : '';
+    const badge = disabled ? '不支持参考图' : noRef ? `仅文生${price ? ` · ${price}` : ''}` : price || undefined;
+    return { value: m.displayName, label: m.displayName, disabled, badge };
+  });
   return (
     <Section title="模型">
       <Dropdown triggerClassName="mp-trigger"
         value={value}
         ariaLabel="模型"
         placeholder={models.length === 0 ? '加载中…' : '选择模型'}
-        options={models.map((m) => ({ value: m.displayName, label: m.displayName }))}
+        options={options}
         onChange={onChange}
       />
       {hint ? <div className="ec-card-hint">{hint}</div> : null}
@@ -235,7 +248,7 @@ export function ReferenceCard({
   );
 }
 
-const RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'];
+const RATIOS = ['1:1', '3:4', '2:3', '4:3', '3:2', '9:16', '16:9', '21:9'];
 /* 尺寸选项后面标出像素。1440×1440 是新增的电商主图常用档
  * （火山 Seedream 实测支持，size 回显精确；ArtCat 只认 1k/2k，会就近出 1254/2560）。 */
 const SIZES = [
@@ -256,6 +269,7 @@ export function ParamsCard({
   quality,
   onQuality,
   modelArgs,
+  ratioOptions,
 }: {
   ratio: string;
   onRatio: (v: string) => void;
@@ -266,12 +280,22 @@ export function ParamsCard({
   /** 当前模型支持的参数名（来自 /api/generate/models）。不支持的就隐藏对应控件，
    *  避免用户选了半天、结果参数根本没传给上游。接口没返回时默认全显示。 */
   modelArgs?: string[];
+  /** 当前模型的 aspect_ratio 可选值（选项级映射）。
+   *  传了就用它过滤比例下拉；没传（接口没返回 / 模型没声明 options）→ 显示全部。 */
+  ratioOptions?: string[];
 }) {
   const args = Array.isArray(modelArgs) && modelArgs.length ? modelArgs : null;
   const showRatio = !args || args.includes('aspect_ratio');
   const showSize = !args || args.includes('resolution') || args.includes('size');
   const showQuality = !args || args.includes('quality');
   const cols = [showRatio, showSize].filter(Boolean).length;
+
+  /* 选项级过滤：模型只声明了 1:1/4:3/3:4 时，下拉里只出现这三项。
+     过滤后为空则回落到全部，避免接口字段缺失导致下拉空掉。 */
+  const allowedRatios = React.useMemo(() => {
+    const list = Array.isArray(ratioOptions) ? ratioOptions.filter((r) => RATIOS.includes(r)) : [];
+    return list.length ? list : RATIOS;
+  }, [ratioOptions]);
 
   return (
     <Section title="参数">
@@ -283,7 +307,7 @@ export function ParamsCard({
               <Dropdown triggerClassName="mp-trigger"
                 value={ratio}
                 ariaLabel="比例"
-                options={RATIOS.map((r) => ({ value: r, label: r }))}
+                options={allowedRatios.map((r) => ({ value: r, label: r }))}
                 onChange={onRatio}
               />
             </div>

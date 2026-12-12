@@ -212,7 +212,7 @@ const ARK_BASE = 'https://ark.cn-beijing.volces.com/api/v3';
    避免挑到未开通的变体后 404。 */
 const ARK_IMG = {
   best: 'doubao-seedream-5-5-261028',      // images/generations ✓
-  std: 'doubao-seedream-5-0-260128',       // images/generations ✓
+  std: 'doubao-seedream-5-0-pro-260628',   // 5-0-260128 端点已关闭，改用 5-0-pro ✓
   lite: 'doubao-seedream-5-0-flash-260915',// images/generations ✓
 };
 // 兼容旧引用
@@ -221,9 +221,11 @@ const ARK_IMG_I2I = ARK_IMG.best;
 // 视频沿用 Seedance 1.0 Pro
 const ARK_VID_T2V = 'doubao-seedance-1-0-pro-250528';
 const ARK_VID_I2V = 'doubao-seedance-1-0-pro-250528';   // Pro 同一模型用 content 里的 image_url 区分 t2v/i2v
+// 火山 Seedream 5.x 要求面积 >= 921,600 像素（768x1024=786432 与 1280x548=701440 会直接 400）
 const ARK_SIZE = {
   '16:9': '1280x720', '9:16': '720x1280', '1:1': '1024x1024',
-  '4:3': '1024x768', '3:4': '768x1024', '21:9': '1280x548',
+  '4:3': '1280x960', '3:4': '960x1280', '21:9': '1512x648',
+  '2:3': '832x1248', '3:2': '1248x832',
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -642,6 +644,13 @@ const OPENAI_MODEL_MAP = {
     dragon_seedance_2_5: 'seedance-2.5-特价',
     lj_seedance_2_0_mini: 'seedance-2.0-mini竖屏',
     lj_gz_sd2_0_933_720p: '官转GZ-SD2.0-933-720p',
+    /* 路线九 ToAPIs (toapis.cn)：异步生图 + 公网 URL 多图参考 */
+    toapis_seedream_55: 'doubao-seedream-5-5',
+    toapis_gpt_26_sunburst: 'gpt-image-2.6-sunburst',
+    toapis_gpt_25_sunburst: 'gpt-image-2.5-sunburst',
+    toapis_nano_banana_21: 'gemini-nano-banana-2.1',
+    toapis_qwen_30_pro: 'qwen-image-3.0-pro',
+    toapis_flux_kontext_pro: 'flux-kontext-pro',
 };
 
 /** 真调用上游（两种契约风格；密钥只从环境变量读，绝不落库） */
@@ -765,9 +774,19 @@ function catsParams(gen, isVideo = false, provider = null) {
   const ratio = String(gen.ratio || '1:1');
   const wanted = String(gen.resolution || '').toLowerCase();
 
-  /* 哪些模型吃 aspectRatio 而不是 size/resolution。
-     目前实测确认的是 flux 系列；其余按 size+resolution 走（gptImage2 已验证正常）。
-     判断用「模型 id + 上游模型名」两个来源，避免只改了一处就漏掉。 */
+  /* 比例字段按模型分化（2026-11-24 直连实测，别再凭感觉改）：
+   *
+   *   nanoBananaPro 只认 aspectRatio（驼峰），值直接用 '3:4' 这种比例串
+   *       { aspectRatio:'3:4' }            → 896×1200   ✅
+   *       { size:'3:4' } / { aspect_ratio } → 1024×1024  ❌ 被忽略
+   *
+   *   gptImage25 / gptImage2 只认 size
+   *       { size:'3:4' }       → 1086×1448  ✅
+   *       { aspectRatio:'3:4' } → 1254×1254  ❌ 被忽略
+   *
+   *   flux 系列认 aspectRatio，但值是 square / portrait / landscape
+   *
+   * 判断用「模型 id + 上游模型名」两个来源，避免只改了一处就漏掉。 */
   const upstream = String(OPENAI_MODEL_MAP[gen.model] || gen.model || '').toLowerCase();
   const key = `${String(gen.model || '').toLowerCase()} ${upstream}`;
   if (/flux/.test(key)) {
@@ -779,7 +798,14 @@ function catsParams(gen, isVideo = false, provider = null) {
     return { aspectRatio: ASPECT[ratio] || 'square' };
   }
 
-  /* 其余图片模型：size 传比例字符串，resolution 放行实测可用的 1k / 2k */
+  /* Nano Banana 一族：必须用 aspectRatio，且值就是比例串本身 */
+  if (/nanobanana/.test(key)) {
+    const VERIFIED_NB = new Set(['1k', '2k']);
+    const nbRes = VERIFIED_NB.has(wanted) ? wanted : '1k';
+    return { aspectRatio: ratio, resolution: nbRes };
+  }
+
+  /* 其余图片模型（gptImage2 / gptImage25 / seedream5Pro …）：size 传比例字符串 */
   const VERIFIED = new Set(['1k', '2k']);
   const resolution = VERIFIED.has(wanted) ? wanted : '1k';
   return { size: ratio, resolution };
@@ -891,11 +917,96 @@ async function callCatsApi(provider, gen) {
   }
   throw new Error(`上游任务超时（task ${taskId}，最后状态 ${last?.status || 'unknown'}）`);
 }
+/**
+ * ToAPIs (toapis.cn/v1) 适配器：
+ *   提交  POST {base}/images/generations   body: { model, prompt, size: '3:4', n: 1, image_urls?: [https://...] }
+ *   轮询  GET  {base}/images/generations/{id}  -> status: 'completed', result.data[0].url, billing.cost_usd
+ *   注意：image_urls 只接受公网直链，不支持 base64。
+ */
+async function callToapis(provider, gen) {
+  const key = provider.credential_ref ? process.env[provider.credential_ref] : '';
+  if (!key) throw new Error(`未配置 ${provider.credential_ref}`);
+  const base = String(provider.base_url || 'https://toapis.cn/v1').replace(/\/$/, '');
+  const upstreamModel = OPENAI_MODEL_MAP[gen.model] || gen.model;
+
+  // 提取公网可达参考图 URL（跳过 dataURL，因为 ToAPIs 不接受 base64）
+  let rawRefs = [];
+  try {
+    rawRefs = Array.isArray(gen.reference_urls)
+      ? gen.reference_urls
+      : typeof gen.reference_urls === 'string'
+        ? JSON.parse(gen.reference_urls || '[]')
+        : [];
+  } catch { rawRefs = []; }
+  const publicUrls = (Array.isArray(rawRefs) ? rawRefs : [])
+    .filter(Boolean)
+    .map((u) => publicRef(u))
+    .filter((u) => /^https?:\/\//i.test(u) && !/127\.0\.0\.1|localhost/i.test(u))
+    .slice(0, 6);
+
+  const ratio = String(gen.ratio || '1:1');
+  const size = /^grok-image/i.test(upstreamModel) ? '1k' : ratio;
+  const payload = {
+    model: upstreamModel,
+    prompt: String(gen.prompt || ''),
+    size,
+    n: 1,
+    ...(publicUrls.length ? { image_urls: publicUrls } : {}),
+  };
+
+  const sub = await upstreamFetch(`${base}/images/generations`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const subText = await sub.text();
+  if (!sub.ok) throw new Error(`ToAPIs HTTP ${sub.status} ${subText.slice(0, 200)}`);
+  const created = JSON.parse(subText || '{}');
+  const taskId = created?.id;
+  if (!taskId) throw new Error('ToAPIs 未返回任务号');
+
+  try {
+    await query(
+      `UPDATE generations SET upstream_provider=$2, upstream_task_id=$3, upstream_status='submitted', updated_at=now() WHERE id=$1`,
+      [gen.id, provider.id, String(taskId)],
+    );
+  } catch { /* ignore */ }
+
+  const deadline = Date.now() + 5 * 60 * 1000;
+  let last = null;
+  while (Date.now() < deadline) {
+    await sleep(3000);
+    const r = await upstreamFetch(`${base}/images/generations/${encodeURIComponent(taskId)}`, {
+      headers: { authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!r.ok) continue;
+    const d = await r.json().catch(() => ({}));
+    last = d;
+    if (d.status === 'completed' || d.status === 'succeeded') {
+      const url = d?.result?.data?.[0]?.url || d?.data?.[0]?.url;
+      if (!url) throw new Error('ToAPIs 完成但无结果地址');
+      const costUsd = Number(d?.billing?.cost_usd);
+      if (Number.isFinite(costUsd) && costUsd > 0) {
+        await query(`UPDATE generations SET upstream_cost=$2, upstream_status='completed' WHERE id=$1`, [gen.id, costUsd]).catch(() => {});
+      }
+      const cached = await cacheRemote(String(url), gen, 'image', provider);
+      return { resultUrl: cached, thumbUrl: null, raw: d };
+    }
+    if (d.status === 'failed' || d.status === 'error') {
+      throw new Error(`ToAPIs 任务失败：${String(d?.error?.message || d?.message || '未知').slice(0, 200)}`);
+    }
+  }
+  throw new Error(`ToAPIs 任务超时（task ${taskId}，最后状态 ${last?.status || 'unknown'}）`);
+}
+
 async function callProvider(provider, gen) {
   const style0 = String(provider.style || 'wangpai');
   if (style0 === 'wangpai-v1') return callWangpaiV1(provider, gen);
   if (style0 === 'volcengine') return callVolcengine(provider, gen);
   if (style0 === 'catsapi') return callCatsApi(provider, gen);
+  if (style0 === 'toapis') return callToapis(provider, gen);
   // 灵境的视频是独立接口（/v1/videos），图片仍走下面的 openai 兼容分支
   if (style0 === 'lingjing' && /video/i.test(String(gen.output_type || ''))) return callLingjingVideo(provider, gen);
   const key = provider.credential_ref ? process.env[provider.credential_ref] : null;
@@ -922,14 +1033,27 @@ async function callProvider(provider, gen) {
     throw new Error(`${provider.name || provider.id} 不支持参考图（/images/generations 无图输入），跳过`);
   }
 
-  const body = openaiCompatible
+  const body = style === 'lingjing'
     ? {
-      model: OPENAI_MODEL_MAP[gen.model] || gen.model, prompt: gen.prompt, n: 1, size: '1024x1024', response_format: 'url',
+      model: OPENAI_MODEL_MAP[gen.model] || gen.model,
+      prompt: gen.prompt,
+      n: 1,
+      aspect_ratio: String(gen.ratio || '1:1'),
+      resolution: String(gen.resolution || '1K').toUpperCase(),
+      response_format: 'url',
     }
-    : {
-      model: gen.model, prompt: gen.prompt, outputType: gen.output_type,
-      ratio: gen.ratio, quality: gen.quality, duration: gen.duration,
-    };
+    : openaiCompatible
+      ? {
+        model: OPENAI_MODEL_MAP[gen.model] || gen.model,
+        prompt: gen.prompt,
+        n: 1,
+        size: ARK_SIZE[String(gen.ratio || '')] || '1024x1024',
+        response_format: 'url',
+      }
+      : {
+        model: gen.model, prompt: gen.prompt, outputType: gen.output_type,
+        ratio: gen.ratio, quality: gen.quality, duration: gen.duration,
+      };
 
   const res = await upstreamFetch(url, {
     method: 'POST',
@@ -1304,8 +1428,8 @@ async function tick() {
         const rescued = await tryRescueFromUpstream(g);
         if (rescued) {
           await ensureThumb(g, rescued);
-          await succeed(g, rescued, null, WORKER_ID);
-          await query(`UPDATE jobs SET status='done',finished_at=$2 WHERE id=$1`, [row.job_id, nowIso()]);
+          await succeed(g, rescued, null, null);
+          await query(`UPDATE jobs SET status='succeeded',finished_at=$2,lease_expires_at=NULL WHERE id=$1`, [row.job_id, nowIso()]);
           log.info(`[pipeline] orphan ${row.gen_id} rescued (job ${row.job_id})`);
         }
       } catch (e) {
@@ -1355,7 +1479,7 @@ export async function sweepExpiredMedia({ limit = 200 } = {}) {
   const rows = (await query(
     `SELECT id, result_url, thumb_url FROM generations
       WHERE media_expires_at IS NOT NULL AND media_expires_at < $1
-        AND media_deleted_at IS NULL AND deleted_at IS NULL
+        AND media_deleted_at IS NULL
       ORDER BY media_expires_at ASC LIMIT $2`,
     [nowIso(), Math.min(1000, Math.max(1, limit))]
   )).rows;
@@ -1380,10 +1504,44 @@ export async function sweepExpiredMedia({ limit = 200 } = {}) {
   return { scanned: rows.length, deleted, marked, failed };
 }
 
+/** 清理过期的临时上传参考图（var/uploads 中超过保留天数且未在 uploads 表登记的文件） */
+export async function sweepExpiredUploads({ limit = 200 } = {}) {
+  const dir = path.join(VAR_DIR, 'uploads');
+  let entries = [];
+  try {
+    entries = await fs.promises.readdir(dir);
+  } catch {
+    return { scanned: 0, deleted: 0 };
+  }
+  const cutoff = Date.now() - retentionDays() * 86400000;
+  let scanned = 0;
+  let deleted = 0;
+  for (const name of entries) {
+    if (scanned >= limit) break;
+    if (!MEDIA_FILE.test(name)) continue;
+    const full = path.join(dir, name);
+    try {
+      const st = await fs.promises.stat(full);
+      if (!st.isFile() || st.mtimeMs >= cutoff) continue;
+      scanned += 1;
+      const url = `/uploads/${name}`;
+      const kept = (await query('SELECT 1 FROM uploads WHERE url=$1 LIMIT 1', [url])).rows[0];
+      if (kept) continue;
+      await unlinkQuiet(full);
+      deleted += 1;
+    } catch { /* ignore */ }
+  }
+  if (deleted) log.info(`[cleanup] uploads scanned=${scanned} deleted=${deleted}`);
+  return { scanned, deleted };
+}
+
 function startCleanup() {
   if (cleanupTimer) return;
   const every = Math.max(60_000, Number(process.env.MEDIA_CLEANUP_INTERVAL_MS) || 30 * 60_000);
-  const run = () => sweepExpiredMedia().catch((e) => log.warn(`[cleanup] ${e?.message}`));
+  const run = async () => {
+    await sweepExpiredMedia().catch((e) => log.warn(`[cleanup] ${e?.message}`));
+    await sweepExpiredUploads().catch((e) => log.warn(`[cleanup] uploads ${e?.message}`));
+  };
   cleanupTimer = setInterval(run, every);
   if (cleanupTimer.unref) cleanupTimer.unref();
   setTimeout(run, 30_000).unref?.();

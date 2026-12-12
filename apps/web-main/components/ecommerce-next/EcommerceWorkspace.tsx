@@ -2,12 +2,13 @@
 
 import React from 'react';
 import {
+  analyzeCombo,
   analyzeImageSet,
   fileToDataUrl,
   loadHistory,
   loadPresets,
   loadModels,
-  loadModelArgs,
+  loadModelArgSpecs,
   reversePrompt,
   submitImage,
   finalizeLocalEdit,
@@ -17,15 +18,27 @@ import {
   type PromptPreset,
   type ModelOption,
   type TabKey,
+  type ModelArgSpec,
 } from './api';
 import { Canvas } from './Canvas';
+import { buildComboPrompt, type ComboAnalysis, type ComboScale, type ComboStyle } from './comboPrompt';
 import { ExtraFields, ModelPicker, ParamsCard, PromptCard, ReferenceCard, Section, SubmitBar } from './Panels';
 import type { ExtraFieldDef } from './Panels';
 import { Dropdown } from './Dropdown';
 import { AnnotateModal } from './AnnotateModal';
+import { CutoutModal } from './CutoutModal';
+import { FeedbackModal } from './FeedbackModal';
+import { compositeCutoutOnBackground, extractForegroundCutout } from './psdExport';
 import { ImitatePanel } from './ImitatePanel';
 import { LocalEditSelector } from './LocalEditSelector';
-import { compositeRegion, cropRegion, type EditRect } from './localEdit';
+import {
+  compositeRegion,
+  cropRegion,
+  renderAnnotatedImage,
+  type BrushStroke,
+  type EditMode,
+  type EditRect,
+} from './localEdit';
 import { buildImageOptimizationPrompt, IMAGE_OPTIMIZATION_TEMPLATE_LENGTH } from './imageOptimizationPrompt';
 import {
   Boxes,
@@ -63,7 +76,7 @@ const TABS: TabDef[] = [
   { key: 'imitate', label: '模仿套图', module: 'image_imitation', hint: '按参考图的构图与风格生成一组套图', icon: Copy },
   { key: 'marketing', label: '营销单图', module: 'marketing_single', hint: '带卖点文案的营销图', icon: Megaphone },
   { key: 'reverse', label: '视觉解析', icon: Eye },
-  { key: 'combo', label: '组合场景', module: 'combo', hint: '把产品放进指定场景', icon: Boxes },
+  { key: 'combo', label: '组合场景', module: 'combo', hint: 'A+B 主辅搭配', icon: Boxes },
   { key: 'history', label: '历史记录', icon: Clock3 },
 ];
 
@@ -75,15 +88,30 @@ const EMPTY_PROMPT: Record<string, string> = {
   optimize: '电商主图：纯白背景，产品居中，边缘干净，细节清晰',
   imitate: '按参考图的光影与构图，替换为我的产品',
   marketing: '夏季促销主视觉，产品居中，留出标题空间，浅色渐变背景',
-  combo: '产品放在明亮的厨房台面上，背景虚化，暖色日光',
+  combo: '',
 };
+
+/** 主图优化一次最多传几张原图（每张独立跑一次优化） */
+const OPT_REF_MAX = 5;
+
+/** 必须传参考图的模块：不支持参考图的纯文生模型（如灵境）在这些模块里自动置灰且不作为默认选中 */
+const REF_REQUIRED_TABS = new Set<TabKey>(['whitebg', 'edit', 'optimize', 'imitate', 'combo']);
+const ALL_RATIOS = ['1:1', '3:4', '2:3', '4:3', '3:2', '9:16', '16:9', '21:9'];
+const OPT_SIZES = [
+  { value: '1024x1024', label: '1K（1024×1024）' },
+  { value: '1440x1440', label: '1.5K（1440×1440）' },
+  { value: '2048x2048', label: '2K（2048×2048）' },
+];
 
 const SIZE_MAP: Record<string, string> = {
   '1:1': '1024x1024',
   '4:3': '1280x960',
   '3:4': '960x1280',
+  '2:3': '853x1280',
+  '3:2': '1280x853',
   '16:9': '1280x720',
   '9:16': '720x1280',
+  '21:9': '1680x720',
 };
 
 /** 单次最多出几张（同时也决定参考图位数的默认上限）。
@@ -122,6 +150,43 @@ const EXTRA_FIELDS: Record<string, ExtraFieldDef[]> = {
   ],
 };
 
+/**
+ * 站内素材 URL 的签名是否已过期。
+ *
+ * `/uploads` 与 `/media-cache` 挂了 media guard：地址带 `?expires=&signature=`，
+ * 默认有效期 3600 秒（见 apps/api/src/lib/media-access.js）。过期后一律 401，
+ * 浏览器里就是一张破图 —— 而 sessionStorage 缓存下来的正是这些带签名的旧地址。
+ *
+ * 没有 expires 参数的（外链或未签名）一律当作「没过期」，交给浏览器自己判断。
+ */
+function isMediaSignatureExpired(url: string): boolean {
+  const m = /[?&]expires=(\d+)/.exec(String(url || ''));
+  if (!m) return false;
+  const expires = Number(m[1]);
+  if (!Number.isFinite(expires)) return false;
+  // 留 60 秒余量，避免刚好卡在边界上
+  return expires * 1000 <= Date.now() + 60_000;
+}
+
+/**
+ * 限并发跑一批任务。
+ *
+ * 后端对每个用户同时进行中的生成任务有上限（USER_GENERATION_CONCURRENCY，默认 5）。
+ * 以前 runBatch / runCombo 用 Promise.all 一次全发，出 10 张时从第 6 张起直接失败；
+ * 这里统一改成最多 3 路并发（与 runOptimize 原有做法一致）。
+ */
+async function runWithLimit(jobs: Array<() => Promise<void>>, limit = 3): Promise<void> {
+  const queue = jobs.slice();
+  const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    for (;;) {
+      const job = queue.shift();
+      if (!job) return;
+      await job();
+    }
+  });
+  await Promise.all(workers);
+}
+
 function extraPromptLines(tabKey: string, values: Record<string, string>, marketing: string): string[] {
   const lines: string[] = [];
   if (tabKey === 'marketing') {
@@ -158,23 +223,39 @@ export default function EcommerceWorkspace() {
   const [tab, setTab] = React.useState<TabKey>('image');
   const [models, setModels] = React.useState<ModelOption[]>([]);
   /** 模型 → 支持的参数名（来自 /api/generate/models 的 inputs） */
-  const [modelArgs, setModelArgs] = React.useState<Record<string, string[]>>({});
+  const [modelSpecs, setModelSpecs] = React.useState<Record<string, ModelArgSpec>>({});
+  /** 从 specs 派生：{ 模型: ['aspect_ratio', ...] }，兼容原有「只看参数名」的用法 */
+  const modelArgs = React.useMemo(() => {
+    const out: Record<string, string[]> = {};
+    for (const [k, v] of Object.entries(modelSpecs)) out[k] = v.ids;
+    return out;
+  }, [modelSpecs]);
   const [model, setModel] = React.useState('');
   const [prompt, setPrompt] = React.useState(EMPTY_PROMPT.image);
   const [negative, setNegative] = React.useState('');
   const [whiteBg, setWhiteBg] = React.useState<'#FFFFFF' | '#F5F5F5'>('#FFFFFF');
   const [keepShadow, setKeepShadow] = React.useState(true);
   const [lockProduct, setLockProduct] = React.useState(true);
+  const [pixelLockProduct, setPixelLockProduct] = React.useState(false);
+  const [editMode, setEditMode] = React.useState<EditMode>('brush');
   const [editRect, setEditRect] = React.useState<EditRect | null>(null);
+  const [editStrokes, setEditStrokes] = React.useState<BrushStroke[]>([]);
   const [ratio, setRatio] = React.useState('1:1');
   const [imageCount, setImageCount] = React.useState(1);
   // 主图优化（对齐压缩包原版）：独立原图 / 人群定位 / 品牌名 / 比例 / 清晰度 / 1–10 张
-  const [optRef, setOptRef] = React.useState('');
+  /* 主图优化支持多张原图：optRefs 是主数据，optRef 派生成「第一张」，
+     这样原有所有只认单张的逻辑（快捷操作、复用、提示词）保持原样。 */
+  const [optRefs, setOptRefs] = React.useState<string[]>([]);
+  const optRef = optRefs[0] || '';
+  const setOptRef = React.useCallback((url: string) => {
+    setOptRefs(url ? [url] : []);
+  }, []);
   const [optTarget, setOptTarget] = React.useState('');
   const [optBrand, setOptBrand] = React.useState('');
   const [optRatio, setOptRatio] = React.useState('1:1');
   const [optSize, setOptSize] = React.useState('1024x1024');
   const [optCount, setOptCount] = React.useState(1);
+  const [optUnifiedStyle, setOptUnifiedStyle] = React.useState(true);
   const optInputRef = React.useRef<HTMLInputElement | null>(null);
   const [runMode, setRunMode] = React.useState<'single' | 'infinite'>('single');
   const [infiniteRunning, setInfiniteRunning] = React.useState(false);
@@ -185,10 +266,14 @@ export default function EcommerceWorkspace() {
   const [size, setSize] = React.useState('1024x1024');
   const [quality, setQuality] = React.useState('high');
   const [refs, setRefs] = React.useState<string[]>([]);
-  // 组合场景：A 组产品图 + B 组场景图，交给视觉模型分析后再生成套图
+  // 组合场景：A 主品图 + B 辅品图，支持前置视觉主体识别（防变形、自动去商标Logo）+ 沃尔玛模式预设
   const [comboA, setComboA] = React.useState<string[]>([]);
   const [comboB, setComboB] = React.useState<string[]>([]);
   const [comboNote, setComboNote] = React.useState('');
+  const [comboStyle, setComboStyle] = React.useState<ComboStyle>('auto');
+  const [comboScale, setComboScale] = React.useState<ComboScale>('auto');
+  const [comboPreAnalyze, setComboPreAnalyze] = React.useState(true);
+  const comboAnalysisCacheRef = React.useRef<{ key: string; data: ComboAnalysis } | null>(null);
   const comboAInput = React.useRef<HTMLInputElement | null>(null);
   const comboBInput = React.useRef<HTMLInputElement | null>(null);
   const [slotBoost, setSlotBoost] = React.useState(0);
@@ -204,6 +289,9 @@ export default function EcommerceWorkspace() {
     toastTimer.current = setTimeout(() => setToast(''), 2200);
   }, []);
   const [annotateTile, setAnnotateTile] = React.useState<GenImage | null>(null);
+  const [cutoutTile, setCutoutTile] = React.useState<GenImage | null>(null);
+  const [feedbackTarget, setFeedbackTarget] = React.useState<{ tile: GenImage; rating: 'up' | 'down' } | null>(null);
+  const [feedbackMap, setFeedbackMap] = React.useState<Record<string, 'up' | 'down'>>({});
 
   const [history, setHistory] = React.useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = React.useState(false);
@@ -226,13 +314,20 @@ export default function EcommerceWorkspace() {
       .then((list) => {
         if (!alive) return;
         setModels(list);
-        const first = list.find((m) => m.outputType === 'imageUrl');
+        let picked = '';
+        try {
+          picked = window.sessionStorage.getItem('wangpai.ec.pickModel') || '';
+          if (picked) window.sessionStorage.removeItem('wangpai.ec.pickModel');
+        } catch { /* ignore */ }
+        const fromCenter = picked ? list.find((m) => m.outputType === 'imageUrl' && (m.displayName === picked || m.id === picked)) : null;
+        const first = fromCenter || list.find((m) => m.outputType === 'imageUrl');
         if (first) setModel(first.displayName);
       })
       .catch(() => undefined);
-    /* 同时拉「每个模型支持哪些参数」，用来决定显示哪些下拉。
-       不同模型差别很大：image-2/3/8 有 quality，ArtCat 那几个没有 resolution。 */
-    loadModelArgs().then((map) => { if (alive) setModelArgs(map); }).catch(() => undefined);
+    /* 同时拉「每个模型支持哪些参数、每个参数能取哪些值」：
+       前者决定显示哪些下拉，后者决定下拉里出现哪几个选项
+       （例如 MT · GPT Image 2 只支持 1:1/16:9/9:16/4:3/3:4，就不该出现 21:9）。 */
+    loadModelArgSpecs().then((map) => { if (alive) setModelSpecs(map); }).catch(() => undefined);
     return () => { alive = false; };
   }, []);
 
@@ -256,20 +351,26 @@ export default function EcommerceWorkspace() {
   }, [tab]);
 
   // 同标签页内切回来先用上次的作品占位；放在挂载后读取，避免 SSR/CSR 首屏文本不一致。
+  // 注意：里面存的是带签名的 URL，签名只有 1 小时有效期（media-access.js）。
+  // 过期的条目直接丢掉，否则刷新后画布上是一堆 401 的破图，看起来像「作品没了」。
   React.useEffect(() => {
     try {
       const raw = window.sessionStorage.getItem('wangpai.ec.tiles');
       const list = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(list) && list.length) {
-        setTiles((prev) => (prev.length ? prev : list.slice(0, 60)));
+      const aliveList = Array.isArray(list)
+        ? list.filter((t) => t && t.url && !isMediaSignatureExpired(t.url)).slice(0, 60)
+        : [];
+      if (aliveList.length) {
+        setTiles((prev) => (prev.length ? prev : aliveList));
       }
     } catch {
       /* 隐私模式/配额不足时忽略 */
     }
   }, []);
 
-  // 切页面/刷新后画布不会保留，这里用服务端生成记录把「我的作品」恢复出来；
-  // 只在本地还没有作品时填充，避免打断正在生成/当前会话的结果。
+  // 切页面/刷新后画布不会保留，这里用服务端生成记录把「我的作品」恢复出来。
+  // 服务端每次都会重新签名，所以这里的 URL 一定是新的 —— 以它为准合并，
+  // 不再「本地非空就跳过」（那会导致过期签名一直挡着新 URL，画布空白）。
   React.useEffect(() => {
     let alive = true;
     loadHistory()
@@ -304,7 +405,21 @@ export default function EcommerceWorkspace() {
           });
         });
         if (!seeded.length) return;
-        setTiles((prev) => (prev.length ? prev : seeded));
+        /* 以服务端为准合并：
+           - 本地正在生成/失败的卡片保留在最前
+           - 服务端的 items 用新签名 URL，放在中间
+           - 本地已完成的、签名还没过期的、且服务端没有的（比如刚生成还没进历史）补在后面
+           按「去掉查询串的路径」去重，避免同一张图出现两次。 */
+        setTiles((prev) => {
+          const key = (u: string) => String(u || '').split('?')[0];
+          const seen = new Set(seeded.map((s) => key(s.url)).filter(Boolean));
+          const keepPending = prev.filter((t) => t.status !== 'done');
+          const localDone = prev.filter(
+            (t) => t.status === 'done' && t.url && !isMediaSignatureExpired(t.url) && !seen.has(key(t.url)),
+          );
+          for (const t of localDone) seen.add(key(t.url));
+          return [...keepPending, ...seeded, ...localDone].slice(0, 120);
+        });
       })
       .catch(() => undefined);
     return () => { alive = false; };
@@ -357,6 +472,10 @@ export default function EcommerceWorkspace() {
   }, []);
 
   const imageModels = React.useMemo(() => models.filter((m) => m.outputType === 'imageUrl'), [models]);
+  const refCapableModels = React.useMemo(
+    () => imageModels.filter((m) => (modelSpecs[m.displayName] || modelSpecs[m.id])?.supportsRef !== false),
+    [imageModels, modelSpecs],
+  );
   const presetList: PromptPreset[] = React.useMemo(() => {
     if (presets[tab]?.length) return presets[tab];
     return (PROMPT_PRESETS[tab] || []).map((p, i) => ({ id: `local-${i}`, label: p.label, prompt: p.text }));
@@ -364,10 +483,17 @@ export default function EcommerceWorkspace() {
 
   React.useEffect(() => {
     if (tab === 'history' || tab === 'reverse') return;
-    if (imageModels.length && !imageModels.some((m) => m.displayName === model)) {
-      setModel(imageModels[0].displayName);
+    if (!imageModels.length) return;
+    const mustRef = REF_REQUIRED_TABS.has(tab);
+    const pool = mustRef && refCapableModels.length ? refCapableModels : imageModels;
+    const currentValid = pool.some((m) => m.displayName === model);
+    // 首次加载拿到 modelSpecs 后，如果当前默认落在仅文生模型上，优先切到第一个支持参考图的模型
+    const isCurrentNoRef = (modelSpecs[model])?.supportsRef === false;
+    if (!currentValid || (!mustRef && !model && refCapableModels.length) || (isCurrentNoRef && model === imageModels[0]?.displayName && refCapableModels.length)) {
+      const preferred = refCapableModels[0] || pool[0];
+      if (preferred && preferred.displayName !== model) setModel(preferred.displayName);
     }
-  }, [tab, imageModels, model]);
+  }, [tab, imageModels, refCapableModels, model, modelSpecs]);
 
   // 参考图换了，旧选区就不再对应，清掉避免框到错误位置（上传/删除时已显式清理）
 
@@ -383,14 +509,24 @@ export default function EcommerceWorkspace() {
     setError('');
     setSlotBoost(0);
     setImageCount(1);
-    if (key !== 'edit') setEditRect(null);
+    if (key !== 'edit') {
+      setEditRect(null);
+      setEditStrokes([]);
+    }
     if (key === 'history' || key === 'reverse') {
       // keep model
     } else {
-      const first = imageModels[0];
-      if (first) setModel(first.displayName);
+      // 保留用户已选的可用模型；仅当目标模块要求参考图且当前模型不支持时，自动切到第一个支持参考图的模型
+      const mustRef = REF_REQUIRED_TABS.has(key);
+      const currentSpec = modelSpecs[model];
+      if (!model || (mustRef && currentSpec?.supportsRef === false)) {
+        const preferred = refCapableModels[0] || imageModels[0];
+        if (preferred) setModel(preferred.displayName);
+      }
       if (!prompt.trim() || Object.values(EMPTY_PROMPT).includes(prompt)) {
-        setPrompt(EMPTY_PROMPT[key] || EMPTY_PROMPT.image);
+        /* 用 ?? 而不是 ||：某个 tab 的默认提示词允许是空字符串，
+           || 会把它换成「白色陶瓷马克杯」那种与本 tab 无关的默认值。 */
+        setPrompt(EMPTY_PROMPT[key] ?? '');
       }
     }
   };
@@ -403,6 +539,7 @@ export default function EcommerceWorkspace() {
     const next = [...refs, ...encoded].slice(0, refMax);
     setRefs(next);
     setEditRect(null);
+    setEditStrokes([]);
     /* 出图张数**不再跟随参考图数量**。
        之前这里是「加几张参考图就把张数改成几张」，结果把用户手选的张数覆盖掉 ——
        想好出 2 张，一上传参考图就被改成 4 张。现在张数完全由用户自己点 ＋/－ 决定。 */
@@ -410,6 +547,7 @@ export default function EcommerceWorkspace() {
 
   const removeRef = (index: number) => {
     setEditRect(null);
+    setEditStrokes([]);
     setRefs((prev) => prev.filter((_, i) => i !== index));
   };
 
@@ -430,9 +568,28 @@ export default function EcommerceWorkspace() {
   };
 
   const addOptRef = async (files: FileList | null) => {
-    const file = files?.[0];
-    if (!file) return;
-    setOptRef(await fileToDataUrl(file));
+    if (!files || !files.length) return;
+    /* 支持多选：按用户选择的顺序追加，顺序即分支顺序。
+       传 1 张时行为和以前完全一样（setOptRefs([那一张])）。 */
+    const picked = Array.from(files).slice(0, OPT_REF_MAX);
+    const urls: string[] = [];
+    for (const f of picked) {
+      try {
+        urls.push(await fileToDataUrl(f));
+      } catch {
+        /* 单张读取失败不影响其它张 */
+      }
+    }
+    if (!urls.length) return;
+    setOptRefs((prev) => {
+      const merged = [...prev];
+      for (const u of urls) if (!merged.includes(u)) merged.push(u);
+      return merged.slice(0, OPT_REF_MAX);
+    });
+  };
+
+  const removeOptRef = (index: number) => {
+    setOptRefs((prev) => prev.filter((_, i) => i !== index));
   };
 
   const optPromptPreview = React.useMemo(
@@ -483,18 +640,20 @@ export default function EcommerceWorkspace() {
     notify('已复用：提示词与模型已填回左栏');
   };
 
-  const applyAnnotation = async (input: { rect: { x: number; y: number; w: number; h: number }; instruction: string }) => {
+  const applyAnnotation = async (input: { mode: EditMode; rect: EditRect | null; strokes: BrushStroke[]; instruction: string }) => {
     if (!annotateTile?.url) return;
     setBusy(true);
     try {
       const dataUrl = await urlToDataUrl(annotateTile.url);
-      const { rect, instruction } = input;
+      const { mode, rect, strokes, instruction } = input;
       setRefs([dataUrl]);
+      setEditMode(mode);
       setEditRect(rect);
+      setEditStrokes(strokes);
       setPrompt(instruction);
       setTab('edit');
       setAnnotateTile(null);
-      notify('已带选区切到「局部修改」');
+      notify(mode === 'brush' ? '已带画笔标注切到「局部修改」' : '已带选区切到「局部修改」');
     } catch (e) {
       setError(e instanceof Error ? e.message : '标注失败');
     } finally {
@@ -522,8 +681,8 @@ export default function EcommerceWorkspace() {
     }));
     // 先把所有图位的占位卡一次画出来，避免用户以为只生成了一张
     setTiles((prev) => [...jobs.map((j) => j.pending), ...prev]);
-    await Promise.all(
-      jobs.map(async ({ slot, i, pending }) => {
+    await runWithLimit(
+      jobs.map(({ slot, i, pending }) => async () => {
         try {
           const results = await submitImage({
             module: 'batch',
@@ -553,16 +712,39 @@ export default function EcommerceWorkspace() {
     if (!model) { setError('请先选择模型'); return false; }
     if (!prompt.trim()) { setError('请输入提示词'); return false; }
     const isLocalEdit = tab === 'edit';
+    const isBrushEdit = isLocalEdit && editMode === 'brush';
+    const isRectEdit = isLocalEdit && editMode === 'rect';
+    const usePixelLock = (tab === 'image' || tab === 'whitebg') && pixelLockProduct && Boolean(refs[0]);
     if (isLocalEdit) {
       if (!refs[0]) { setError('请先上传要修改的图片'); return false; }
-      if (!editRect || editRect.w < 1 || editRect.h < 1) { setError('请先在图片上框选要修改的区域'); return false; }
+      if (isBrushEdit && !editStrokes.length) { setError('请先用画笔在图片上圈出要修改的区域'); return false; }
+      if (isRectEdit && (!editRect || editRect.w < 1 || editRect.h < 1)) { setError('请先在图片上框选要修改的区域'); return false; }
     }
     setError('');
     setBusy(true);
-    let localCrop = '';
-    if (isLocalEdit && editRect) {
+    let pixelCutout: HTMLCanvasElement | null = null;
+    if (usePixelLock) {
       try {
-        localCrop = await cropRegion(refs[0], editRect);
+        const res = await extractForegroundCutout(refs[0], { tolerance: 30, feather: 1, bgMode: 'auto' });
+        pixelCutout = res.cutoutCanvas;
+      } catch {
+        setBusy(false);
+        setError('原图主体提取失败，请换一张背景较干净的商品图或关闭「像素级锁原品文字」');
+        return false;
+      }
+    }
+    let localEditInput = '';
+    if (isBrushEdit) {
+      try {
+        localEditInput = await renderAnnotatedImage(refs[0], editStrokes);
+      } catch {
+        setBusy(false);
+        setError('画笔标注合成失败，请换一张图片重试');
+        return false;
+      }
+    } else if (isRectEdit && editRect) {
+      try {
+        localEditInput = await cropRegion(refs[0], editRect);
       } catch {
         setBusy(false);
         setError('框选区域裁剪失败，请换一张图片重试');
@@ -584,20 +766,27 @@ export default function EcommerceWorkspace() {
             '保持参考图中的产品主体完全不变：外形、结构、比例、颜色、材质、logo、包装文字与排版都不得改动；只按提示词调整场景、背景、光线与构图。',
           ]
         : [];
-    const finalPrompt = isLocalEdit
+    const finalPrompt = isBrushEdit
       ? [
           prompt.trim(),
-          '这是从原图裁剪出的局部区域，只修改这块区域；保持与原图一致的风格、光线、材质、清晰度与透视，不要添加选区外的内容。',
+          '参考图中用彩色画笔圈出/标记的区域是需要修改的位置。请只按上述要求修改被标记的区域，未标记的背景、产品其他部分、光影与透视保持与原图完全一致；最终成图中必须彻底清除所有彩色画笔标记线条。',
         ]
           .filter(Boolean)
           .join('\n')
-      : [prompt.trim(), ...moduleLines, ...lockLines, ...whiteBgLines, extra].filter(Boolean).join('\n');
+      : isRectEdit
+        ? [
+            prompt.trim(),
+            '这是从原图裁剪出的局部区域，只修改这块区域；保持与原图一致的风格、光线、材质、清晰度与透视，不要添加选区外的内容。',
+          ]
+            .filter(Boolean)
+            .join('\n')
+        : [prompt.trim(), ...moduleLines, ...lockLines, ...whiteBgLines, extra].filter(Boolean).join('\n');
     const controller = new AbortController();
     abortRef.current = controller;
     // 生成数量：逐张提交，一张一个任务（上游 n 固定为 1）。
     // 每次只带一张参考图：多张参考图一起传会被上游合成一张四宫格/拼图。
     const total = isLocalEdit ? 1 : Math.max(1, Math.min(MAX_IMAGE_COUNT, imageCount || 1));
-    const refFor = (i: number) => (isLocalEdit ? [localCrop] : refs.length ? [refs[i % refs.length]] : []);
+    const refFor = (i: number) => (isLocalEdit ? [localEditInput] : refs.length ? [refs[i % refs.length]] : []);
     const pendings: GenImage[] = Array.from({ length: total }, (_, i) => ({
       id: `pending-${Date.now()}-${i}`,
       url: '',
@@ -609,8 +798,8 @@ export default function EcommerceWorkspace() {
     let madeAny = false;
     const settle = (id: string, patch: Partial<GenImage>) =>
       setTiles((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-    await Promise.all(
-      pendings.map(async (pending, i) => {
+    await runWithLimit(
+      pendings.map((pending, i) => async () => {
         try {
           const results = await submitImage({
             module: current.module || 'image_to_image',
@@ -624,7 +813,28 @@ export default function EcommerceWorkspace() {
             signal: controller.signal,
           });
           let made = results.map((r) => ({ ...r, kind: 'image' as const }));
-          if (isLocalEdit && editRect) {
+          if (pixelCutout) {
+            made = await Promise.all(
+              made.map(async (r) => {
+                try {
+                  const bgData = await urlToDataUrl(r.url);
+                  const merged = await compositeCutoutOnBackground({
+                    backgroundSrc: bgData,
+                    cutoutCanvas: pixelCutout!,
+                    addShadow: tab === 'whitebg' ? keepShadow : true,
+                  });
+                  if (!r.id) return { ...r, url: merged };
+                  const url = await finalizeLocalEdit({ generationId: r.id, dataUrl: merged });
+                  return { ...r, url };
+                } catch (e) {
+                  const msg = e instanceof Error ? e.message : String(e);
+                  setError(`已生成背景，但贴回原商品失败：${msg}`);
+                  return r;
+                }
+              }),
+            );
+          }
+          if (isRectEdit && editRect) {
             made = await Promise.all(
               made.map(async (r) => {
                 try {
@@ -653,6 +863,7 @@ export default function EcommerceWorkspace() {
           settle(pending.id!, { status: 'failed', error: msg });
         }
       }),
+      3,
     );
     setBusy(false);
     abortRef.current = null;
@@ -686,33 +897,60 @@ export default function EcommerceWorkspace() {
   };
 
   const runCombo = async () => {
-    if (!comboA.length) return setError('请先在 A 图区上传产品图');
-    if (!comboB.length) return setError('请先在 B 图区上传场景/参考图');
+    if (!comboA.length) return setError('请先在 A 图区上传主品图');
+    if (!comboB.length) return setError('请先在 B 图区上传辅品图');
     setError('');
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
-    let aDesc = '';
-    let bDesc = '';
+
+    const total = Math.max(1, Math.min(MAX_IMAGE_COUNT, imageCount || comboA.length || 1));
+
+    // 生成前先用多模态模型单次同时识别 A/B 主体外形与商标 Logo（防主体变形/串色 + 强制去标），
+    // 同一组 A/B 图会命中内存缓存，二次出图零等待；若识别接口异常则平滑回退到内置模板，不阻塞出图。
+    let analysis: ComboAnalysis | null = null;
+    if (comboPreAnalyze && comboA[0] && comboB[0]) {
+      const cacheKey = `${comboA[0].slice(0, 64)}:${comboA[0].length}|${comboB[0].slice(0, 64)}:${comboB[0].length}`;
+      if (comboAnalysisCacheRef.current?.key === cacheKey) {
+        analysis = comboAnalysisCacheRef.current.data;
+      } else {
+        try {
+          notify('正在识别 A/B 商品主体与商标，防止变形…');
+          const res = await analyzeCombo<ComboAnalysis>(comboA[0], comboB[0], controller.signal);
+          if (res) {
+            analysis = res;
+            comboAnalysisCacheRef.current = { key: cacheKey, data: res };
+            const logosCount =
+              (res.productA?.logosFound?.length || 0) + (res.productB?.logosFound?.length || 0);
+            notify(
+              logosCount > 0
+                ? `已锁定主体（${res.productA?.name || 'A'} + ${res.productB?.name || 'B'}），将自动清除 ${logosCount} 处商标/文字`
+                : `已锁定主体（${res.productA?.name || 'A'} + ${res.productB?.name || 'B'}），开始生成…`,
+            );
+          }
+        } catch {
+          // 识别超时或异常时平滑回退，仍使用内置沃尔玛模板 + 去商标铁律
+        }
+      }
+    }
+
+    /* 用客户给的模板原样作为提示词；主体识别、去商标铁律、模式与比例、卖点补充只作为附加段落，
+       模板正文一个字都不改（见 comboPrompt.ts 的 COMBO_TEMPLATE）。 */
+    let promptText = '';
     try {
-      [aDesc, bDesc] = await Promise.all([
-        analyzeImageSet(comboA, 'product'),
-        analyzeImageSet(comboB, 'scene'),
-      ]);
+      promptText = buildComboPrompt({
+        note: comboNote,
+        userPrompt: prompt,
+        style: comboStyle,
+        scale: comboScale,
+        analysis,
+      });
     } catch (e) {
       setBusy(false);
       abortRef.current = null;
-      return setError(e instanceof Error ? `图片分析失败：${e.message}` : '图片分析失败，请重试');
+      return setError(e instanceof Error ? `组装提示词失败：${e.message}` : '组装提示词失败');
     }
-    const total = Math.max(1, Math.min(MAX_IMAGE_COUNT, imageCount || comboA.length || 1));
-    const parts = [
-      prompt.trim() || '把 A 组产品放进 B 组场景中，生成一套可直接用于电商详情页的商品图。',
-      `【A 组产品】${aDesc}`,
-      `【B 组场景与风格】${bDesc}`,
-      comboNote.trim() ? `卖点与补充要求：${comboNote.trim()}` : '',
-      '以 A 组图片中的产品为唯一主体，严格保持其外形、结构、比例、颜色、材质、logo 与包装文字不变；场景、背景、道具、光线、色调与构图参考 B 组。不要出现 B 组图片里原有的产品，不要拼图、不要多宫格，只输出一张完整商品图。',
-    ].filter(Boolean);
-    const promptText = parts.join('\n');
+
     const pendings: GenImage[] = Array.from({ length: total }, (_, i) => ({
       id: `pending-combo-${Date.now()}-${i}`,
       url: '',
@@ -723,8 +961,9 @@ export default function EcommerceWorkspace() {
     setTiles((prev) => [...pendings, ...prev]);
     const settle = (id: string, patch: Partial<GenImage>) =>
       setTiles((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-    await Promise.all(
-      pendings.map(async (pending, i) => {
+
+    await runWithLimit(
+      pendings.map((pending, i) => async () => {
         try {
           const results = await submitImage({
             module: 'combo',
@@ -734,7 +973,9 @@ export default function EcommerceWorkspace() {
             ratio,
             size: size || SIZE_MAP[ratio],
             quality,
-            references: [comboA[i % comboA.length]],
+            /* A 在前、B 在后，和提示词里的「主品 A / 辅品 B」顺序对应；
+               以前这里只传了 comboA，B 根本没进上游。 */
+            references: [comboA[i % comboA.length], comboB[i % comboB.length]].filter(Boolean),
             signal: controller.signal,
           });
           setTiles((prev) => [...results.map((r) => ({ ...r, kind: 'image' as const })), ...prev.filter((t) => t.id !== pending.id)]);
@@ -750,54 +991,112 @@ export default function EcommerceWorkspace() {
   };
 
   const runOptimize = async () => {
-    if (!optRef) return setError('请先上传商品原图');
+    if (!optRefs.length) return setError('请先上传商品原图');
     setError('');
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
     const promptText = buildImageOptimizationPrompt({ targetGroup: optTarget, brandName: optBrand });
-    const total = Math.max(1, Math.min(10, optCount || 1));
-    const pendings: GenImage[] = Array.from({ length: total }, (_, i) => ({
-      id: `pending-opt-${Date.now()}-${i}`,
-      url: '',
-      status: 'pending',
-      prompt: promptText,
-      model,
+    const perImage = Math.max(1, Math.min(10, optCount || 1));
+
+    /* 多张原图 = 多个彼此独立的分支：
+       每张原图各自跑一次「主图优化」，参数与提示词共用，互不参考。
+       传 1 张时与以前完全等价（只有一个分支、perImage 张）。 */
+    const jobsList = optRefs.map((srcUrl, idx) => ({
+      srcUrl,
+      idx,
+      pendings: Array.from({ length: perImage }, (_, i) => ({
+        id: `pending-opt-${Date.now()}-${idx}-${i}`,
+        url: '',
+        status: 'pending' as const,
+        prompt: promptText,
+        model,
+        sourceIndex: idx,
+      } as GenImage)),
     }));
-    setTiles((prev) => [...pendings, ...prev]);
+    setTiles((prev) => [...jobsList.flatMap((j) => j.pendings), ...prev]);
     const settle = (id: string, patch: Partial<GenImage>) =>
       setTiles((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-    const queue = pendings.map((pending) => async () => {
+
+    /* 统一画风模式（多张原图时生效）：
+       先跑第 1 张原图的第 1 张成品作为「画风基准图」，其余分支同时传 [当前原图, 风格基准图]，
+       确保整套 5 张主图的背景色系、布光、商业质感与排版画风高度一致。 */
+    const useUnified = optUnifiedStyle && optRefs.length > 1;
+    let styleAnchorRef = '';
+
+    const runSingleOpt = async (srcUrl: string, pending: GenImage, anchorRef: string): Promise<string> => {
+      const finalOptPrompt = anchorRef
+        ? `${promptText}\n\n【多图统一画风要求】\n参考图 1 为本次需要优化的商品原图，必须严格保留图 1 商品本体的外形、结构、颜色、材质、Logo 与包装文字完全不变；\n参考图 2 为本套主图的风格基准图，请让本次成图的背景色系、布光方向、商业摄影质感、整体构图氛围与文案排版风格与参考图 2 保持高度统一（只复刻图 2 的画风与版式，不要把图 2 的商品带入画面）。`
+        : promptText;
+      const results = await submitImage({
+        module: 'image_optimization',
+        model,
+        prompt: finalOptPrompt,
+        negativePrompt: '',
+        ratio: optRatio,
+        size: optSize,
+        quality: 'high',
+        references: anchorRef ? [srcUrl, anchorRef] : [srcUrl],
+        signal: controller.signal,
+      });
+      const made = results.map((r) => ({ ...r, kind: 'image' as const }));
+      setTiles((prev) => [...made, ...prev.filter((t) => t.id !== pending.id)]);
+      return made[0]?.url || '';
+    };
+
+    const queue: Array<() => Promise<void>> = [];
+    if (useUnified && jobsList[0]?.pendings[0]) {
+      const firstGroup = jobsList[0];
+      const firstPending = firstGroup.pendings[0];
       try {
-        const results = await submitImage({
-          module: 'image_optimization',
-          model,
-          prompt: promptText,
-          negativePrompt: '',
-          ratio: optRatio,
-          size: optSize,
-          quality: 'high',
-          references: [optRef],
-          signal: controller.signal,
-        });
-        const made = results.map((r) => ({ ...r, kind: 'image' as const }));
-        setTiles((prev) => [...made, ...prev.filter((t) => t.id !== pending.id)]);
+        notify('统一画风模式：正在生成第 1 张确立风格基准…');
+        const firstUrl = await runSingleOpt(firstGroup.srcUrl, firstPending, '');
+        if (firstUrl) {
+          try {
+            styleAnchorRef = await urlToDataUrl(firstUrl);
+          } catch {
+            styleAnchorRef = firstUrl;
+          }
+          notify('第 1 张风格基准已就绪，正在按同一画风并行生成其余主图…');
+        }
       } catch (e) {
         const msg = e instanceof Error ? e.message : '生成失败';
         setError(msg);
-        settle(pending.id!, { status: 'failed', error: msg });
+        settle(firstPending.id!, { status: 'failed', error: msg });
       }
-    });
-    // 上游一次只出一张；这里限制 3 路并发，避免 10 张时打满用户并发额度
-    await Promise.all(
-      Array.from({ length: Math.min(3, total) }, async () => {
-        for (;;) {
-          const job = queue.shift();
-          if (!job) return;
-          await job();
+      for (let gIdx = 0; gIdx < jobsList.length; gIdx += 1) {
+        const group = jobsList[gIdx];
+        for (let pIdx = 0; pIdx < group.pendings.length; pIdx += 1) {
+          if (gIdx === 0 && pIdx === 0) continue;
+          const pending = group.pendings[pIdx];
+          queue.push(async () => {
+            try {
+              await runSingleOpt(group.srcUrl, pending, styleAnchorRef);
+            } catch (e) {
+              const msg = e instanceof Error ? e.message : '生成失败';
+              setError(msg);
+              settle(pending.id!, { status: 'failed', error: msg });
+            }
+          });
         }
-      }),
-    );
+      }
+    } else {
+      for (const group of jobsList) {
+        for (const pending of group.pendings) {
+          queue.push(async () => {
+            try {
+              await runSingleOpt(group.srcUrl, pending, '');
+            } catch (e) {
+              const msg = e instanceof Error ? e.message : '生成失败';
+              setError(msg);
+              settle(pending.id!, { status: 'failed', error: msg });
+            }
+          });
+        }
+      }
+    }
+    /* 并发 5 路（等于后端 USER_GENERATION_CONCURRENCY 默认上限） */
+    if (queue.length) await runWithLimit(queue, 5);
     setBusy(false);
     abortRef.current = null;
   };
@@ -821,14 +1120,6 @@ export default function EcommerceWorkspace() {
 
   return (
     <div className="ec-page">
-      <div className="ec-topbar">
-        <button type="button" className="ec-account">
-          <span className="ec-account-dot" aria-hidden="true" />
-          <span>Personal</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-        </button>
-      </div>
-
       <nav className="ec-tabs" aria-label="电商功能">
         {TABS.map((t) => (
           <button
@@ -885,8 +1176,9 @@ export default function EcommerceWorkspace() {
           {tab === 'imitate' ? (
             <ImitatePanel
               model={model}
-              models={imageModels}
+              models={refCapableModels.length ? refCapableModels : imageModels}
               modelArgs={modelArgs[model] || []}
+              ratioOptions={modelSpecs[model]?.options?.aspect_ratio}
               onModel={setModel}
               notify={notify}
               onPending={({ id, name }) => {
@@ -998,24 +1290,40 @@ export default function EcommerceWorkspace() {
           {/* imitate 走独立面板（见上面 ImitatePanel），不再复用这套通用卡片 */}
           {tab !== 'history' && tab !== 'reverse' && tab !== 'imitate' ? (
             <>
-              <ModelPicker models={imageModels} value={model} onChange={setModel} />
+              <ModelPicker
+                models={imageModels}
+                value={model}
+                onChange={setModel}
+                requireRef={REF_REQUIRED_TABS.has(tab)}
+                modelSpecs={modelSpecs}
+              />
               {tab === 'optimize' ? (
                 <>
                   <Section
                     title="商品原图"
-                    extra={<span className="generate-reference-count">{optRef ? 1 : 0}/1</span>}
+                    extra={<span className="generate-reference-count">{optRefs.length}/{OPT_REF_MAX}</span>}
                   >
-                    {optRef ? (
-                      <div className="ec-opt-preview">
-                        <img src={optRef} alt="商品原图" />
-                        <button type="button" onClick={() => setOptRef('')} title="移除" aria-label="移除">×</button>
+                    {optRefs.length ? (
+                      <div className="ec-combo-grid">
+                        {optRefs.map((src, i) => (
+                          <div className="ec-upload-preview" key={`opt-${i}`}>
+                            <img src={src} alt={`商品原图 ${i + 1}`} />
+                            <button type="button" onClick={() => removeOptRef(i)} title="移除" aria-label="移除">×</button>
+                          </div>
+                        ))}
+                        {optRefs.length < OPT_REF_MAX ? (
+                          <div className="ec-combo-add" role="button" tabIndex={0} onClick={() => optInputRef.current?.click()}>
+                            <b>＋</b>
+                            <span>加一张</span>
+                          </div>
+                        ) : null}
                       </div>
                     ) : (
                       <div className="ec-upload" role="button" tabIndex={0} onClick={() => optInputRef.current?.click()}>
                         <span className="ec-upload-icon">＋</span>
                         <span>
-                          <div style={{ fontSize: 13 }}>上传商品原图</div>
-                          <div className="ec-card-hint" style={{ marginTop: 2 }}>只优化配色、文案与质感，产品本身保持不变</div>
+                          <div style={{ fontSize: 13 }}>上传商品原图（可多选，最多 {OPT_REF_MAX} 张）</div>
+                          <div className="ec-card-hint" style={{ marginTop: 2 }}>每张独立优化一遍；只改配色、文案与质感，产品本身保持不变</div>
                         </span>
                       </div>
                     )}
@@ -1023,12 +1331,24 @@ export default function EcommerceWorkspace() {
                       ref={optInputRef}
                       type="file"
                       accept="image/*"
+                      multiple
                       hidden
                       onChange={async (e) => {
                         await addOptRef(e.target.files);
                         e.currentTarget.value = '';
                       }}
                     />
+                    {optRefs.length > 1 ? (
+                      <>
+                        <div className="ec-card-hint" style={{ marginTop: 6 }}>
+                          共 {optRefs.length} 个分支，每张各出 {Math.max(1, Math.min(10, optCount || 1))} 张，合计 {optRefs.length * Math.max(1, Math.min(10, optCount || 1))} 张
+                        </div>
+                        <label className="ec-switch" style={{ marginTop: 8 }}>
+                          <input type="checkbox" checked={optUnifiedStyle} onChange={(e) => setOptUnifiedStyle(e.target.checked)} />
+                          <span>统一多图画风（先出第 1 张定风格，其余对齐配色与版式）</span>
+                        </label>
+                      </>
+                    ) : null}
                   </Section>
                   <Section title="人群定位说明">
                     <textarea
@@ -1055,7 +1375,11 @@ export default function EcommerceWorkspace() {
                           triggerClassName="mp-trigger"
                           value={optRatio}
                           ariaLabel="比例"
-                          options={['1:1', '3:4', '4:3', '9:16', '16:9'].map((r) => ({ value: r, label: r }))}
+                          options={(() => {
+                            const opts = modelSpecs[model]?.options?.aspect_ratio;
+                            const filtered = Array.isArray(opts) ? opts.filter((r) => ALL_RATIOS.includes(r)) : [];
+                            return (filtered.length ? filtered : ALL_RATIOS).map((r) => ({ value: r, label: r }));
+                          })()}
                           onChange={setOptRatio}
                         />
                       </div>
@@ -1065,7 +1389,7 @@ export default function EcommerceWorkspace() {
                           triggerClassName="mp-trigger"
                           value={optSize}
                           ariaLabel="清晰度"
-                          options={[1024, 1536, 2048].map((n) => ({ value: `${n}x${n}`, label: String(n) }))}
+                          options={OPT_SIZES}
                           onChange={setOptSize}
                         />
                       </div>
@@ -1120,7 +1444,7 @@ export default function EcommerceWorkspace() {
                   </div>
                 </Section>
               ) : null}
-              {EXTRA_FIELDS[tab] ? (
+              {tab !== 'optimize' && EXTRA_FIELDS[tab] ? (
                 <ExtraFields
                   fields={EXTRA_FIELDS[tab]}
                   values={extraValues}
@@ -1144,8 +1468,20 @@ export default function EcommerceWorkspace() {
                         生成过程中禁用纯属自缚 —— 之前 busy 一挂就是几分钟
                         （ArtCat 返回占位图会重试 3 次、轮询上限 4 分钟），
                         用户想先框好区域再生成，结果鼠标一直是禁止符号。 */}
-                    <LocalEditSelector src={refs[0]} rect={editRect} onChange={setEditRect} />
-                    <div className="ec-card-hint">提示词只描述框内要改成什么；框外画面会原样保留。</div>
+                    <LocalEditSelector
+                      src={refs[0]}
+                      mode={editMode}
+                      onModeChange={setEditMode}
+                      rect={editRect}
+                      onChange={setEditRect}
+                      strokes={editStrokes}
+                      onStrokesChange={setEditStrokes}
+                    />
+                    <div className="ec-card-hint">
+                      {editMode === 'brush'
+                        ? '用彩色笔圈出要修改的位置，提示词描述「把圈出的地方改成什么」即可。'
+                        : '提示词只描述框内要改成什么；框外画面会原样保留。'}
+                    </div>
                   </Section>
                 ) : (
                   <div className="ec-card-hint">先上传一张要修改的图片，再在图上框选区域。</div>
@@ -1157,13 +1493,17 @@ export default function EcommerceWorkspace() {
                     <input type="checkbox" checked={lockProduct} onChange={(e) => setLockProduct(e.target.checked)} />
                     <span>锁死产品主体（只改场景与背景）</span>
                   </label>
+                  <label className="ec-switch" style={{ marginTop: 6 }}>
+                    <input type="checkbox" checked={pixelLockProduct} onChange={(e) => setPixelLockProduct(e.target.checked)} />
+                    <span>像素级锁原品文字/刻度（只换背景，原商品零重绘）</span>
+                  </label>
                 </Section>
               ) : null}
               {tab === 'combo' ? (
                 <>
                   <Section title="组合场景">
                     <div className="ec-card-hint" style={{ marginTop: 0 }}>
-                      A 图区放产品图，B 图区放场景/参考图；AI 会先分析两组图片，再结合卖点把产品放进 B 组场景，生成一套可直接使用的商品图。
+                      A 图区放主品图，B 图区放辅品图（配件、耗材，或用 A 时离不开的另一件）。生成的每张图里 A 和 B 同时出现：A 是主角，B 是搭配使用的配角。
                     </div>
                   </Section>
                   <Section
@@ -1194,7 +1534,7 @@ export default function EcommerceWorkspace() {
                     />
                   </Section>
                   <Section
-                    title="B 图区 · 场景/参考图"
+                    title="B 图区 · 辅品图"
                     extra={<span className="ec-combo-tag"><i>B</i>{comboB.length}/4</span>}
                   >
                     <div className="ec-combo-grid">
@@ -1220,15 +1560,53 @@ export default function EcommerceWorkspace() {
                       onChange={(e) => { addCombo(e.target.files, 'B'); e.currentTarget.value = ''; }}
                     />
                   </Section>
-                  <Section title="卖点与补充要求">
+                  <Section title="沃尔玛组合预设（内置提示词 · 自动去商标）">
+                    <div className="ec-label" style={{ marginBottom: 4 }}>出图模式</div>
+                    <div className="ec-bgseg" style={{ marginBottom: 8 }}>
+                      {([
+                        ['auto', '跟随图1', '智能'],
+                        ['whitebg', '纯白主图', '#FFF'],
+                        ['lifestyle', '美式场景', 'US'],
+                      ] as const).map(([val, label, tag]) => (
+                        <button key={val} type="button" data-on={comboStyle === val} onClick={() => setComboStyle(val)}>
+                          <span>{label}</span>
+                          <em>{tag}</em>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="ec-label" style={{ marginBottom: 4 }}>A / B 相对比例</div>
+                    <div className="ec-bgseg" style={{ marginBottom: 8 }}>
+                      {([
+                        ['auto', '自动比例', '默认'],
+                        ['a_larger', 'A大B小', '7:3'],
+                        ['equal', 'A与B等大', '5:5'],
+                      ] as const).map(([val, label, tag]) => (
+                        <button key={val} type="button" data-on={comboScale === val} onClick={() => setComboScale(val)}>
+                          <span>{label}</span>
+                          <em>{tag}</em>
+                        </button>
+                      ))}
+                    </div>
+                    <label className="ec-switch">
+                      <input
+                        type="checkbox"
+                        checked={comboPreAnalyze}
+                        onChange={(e) => setComboPreAnalyze(e.target.checked)}
+                      />
+                      <span>先识别 A/B 主体与商标（防变形、强制去 Logo）</span>
+                    </label>
+                    <div className="ec-card-hint" style={{ marginTop: 6 }}>
+                      已内置沃尔玛美国站组合规范并自动去除所有商标/Logo/水印，传完 A+B 图直接生成即可，无需手写提示词。
+                    </div>
+                  </Section>
+                  <Section title="卖点与补充要求（选填）">
                     <textarea
                       className="ec-textarea"
-                      style={{ minHeight: 64 }}
+                      style={{ minHeight: 56 }}
                       value={comboNote}
                       onChange={(e) => setComboNote(e.target.value)}
-                      placeholder="例如：突出 316 不锈钢内胆、保温 12 小时；画面留出右上角放标题"
+                      placeholder="选填：如需要补充材质/尺寸卖点或特殊摆放要求"
                     />
-                    <div className="ec-card-hint" style={{ marginTop: 6 }}>会和分析出的场景、产品细节一起写进提示词。</div>
                   </Section>
                 </>
               ) : null}
@@ -1271,6 +1649,10 @@ export default function EcommerceWorkspace() {
                     <input type="checkbox" checked={keepShadow} onChange={(e) => setKeepShadow(e.target.checked)} />
                     <span>保留自然接触阴影</span>
                   </label>
+                  <label className="ec-switch" style={{ marginTop: 6 }}>
+                    <input type="checkbox" checked={pixelLockProduct} onChange={(e) => setPixelLockProduct(e.target.checked)} />
+                    <span>像素级锁原品文字/刻度（防卷尺/包装文字变形）</span>
+                  </label>
                 </Section>
               ) : null}
               {tab === 'optimize' ? null : (
@@ -1283,6 +1665,7 @@ export default function EcommerceWorkspace() {
                 quality={quality}
                 onQuality={setQuality}
                 modelArgs={modelArgs[model] || []}
+            ratioOptions={modelSpecs[model]?.options?.aspect_ratio}
               />
               <div className="ec-native-row">
                 <div className="generate-count-stepper" role="group" aria-label="生成数量">
@@ -1335,6 +1718,8 @@ export default function EcommerceWorkspace() {
               notify('已套用模板');
             }}
             onAnnotate={(tile) => setAnnotateTile(tile)}
+            onFeedback={(tile, rating) => setFeedbackTarget({ tile, rating })}
+            feedbackMap={feedbackMap}
             onRemove={(key) => setTiles((prev) => prev.filter((t) => (t.id || t.url) !== key))}
             onReuse={reuse}
             onDownload={download}
@@ -1363,6 +1748,10 @@ export default function EcommerceWorkspace() {
                 }
               };
 
+              if (action === 'cutout') {
+                setCutoutTile(tile);
+                return;
+              }
               if (action === 'toTask') {
                 await reuse(tile, true);
                 return;
@@ -1407,6 +1796,26 @@ export default function EcommerceWorkspace() {
           src={annotateTile.url}
           onClose={() => setAnnotateTile(null)}
           onApply={(input) => { void applyAnnotation(input); }}
+        />
+      ) : null}
+      {cutoutTile?.url ? (
+        <CutoutModal
+          src={cutoutTile.url}
+          model={model}
+          onClose={() => setCutoutTile(null)}
+          notify={notify}
+        />
+      ) : null}
+      {feedbackTarget ? (
+        <FeedbackModal
+          tile={feedbackTarget.tile}
+          initialRating={feedbackTarget.rating}
+          onClose={() => setFeedbackTarget(null)}
+          onSubmitted={(rating) => {
+            const k = feedbackTarget.tile.id || feedbackTarget.tile.url;
+            setFeedbackMap((prev) => ({ ...prev, [k]: rating }));
+            notify(rating === 'up' ? '已记录好评，感谢反馈' : '已提交问题反馈，后台可直接查看原图与参数');
+          }}
         />
       ) : null}
     </div>

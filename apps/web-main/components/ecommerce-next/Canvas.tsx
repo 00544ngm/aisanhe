@@ -13,8 +13,10 @@ type Props = {
   onReuse: (tile: GenImage, withImage?: boolean) => void;
   onDownload: (tile: GenImage) => void;
   onAnnotate?: (tile: GenImage) => void;
+  onFeedback?: (tile: GenImage, rating: 'up' | 'down') => void;
+  feedbackMap?: Record<string, 'up' | 'down'>;
   /** 卡片快捷动作条（常驻显示）。异步：需要先把图片转成 dataURL 再填到左栏。 */
-  onQuickAction?: (tile: GenImage, action: 'upscale' | 'editText' | 'removeWatermark' | 'toTask' | 'zoom') => void | Promise<void>;
+  onQuickAction?: (tile: GenImage, action: 'upscale' | 'editText' | 'removeWatermark' | 'toTask' | 'zoom' | 'cutout') => void | Promise<void>;
 };
 
 const TPL_KEY = 'ecommerce-templates-v1';
@@ -22,15 +24,20 @@ type Template = { id: string; label: string; prompt: string; model: string; at: 
 
 const keyOf = (t: GenImage) => t.id || t.url;
 
-export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onQuickAction }: Props) {
+export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onFeedback, feedbackMap, onQuickAction }: Props) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = React.useState(1);
   /* 点图片看大图 */
   const [openTile, setOpenTile] = React.useState<GenImage | null>(null);
   const [pan, setPan] = React.useState({ x: 0, y: 0 });
+  const zoomRef = React.useRef(1);
+  const panRef = React.useRef({ x: 0, y: 0 });
+  zoomRef.current = zoom;
+  panRef.current = pan;
   const [panning, setPanning] = React.useState(false);
   const [panMode, setPanMode] = React.useState(false);
+  const [spacePan, setSpacePan] = React.useState(false);
   const [filter, setFilter] = React.useState<'all' | 'done' | 'failed'>('all');
   const [onlyFav, setOnlyFav] = React.useState(false);
   const [listMode, setListMode] = React.useState(false);
@@ -38,7 +45,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
   const [templates, setTemplates] = React.useState<Template[]>([]);
   const [favs, setFavs] = React.useState<Record<string, boolean>>({});
   const [mm, setMm] = React.useState({ w: 44, h: 30, x: 12, y: 12 });
-  const drag = React.useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const drag = React.useRef<{ pointerId: number; x: number; y: number; px: number; py: number } | null>(null);
 
   React.useEffect(() => {
     try {
@@ -52,26 +59,68 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
     try { localStorage.setItem(TPL_KEY, JSON.stringify(next)); } catch { /* ignore */ }
   };
 
+  React.useEffect(() => {
+    if (!openTile) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenTile(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openTile]);
+
   const expired = tiles.filter((t) => t.status === 'failed');
 
   const clampZoom = (z: number) => Math.min(3, Math.max(0.2, Number(z.toFixed(2))));
+
+  // 空格键按住临时启用抓手，松开恢复（输入法/文本框内不拦截）
+  React.useEffect(() => {
+    const isEditing = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    };
+    const onDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !e.repeat && !isEditing(e.target)) {
+        e.preventDefault();
+        setSpacePan(true);
+      }
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') setSpacePan(false);
+    };
+    const onBlur = () => setSpacePan(false);
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
 
   React.useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      // 触控板双指平移 / Shift+滚轮平滑移动；Ctrl+滚轮或普通滚轮以鼠标为中心缩放
       const rect = el.getBoundingClientRect();
       const mx = event.clientX - rect.left;
       const my = event.clientY - rect.top;
-      setZoom((prev) => {
-        const next = clampZoom(prev * (event.deltaY > 0 ? 0.92 : 1.08));
-        setPan((p) => ({
-          x: mx - ((mx - p.x) / prev) * next,
-          y: my - ((my - p.y) / prev) * next,
-        }));
-        return next;
-      });
+      const prevZoom = zoomRef.current;
+      const prevPan = panRef.current;
+      const factor = event.deltaY > 0 ? 0.92 : 1.08;
+      const nextZoom = clampZoom(prevZoom * factor);
+      if (nextZoom === prevZoom) return;
+      const nextPan = {
+        x: mx - ((mx - prevPan.x) / prevZoom) * nextZoom,
+        y: my - ((my - prevPan.y) / prevZoom) * nextZoom,
+      };
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      setZoom(nextZoom);
+      setPan(nextPan);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -113,20 +162,42 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
     return t.status === 'failed';
   });
 
+  const effectivePan = panMode || spacePan;
+
   const onPointerDown = (event: React.PointerEvent) => {
-    if (!panMode && event.button !== 1) return;
+    const isMiddle = event.button === 1;
+    const isPrimaryPan = effectivePan && event.button === 0;
+    if (!isMiddle && !isPrimaryPan) return;
+    // 阻止中键触发浏览器自动滚屏、阻止拖拽选中文字导致画面跳走
+    event.preventDefault();
     const el = viewportRef.current;
     if (!el) return;
-    el.setPointerCapture(event.pointerId);
+    try { el.setPointerCapture(event.pointerId); } catch { /* ignore */ }
     setPanning(true);
-    drag.current = { x: event.clientX, y: event.clientY, px: pan.x, py: pan.y };
+    drag.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      px: panRef.current.x,
+      py: panRef.current.y,
+    };
   };
   const onPointerMove = (event: React.PointerEvent) => {
     const d = drag.current;
-    if (!d) return;
-    setPan({ x: d.px + (event.clientX - d.x), y: d.py + (event.clientY - d.y) });
+    if (!d || event.pointerId !== d.pointerId) return;
+    event.preventDefault();
+    const next = { x: d.px + (event.clientX - d.x), y: d.py + (event.clientY - d.y) };
+    panRef.current = next;
+    setPan(next);
   };
-  const endDrag = () => {
+  const endDrag = (event?: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    if (event && event.pointerId !== d.pointerId) return;
+    const el = viewportRef.current;
+    if (el) {
+      try { if (el.hasPointerCapture(d.pointerId)) el.releasePointerCapture(d.pointerId); } catch { /* ignore */ }
+    }
     drag.current = null;
     setPanning(false);
   };
@@ -209,12 +280,13 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
       <div
         ref={viewportRef}
         className="ec-viewport"
-        data-pan={panMode}
+        data-pan={effectivePan}
         data-panning={panning}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
-        onPointerLeave={endDrag}
+        onPointerCancel={endDrag}
+        onAuxClick={(e) => { if (e.button === 1) e.preventDefault(); }}
       >
         {!visible.length ? (
           <div className="ec-lib" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
@@ -238,7 +310,37 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                     ? '生成失败'
                     : tile.kind === 'video' ? '生成视频' : '生成图片'}
                 </span>
-                <span style={{ display: 'flex', gap: 2 }}>
+                <span style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                  {tile.status !== 'pending' && onFeedback ? (
+                    <>
+                      <button
+                        type="button"
+                        className="ec-ghost"
+                        onClick={() => onFeedback(tile, 'up')}
+                        title="点赞（好用，可写备注或贴截图）"
+                        style={{
+                          padding: '0 4px',
+                          color: feedbackMap?.[keyOf(tile)] === 'up' ? '#009a29' : undefined,
+                          opacity: feedbackMap?.[keyOf(tile)] === 'up' ? 1 : 0.72,
+                        }}
+                      >
+                        👍
+                      </button>
+                      <button
+                        type="button"
+                        className="ec-ghost"
+                        onClick={() => onFeedback(tile, 'down')}
+                        title="点踩（有问题，可写原因或 Ctrl+V 贴截图）"
+                        style={{
+                          padding: '0 4px',
+                          color: feedbackMap?.[keyOf(tile)] === 'down' ? '#e53935' : undefined,
+                          opacity: feedbackMap?.[keyOf(tile)] === 'down' ? 1 : 0.72,
+                        }}
+                      >
+                        👎
+                      </button>
+                    </>
+                  ) : null}
                   <button
                     type="button"
                     className="ec-ghost"
@@ -307,6 +409,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   藏起来用户根本不知道有。只放底部已有的 标注/复用/+图/下载 之外的能力。 */}
               {tile.status === 'done' && tile.kind !== 'video' && onQuickAction ? (
                 <div className="ec-tile-quick">
+                  <button type="button" onClick={() => onQuickAction(tile, 'cutout')}>抠图/PSD</button>
                   <button type="button" onClick={() => onQuickAction(tile, 'upscale')}>变高清</button>
                   <button type="button" onClick={() => onQuickAction(tile, 'editText')}>编辑文字</button>
                   <button type="button" onClick={() => onQuickAction(tile, 'removeWatermark')}>去除水印</button>

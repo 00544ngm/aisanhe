@@ -68,7 +68,18 @@ export function ExploreContent({
           <div className="explore-scroll-area">
             <div style={{ columns: "280px 4", gap: "16px" }}>
               {items.map((it, i) => (
-              <div className="explore-tile" key={it.id || `explore-tile-${i}`} data-post={it.id || ''} data-likes={String(it.likeCount ?? 0)} data-liked={it.liked ? '1' : ''}>
+              <div
+                className="explore-tile"
+                key={it.id || `explore-tile-${i}`}
+                data-post={it.id || ''}
+                data-media={it.resultUrl || it.thumbUrl || ''}
+                data-poster={it.thumbUrl || ''}
+                data-kind={it.outputType || ''}
+                data-title={it.title || ''}
+                data-author={it.authorName || 'SanHe AI 官方'}
+                data-likes={String(it.likeCount ?? 0)}
+                data-liked={it.liked ? '1' : ''}
+              >
                 <div className="explore-tile-media" style={{ aspectRatio: "16 / 10" }}>
                   {/* 视频卡片原来直接写 <video src={resultUrl} poster={thumbUrl} preload="metadata">。
                       thumbUrl 后端从来没生成过（全 null），又没有 #t=0.1 让浏览器 seek 到首帧，

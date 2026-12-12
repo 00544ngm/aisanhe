@@ -1,7 +1,18 @@
 import { sellForSync } from '../lib/pricing.js';
 import { Router } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
 import { optimizePrompt } from '../lib/prompt.js';
+import { applyNegativeConstraint } from '../lib/negative.js';
 import { modelCatalog, applyOverride } from '../lib/model-price.js';
+
+function loadModelSamples() {
+  try {
+    const p = path.join(import.meta.dirname, '..', '..', 'data', 'model-samples.json');
+    if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch { /* ignore */ }
+  return {};
+}
 
 /**
  * 生成域：模型目录 / 历史 / 提交 / 状态查询 / 回收站 / 提示词优化（9 条）。
@@ -26,9 +37,12 @@ export function createGenerateRouter(ctx) {
        一个模型可能被多条渠道覆盖，按 providers 的上线顺序先到先得 ——
        与 pipeline.pickProviders 的优先顺序一致，所以看到的就是它真正会走的线。 */
     let routeOfModel = new Map();
+    const refCapableModels = new Set();
+    const hasProviderForModel = new Set();
+    const REF_CAPABLE_STYLES = new Set(['volcengine', 'catsapi', 'wangpai-v1', 'toapis']);
     try {
       const { rows } = await q(
-        `SELECT id, COALESCE(NULLIF(route_label, ''), name) AS route, models
+        `SELECT id, style, COALESCE(NULLIF(route_label, ''), name) AS route, models
            FROM providers WHERE status = 'active' ORDER BY created_at, id`,
       );
       for (const p of rows) {
@@ -40,7 +54,10 @@ export function createGenerateRouter(ctx) {
           list = String(p.models || '').replace(/[\[\]"]/g, '').split(',').map((s) => s.trim()).filter(Boolean);
         }
         if (!Array.isArray(list)) list = [];
+        const canRef = REF_CAPABLE_STYLES.has(String(p.style || ''));
         for (const mid of list) {
+          hasProviderForModel.add(mid);
+          if (canRef) refCapableModels.add(mid);
           if (!routeOfModel.has(mid)) routeOfModel.set(mid, p.route);
         }
       }
@@ -62,16 +79,146 @@ export function createGenerateRouter(ctx) {
           // 分档定价的模型（按 duration × quality 出档位）保留原档位，不能被单一引擎价覆盖
           const tiers = m.priceTiers || [];
           const hasRealTiers = tiers.some((t) => t && t.inputs && Object.keys(t.inputs).length > 0);
+          const supportsRef = hasProviderForModel.has(m.id) ? refCapableModels.has(m.id) : true;
           return {
             ...m,
             priceCredits:
               !hasRealTiers && engineSell !== null && Number.isFinite(engineSell) ? engineSell : m.priceCredits,
             route: routeOfModel.get(m.id) || '',
+            supportsRef,
           };
         }),
     });
   });
   r.get('/generate/availability', requireAuth, (req, res) => send(res, 200, { w1: { usable: true } }));
+
+  /**
+   * GET /api/generate/model-health —— 模型中心：实时可用性（最近 50 条任务）+ 同题实测样图
+   * 直接统计 generations 表里已完成/失败的真实任务，不依赖外部监控服务。
+   */
+  r.get('/generate/model-health', requireAuth, async (req, res) => {
+    const models = (await modelCatalog(MODELS).catch(() => MODELS))
+      .filter((m) => m && m.onSale !== false && m.enabled !== false);
+    const samplesMap = loadModelSamples();
+
+    // 活跃渠道与参考图能力
+    const routeOfModel = new Map();
+    const refCapableModels = new Set();
+    const hasProviderForModel = new Set();
+    const REF_CAPABLE_STYLES = new Set(['volcengine', 'catsapi', 'wangpai-v1', 'toapis']);
+    try {
+      const { rows: provRows } = await q(
+        `SELECT id, style, COALESCE(NULLIF(route_label, ''), name) AS route, models
+           FROM providers WHERE status = 'active' ORDER BY created_at, id`,
+      );
+      for (const p of provRows) {
+        let list = [];
+        try { list = JSON.parse(p.models || '[]'); } catch {
+          list = String(p.models || '').replace(/[\[\]"]/g, '').split(',').map((s) => s.trim()).filter(Boolean);
+        }
+        if (!Array.isArray(list)) list = [];
+        const canRef = REF_CAPABLE_STYLES.has(String(p.style || ''));
+        for (const mid of list) {
+          hasProviderForModel.add(mid);
+          if (canRef) refCapableModels.add(mid);
+          if (!routeOfModel.has(mid)) routeOfModel.set(mid, p.route);
+        }
+      }
+    } catch { /* ignore */ }
+
+    // 读取最近 2000 条已结算生成记录，按模型各取最近 50 条
+    const byModel = new Map();
+    try {
+      const { rows: genRows } = await q(
+        `SELECT model, status, created_at, completed_at
+           FROM generations
+          WHERE status IN ('done', 'failed')
+          ORDER BY created_at DESC
+          LIMIT 2000`,
+      );
+      for (const row of genRows) {
+        const arr = byModel.get(row.model) || [];
+        if (arr.length < 50) {
+          arr.push(row);
+          byModel.set(row.model, arr);
+        }
+      }
+    } catch { /* ignore */ }
+
+    const summary = { total: 0, normal: 0, fluctuating: 0, abnormal: 0, insufficient: 0 };
+    const cleanName = (m) =>
+      String(m.name || m.id || '').replace(/\s*[（(]\s*[A-Za-z0-9][A-Za-z0-9._-]{1,40}\s*[)）]\s*$/, '').trim() || String(m.id);
+
+    const items = models.map((m) => {
+      const recent = byModel.get(m.id) || []; // newest -> oldest
+      const total = recent.length;
+      const succeeded = recent.filter((r) => r.status === 'done').length;
+      const successRate = total > 0 ? Math.round((succeeded / total) * 100) : null;
+
+      let durSum = 0;
+      let durCount = 0;
+      for (const r of recent) {
+        if (r.status === 'done' && r.created_at && r.completed_at) {
+          const sec = (new Date(r.completed_at).getTime() - new Date(r.created_at).getTime()) / 1000;
+          if (Number.isFinite(sec) && sec > 0 && sec < 1800) {
+            durSum += sec;
+            durCount += 1;
+          }
+        }
+      }
+      const avgDurationSec = durCount > 0 ? Number((durSum / durCount).toFixed(1)) : null;
+      const lastTaskAt = recent[0]?.created_at || null;
+
+      let health = 'insufficient';
+      if (total >= 5 && successRate !== null) {
+        if (successRate >= 95) health = 'normal';
+        else if (successRate >= 80) health = 'fluctuating';
+        else health = 'abnormal';
+      }
+      summary.total += 1;
+      summary[health] += 1;
+
+      const engineSell = sellForSync(m.id);
+      const tiers = m.priceTiers || [];
+      const hasRealTiers = tiers.some((t) => t && t.inputs && Object.keys(t.inputs).length > 0);
+      const priceCredits = !hasRealTiers && engineSell !== null && Number.isFinite(engineSell) ? engineSell : m.priceCredits;
+      const ot = (m.outputTypes || [])[0] || 'imageUrl';
+      const category = ot === 'videoUrl' ? 'video' : ot === 'audioUrl' ? 'audio' : ot === 'text' ? 'text' : 'image';
+      const supportsRef = hasProviderForModel.has(m.id) ? refCapableModels.has(m.id) : true;
+
+      return {
+        id: m.id,
+        name: cleanName(m),
+        category,
+        priceCredits,
+        supportsRef,
+        route: routeOfModel.get(m.id) || '',
+        total,
+        succeeded,
+        successRate,
+        avgDurationSec,
+        lastTaskAt,
+        health,
+        // oldest -> newest for left-to-right 50-bar chart with per-task detail for hover tooltip
+        bars: recent.slice().reverse().map((r) => {
+          let sec = null;
+          if (r.created_at && r.completed_at) {
+            const d = (new Date(r.completed_at).getTime() - new Date(r.created_at).getTime()) / 1000;
+            if (Number.isFinite(d) && d > 0 && d < 3600) sec = Number(d.toFixed(1));
+          }
+          return { ok: r.status === 'done', at: r.created_at || null, sec };
+        }),
+        samples: samplesMap[m.id] || null,
+      };
+    });
+
+    send(res, 200, {
+      ok: true,
+      updatedAt: new Date().toISOString(),
+      summary,
+      models: items,
+    });
+  });
 
   /**
    * GET /api/generate/history —— 作品历史
@@ -201,6 +348,13 @@ export function createGenerateRouter(ctx) {
       }
     }
 
+    /* negativePrompt: image channels have no negative_prompt field, so fold it into a strong constraint at the end of the prompt */
+    {
+      const negRaw = String(body?.negativePrompt || body?.negative_prompt || '').trim();
+      if (negRaw && normalized.prompt) {
+        normalized.prompt = applyNegativeConstraint(String(normalized.prompt), negRaw);
+      }
+    }
     const cost = priceCreditsOf(model, normalized);
     if ((user.credits ?? 0) < cost) return { status: 402, body: { error: FAIL.insufficient, stage: 'precheck' } };
     const references = Array.isArray(referenceNames)
@@ -249,7 +403,7 @@ export function createGenerateRouter(ctx) {
       return { status: 500, body: { error: FAIL.server } };
     }
     emitToUser(user.id, 'history-changed');
-    setTimeout(() => finishGeneration(rows[0].id).catch(() => {}), 1500);
+    setImmediate(() => finishGeneration(rows[0].id).catch(() => {}));
     return {
       status: 200,
       body: {

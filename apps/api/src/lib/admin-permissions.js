@@ -52,7 +52,7 @@ export function adminPermissionFor(req) {
   if (path.startsWith('/team-applications') || path.startsWith('/pending-applications')) return read ? 'teams.read' : 'teams.write';
   if (path.startsWith('/referral-passes')) return read ? 'referrals.read' : 'referrals.write';
   if (path.startsWith('/support')) return read ? 'support.read' : 'support.write';
-  if (path.startsWith('/feedback')) return read ? 'feedback.read' : 'feedback.write';
+  if (path.startsWith('/feedback') || path.startsWith('/gen-feedbacks')) return read ? 'feedback.read' : 'feedback.write';
   if (path.startsWith('/api-keys')) return read ? 'keys.read' : 'keys.write';
   if (path.startsWith('/sites')) return read ? 'sites.read' : 'sites.write';
   if (path.startsWith('/providers')) return read ? 'providers.read' : 'providers.write';

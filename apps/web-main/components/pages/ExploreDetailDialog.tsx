@@ -32,20 +32,22 @@ type PostMedia = {
 };
 
 function readTile(tile: HTMLElement): PostMedia {
-  const video = tile.querySelector('video');
-  const img = tile.querySelector('img');
-  const text = (tile.textContent ?? '').replace(/\s+/g, ' ').trim();
-  /* 优先读 tile 上的 data-likes —— 之前是拿 querySelector('button span') 猜的，
-     tile 里根本没有那个结构，于是所有作品都显示 1。 */
+  const mediaBox = tile.querySelector('.explore-tile-media');
+  const video = mediaBox?.querySelector('video') ?? tile.querySelector('video');
+  const img = mediaBox?.querySelector('img') ?? null;
+  const dsMedia = tile.dataset.media || '';
+  const dsKind = String(tile.dataset.kind || '').toLowerCase();
+  const isVideo = Boolean(video) || dsKind.includes('video') || /\.(mp4|webm|mov)(\?|$)/i.test(dsMedia);
+  const text = (tile.dataset.title || tile.textContent || '').replace(/\s+/g, ' ').trim();
   const likes = tile.dataset.likes || (tile.querySelector('button span')?.textContent ?? '').trim();
   return {
-    type: video ? 'video' : 'image',
-    media: video?.getAttribute('src') ?? img?.getAttribute('src') ?? '',
-    poster: video?.getAttribute('poster') ?? null,
+    type: isVideo ? 'video' : 'image',
+    media: dsMedia || video?.getAttribute('src') || img?.getAttribute('src') || '',
+    poster: tile.dataset.poster || video?.getAttribute('poster') || null,
     title: text.slice(0, 120),
-    author: 'SanHe AI 官方',
-    when: '2026年10月08日 17:36:36',
-    likes: likes || '1',
+    author: tile.dataset.author || 'SanHe AI 官方',
+    when: '',
+    likes: likes || '0',
   };
 }
 

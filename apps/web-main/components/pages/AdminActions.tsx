@@ -387,6 +387,17 @@ export function AdminActions({ tab }: { tab: string }) {
             await call(`/api/admin/users/${id}`, 'PATCH', { plan: raw.trim() });
             break;
           }
+          case 'reset-password': {
+            const targetEmail = el.dataset.email ?? id;
+            const newPwd = await askText(`为 ${targetEmail} 设置新密码（至少 8 位）`, '');
+            if (newPwd === null) return;
+            if (newPwd.trim().length < 8) return say('新密码长度至少 8 位', false);
+            const pwd = await askPassword('输入当前管理员密码以确认重置该用户密码');
+            if (pwd === null) return;
+            await call(`/api/admin/users/${id}`, 'PATCH', { password: newPwd.trim(), currentPassword: pwd });
+            say(`已重置 ${targetEmail} 的密码，旧会话已强制下线`);
+            break;
+          }
           case 'toggle-admin': {
             const turningOn = el.dataset.on !== '1';
             if (!await askConfirm(`确认${turningOn ? '授予' : '取消'}该用户的管理员身份？`)) return;
@@ -442,6 +453,9 @@ export function AdminActions({ tab }: { tab: string }) {
             break;
           case 'fb-status':
             await call(`/api/admin/feedback/${id}`, 'PATCH', { status: el.dataset.status ?? 'resolved' });
+            break;
+          case 'gfb-status':
+            await call(`/api/admin/gen-feedbacks/${id}`, 'PATCH', { status: el.dataset.status ?? 'resolved' });
             break;
           case 'org-credits': {
             const next = await askText('团队额度（币）', el.dataset.credits ?? '0');

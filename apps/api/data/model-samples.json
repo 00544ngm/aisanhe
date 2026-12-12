@@ -1,0 +1,365 @@
+{
+  "gpt-image-2-1K": {
+    "tags": [
+      "仅文生图",
+      "3:4 精准",
+      "性价比高"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-lingjing__gpt-image-2-1K.png",
+      "width": 1086,
+      "height": 1448,
+      "ratioMatch34": true,
+      "sec": 25.9
+    }
+  },
+  "gemini-3-pro-image": {
+    "tags": [
+      "3:4 精准",
+      "光影自然"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-lingjing__gemini-3-pro-image.jpg",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 19.6
+    },
+    "combo": {
+      "url": "/model-samples/combo-toapis__gemini-3-pro-image-preview.jpg",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 47
+    }
+  },
+  "gemini-3.1-flash-image": {
+    "tags": [
+      "速度快",
+      "3:4 精准"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-lingjing__gemini-3.1-flash-image.jpg",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 12.6
+    },
+    "combo": {
+      "url": "/model-samples/combo-toapis__gemini-3.1-flash-image-preview.jpg",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 24
+    }
+  },
+  "gemini-nano-banana-2.1": {
+    "tags": [
+      "3:4 精准",
+      "性价比高"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-lingjing__gemini-nano-banana-2.1.jpg",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 21.6
+    },
+    "combo": {
+      "url": "/model-samples/combo-toapis__gemini-nano-banana-2.1.jpg",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 36
+    }
+  },
+  "wp_cats_gptImage25": {
+    "tags": [
+      "支持多图",
+      "3:4 精准",
+      "文字清晰"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-artart__gptImage25.png",
+      "width": 768,
+      "height": 1024,
+      "ratioMatch34": true,
+      "sec": 44.7
+    },
+    "combo": {
+      "url": "/model-samples/combo-artart__gptImage25.png",
+      "width": 768,
+      "height": 1024,
+      "ratioMatch34": true,
+      "sec": 68
+    }
+  },
+  "wp_cats_gptImage2": {
+    "tags": [
+      "支持多图",
+      "3:4 精准"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-artart__gptImage2.png",
+      "width": 768,
+      "height": 1024,
+      "ratioMatch34": true,
+      "sec": 51.2
+    },
+    "combo": {
+      "url": "/model-samples/combo-artart__gptImage2.jpg",
+      "width": 768,
+      "height": 1024,
+      "ratioMatch34": true,
+      "sec": 65.5
+    }
+  },
+  "wp_cats_nanoBananaPro": {
+    "tags": [
+      "支持多图",
+      "3:4 精准",
+      "构图稳"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-artart__nanoBananaPro.png",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 25.5
+    },
+    "combo": {
+      "url": "/model-samples/combo-artart__nanoBananaPro.png",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 39.6
+    }
+  },
+  "wp_cats_seedream5Pro": {
+    "tags": [
+      "支持多图",
+      "商业质感"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-artart__seedream5Pro.jpg",
+      "width": 1024,
+      "height": 1024,
+      "ratioMatch34": false,
+      "sec": 35.8
+    },
+    "combo": {
+      "url": "/model-samples/combo-artart__seedream5Pro.jpg",
+      "width": 1024,
+      "height": 1024,
+      "ratioMatch34": false,
+      "sec": 116.6
+    }
+  },
+  "wp_6b4279201440": {
+    "tags": [
+      "支持参考图",
+      "3:4 精准",
+      "极速出图"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-ark__doubao-seedream-5-5-261028.png",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 20.5
+    },
+    "combo": {
+      "url": "/model-samples/combo-ark__doubao-seedream-5-5-261028.png",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 15.9
+    }
+  },
+  "image-2": {
+    "tags": [
+      "支持单图",
+      "3:4 精准",
+      "高性价比"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-ark__doubao-seedream-5-5-261028.png",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 20.5
+    },
+    "combo": {
+      "url": "/model-samples/combo-ark__doubao-seedream-5-5-261028.png",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 15.9
+    }
+  },
+  "image-3": {
+    "tags": [
+      "支持多图",
+      "3:4 精准",
+      "双图套装推荐"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-ark__doubao-seedream-5-5-261028.png",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 20.5
+    },
+    "combo": {
+      "url": "/model-samples/combo-ark__doubao-seedream-5-5-261028.png",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 15.9
+    }
+  },
+  "image-8": {
+    "tags": [
+      "支持多图",
+      "3:4 精准"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-ark__doubao-seedream-5-0-pro-260628.jpg",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 38.6
+    },
+    "combo": {
+      "url": "/model-samples/combo-ark__doubao-seedream-5-0-pro-260628.jpg",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 73.9
+    }
+  },
+  "toapis_seedream_55": {
+    "tags": [
+      "2K 超清",
+      "3:4 精准",
+      "双图套装推荐"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-toapis__doubao-seedream-5-5.png",
+      "width": 1776,
+      "height": 2368,
+      "ratioMatch34": true,
+      "sec": 24
+    },
+    "combo": {
+      "url": "/model-samples/combo-toapis__doubao-seedream-5-5.png",
+      "width": 1776,
+      "height": 2368,
+      "ratioMatch34": true,
+      "sec": 31
+    }
+  },
+  "toapis_gpt_26_sunburst": {
+    "tags": [
+      "文字最稳",
+      "3:4 精准",
+      "性价比高"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-toapis__gpt-image-2.6-sunburst.png",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 42
+    },
+    "combo": {
+      "url": "/model-samples/combo-toapis__gpt-image-2.6-sunburst.png",
+      "width": 960,
+      "height": 1280,
+      "ratioMatch34": true,
+      "sec": 56
+    }
+  },
+  "toapis_gpt_25_sunburst": {
+    "tags": [
+      "支持多图",
+      "3:4 精准",
+      "文字清晰"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-toapis__gpt-image-2.5-sunburst.png",
+      "width": 768,
+      "height": 1024,
+      "ratioMatch34": true,
+      "sec": 23
+    },
+    "combo": {
+      "url": "/model-samples/combo-toapis__gpt-image-2.5-sunburst.png",
+      "width": 864,
+      "height": 1152,
+      "ratioMatch34": true,
+      "sec": 42
+    }
+  },
+  "toapis_nano_banana_21": {
+    "tags": [
+      "高性价比",
+      "3:4 精准",
+      "光影自然"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-toapis__gemini-nano-banana-2.1.jpg",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 24
+    },
+    "combo": {
+      "url": "/model-samples/combo-toapis__gemini-nano-banana-2.1.jpg",
+      "width": 896,
+      "height": 1200,
+      "ratioMatch34": true,
+      "sec": 36
+    }
+  },
+  "toapis_qwen_30_pro": {
+    "tags": [
+      "中文文字强",
+      "3:4 精准"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-toapis__qwen-image-3.0-pro.png",
+      "width": 864,
+      "height": 1152,
+      "ratioMatch34": true,
+      "sec": 64
+    },
+    "combo": {
+      "url": "/model-samples/combo-toapis__qwen-image-3.0-pro.png",
+      "width": 864,
+      "height": 1152,
+      "ratioMatch34": true,
+      "sec": 128
+    }
+  },
+  "toapis_flux_kontext_pro": {
+    "tags": [
+      "极速出图",
+      "3:4 精准"
+    ],
+    "t2i": {
+      "url": "/model-samples/t2i-toapis__flux-kontext-pro.png",
+      "width": 880,
+      "height": 1184,
+      "ratioMatch34": true,
+      "sec": 17
+    },
+    "combo": {
+      "url": "/model-samples/combo-toapis__flux-kontext-pro.png",
+      "width": 880,
+      "height": 1184,
+      "ratioMatch34": true,
+      "sec": 19
+    }
+  }
+}

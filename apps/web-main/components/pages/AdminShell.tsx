@@ -24,6 +24,7 @@ const TABS: Array<[string, string, string[]]> = [
   ['orgs', '组织', ['orgs.read']],
   ['support', '客服', ['support.read']],
   ['feedback', '反馈', ['feedback.read']],
+  ['gen-feedback', '生图反馈', ['feedback.read']],
   ['keys', 'API 密钥', ['keys.read']],
   ['sites', '站点', ['sites.read']],
   ['models', '模型管理', ['models.read']],
@@ -643,7 +644,10 @@ export function AdminShell({
             fmt(u.lastLoginAt),
             <span key="a" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {permissions.includes('*') || permissions.includes('users.credits') ? <button type="button" style={btn} data-admin="grant" data-user={u.id} data-email={u.email}>改额度</button> : null}
-              {permissions.includes('*') || permissions.includes('users.write') ? <button type="button" style={btn} data-admin="plan" data-user={u.id} data-plan={u.plan ?? 'free'}>改套餐</button> : null}
+              {permissions.includes('*') || permissions.includes('users.write') ? <>
+                <button type="button" style={btn} data-admin="plan" data-user={u.id} data-plan={u.plan ?? 'free'}>改套餐</button>
+                <button type="button" style={btn} data-admin="reset-password" data-user={u.id} data-email={u.email}>重置密码</button>
+              </> : null}
               {permissions.includes('*') || permissions.includes('users.roles') ? <>
                 <button type="button" style={btn} data-admin="toggle-admin" data-user={u.id} data-on={u.isAdmin ? '1' : '0'}>
                   {u.isAdmin ? '取消管理员' : '设为管理员'}
@@ -774,6 +778,188 @@ export function AdminShell({
         />
         <div id="admin-msg" style={{ fontSize: 12.5, minHeight: 18, color: 'var(--text-secondary, #9aa6b2)' }} />
       </Card>,
+    );
+  }
+
+  // ---------------------------------------------------------------- 生图反馈（👍/👎 + 截图 + 全量溯源）
+  if (tab === 'gen-feedback') {
+    const items = pickList(data.genFeedback);
+    const counts = data.genFeedback?.counts ?? {
+      total: items.length,
+      up: items.filter((i: any) => i.rating === 'up').length,
+      down: items.filter((i: any) => i.rating === 'down').length,
+      open: items.filter((i: any) => i.status === 'open').length,
+    };
+    const thumbStyle: React.CSSProperties = {
+      width: 68,
+      height: 68,
+      objectFit: 'cover',
+      borderRadius: 8,
+      border: '1px solid var(--border, #2a3340)',
+      display: 'block',
+    };
+    return shell(
+      <div style={{ display: 'grid', gap: 14 }}>
+        <Stats
+          items={[
+            ['反馈总数', counts.total],
+            ['👍 好评', <span key="u" style={{ color: '#009a29' }}>{counts.up}</span>],
+            ['👎 差评/问题', <span key="d" style={{ color: '#e53935' }}>{counts.down}</span>],
+            ['待处理', counts.open],
+          ]}
+        />
+        <Card title={`生图质量反馈与全量溯源（${items.length}）`}>
+          {!items.length ? (
+            <div style={{ padding: '24px 0', textAlign: 'center', fontSize: 13, color: 'var(--text-secondary, #9aa6b2)' }}>
+              暂无生图反馈，运营在电商画布点击 👍/👎 提交后会自动出现在这里。
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 12 }}>
+              {items.map((it: any) => {
+                const isUp = it.rating === 'up';
+                const params = it.params || {};
+                const paramParts = [
+                  params.ratio ? `比例 ${params.ratio}` : '',
+                  params.resolution ? `分辨率 ${params.resolution}` : '',
+                  params.quality ? `画质 ${params.quality}` : '',
+                  params.costCredits != null ? `${params.costCredits} 积分` : '',
+                ].filter(Boolean);
+                return (
+                  <div
+                    key={it.id}
+                    style={{
+                      border: '1px solid var(--border, #2a3340)',
+                      borderRadius: 10,
+                      padding: 14,
+                      display: 'grid',
+                      gap: 10,
+                      background: 'var(--bg-secondary, rgba(255,255,255,0.02))',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            fontSize: 12,
+                            fontWeight: 600,
+                            background: isUp ? 'rgba(0,154,41,.14)' : 'rgba(229,57,53,.14)',
+                            color: isUp ? '#009a29' : '#e53935',
+                          }}
+                        >
+                          {isUp ? '👍 好评' : '👎 问题'}
+                        </span>
+                        <strong style={{ fontSize: 13 }}>{it.modelName || it.model || '未知模型'}</strong>
+                        {it.provider ? (
+                          <span style={{ fontSize: 12, padding: '1px 7px', borderRadius: 6, border: '1px solid var(--border, #2a3340)', opacity: 0.9 }}>
+                            厂商：{it.provider}
+                          </span>
+                        ) : null}
+                        {paramParts.length ? (
+                          <span style={{ fontSize: 12, color: 'var(--text-secondary, #9aa6b2)' }}>
+                            {paramParts.join(' · ')}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                        <span style={{ color: 'var(--text-secondary, #9aa6b2)' }}>
+                          {it.userEmail || it.userId} · {fmt(it.createdAt)} · 状态：{it.status}
+                        </span>
+                        {it.status !== 'resolved' ? (
+                          <button type="button" style={btn} data-admin="gfb-status" data-id={it.id} data-status="resolved">
+                            标记已处理
+                          </button>
+                        ) : (
+                          <button type="button" style={btn} data-admin="gfb-status" data-id={it.id} data-status="open">
+                            重开
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {(Array.isArray(it.tags) && it.tags.length > 0) || it.note ? (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+                        {(it.tags || []).map((t: string) => (
+                          <span
+                            key={t}
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: 6,
+                              background: 'var(--bg-card-hover, rgba(255,255,255,0.06))',
+                              fontSize: 11.5,
+                            }}
+                          >
+                            #{t}
+                          </span>
+                        ))}
+                        {it.note ? <span style={{ color: 'inherit' }}>备注：{it.note}</span> : null}
+                      </div>
+                    ) : null}
+
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary, #9aa6b2)', lineHeight: 1.6, wordBreak: 'break-word' }}>
+                      <div><strong>提示词：</strong>{it.prompt || '（无）'}</div>
+                      {it.model || it.upstreamTaskId || it.generationId ? (
+                        <div style={{ fontSize: 11.5, marginTop: 2, opacity: 0.85 }}>
+                          模型ID：{it.model || '—'} · 生成ID：{it.generationId || '—'} · 上游任务号：{it.upstreamTaskId || '—'}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+                      <div>
+                        <div style={{ fontSize: 11, color: 'var(--text-secondary, #9aa6b2)', marginBottom: 4 }}>
+                          上传原图（{(it.referenceUrls || []).length}）
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {(it.referenceUrls || []).length ? (
+                            it.referenceUrls.map((u: string, idx: number) => (
+                              <a key={idx} href={u} target="_blank" rel="noreferrer" title="点击查看原图">
+                                <img src={u} alt={`原图${idx + 1}`} style={thumbStyle} />
+                              </a>
+                            ))
+                          ) : (
+                            <span style={{ fontSize: 11.5, opacity: 0.55 }}>无参考图（文生图）</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div style={{ fontSize: 11, color: 'var(--text-secondary, #9aa6b2)', marginBottom: 4 }}>
+                          AI 成品图
+                        </div>
+                        {it.resultUrl ? (
+                          <a href={it.resultUrl} target="_blank" rel="noreferrer" title="点击查看成品图">
+                            <img src={it.resultUrl} alt="成品图" style={thumbStyle} />
+                          </a>
+                        ) : (
+                          <span style={{ fontSize: 11.5, opacity: 0.55 }}>无成品图</span>
+                        )}
+                      </div>
+
+                      {(it.screenshots || []).length > 0 ? (
+                        <div>
+                          <div style={{ fontSize: 11, color: '#ff2f92', marginBottom: 4 }}>
+                            用户附带截图（{it.screenshots.length}）
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {it.screenshots.map((u: string, idx: number) => (
+                              <a key={idx} href={u} target="_blank" rel="noreferrer" title="点击查看用户截图">
+                                <img src={u} alt={`截图${idx + 1}`} style={{ ...thumbStyle, borderColor: '#ff2f92' }} />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div id="admin-msg" style={{ fontSize: 12.5, minHeight: 18, color: 'var(--text-secondary, #9aa6b2)' }} />
+        </Card>
+      </div>,
     );
   }
 

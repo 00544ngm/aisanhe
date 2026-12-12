@@ -35,7 +35,7 @@ export type ImitatePlan = {
   images: string[];
 };
 
-const RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'];
+const RATIOS = ['1:1', '3:4', '2:3', '4:3', '3:2', '9:16', '16:9', '21:9'];
 /* 尺寸档位后面直接标出像素，省得用户对着一串数字猜。
    1440×1440 是新增的电商主图常用档（火山实测支持，size 回显精确 1440x1440；
    ArtCat 只认 1k/2k，会就近出 1254 或 2560）。 */
@@ -206,6 +206,7 @@ export function ImitatePanel({
   model,
   models,
   modelArgs,
+  ratioOptions,
   onModel,
   notify,
   onGenerated,
@@ -216,6 +217,8 @@ export function ImitatePanel({
   models: ModelOption[];
   /** 当前模型支持哪些参数 —— 决定是否显示「清晰度」这类下拉 */
   modelArgs?: string[];
+  /** 当前模型的 aspect_ratio 候选值；不传则显示全部 */
+  ratioOptions?: string[];
   onModel: (id: string) => void;
   notify: (msg: string) => void;
   onGenerated: (urls: string[]) => void;
@@ -407,6 +410,11 @@ export function ImitatePanel({
   const canGenerate = mainRefs.length >= 1 && mockRefs.length >= 1 && !running;
   /* 没拿到参数表时（接口失败/首次加载）默认全显示，宁可多给选项也别把功能藏了 */
   const args = Array.isArray(modelArgs) && modelArgs.length ? modelArgs : null;
+  /* 选项级过滤：模型只声明了 1:1/4:3/3:4 时只显示这三项；过滤后为空则回落全部 */
+  const allowedRatios = (() => {
+    const list = Array.isArray(ratioOptions) ? ratioOptions.filter((r) => RATIOS.includes(r)) : [];
+    return list.length ? list : RATIOS;
+  })();
   const supportsSize = !args || args.includes('resolution') || args.includes('size');
   const supportsRatio = !args || args.includes('aspect_ratio');
 
@@ -476,7 +484,7 @@ export function ImitatePanel({
           {supportsRatio ? (
             <div>
               <label className="ec-label">图片比例</label>
-              <Dropdown value={ratio} options={RATIOS.map((r) => ({ value: r, label: r }))} onChange={setRatio} />
+              <Dropdown value={ratio} options={allowedRatios.map((r) => ({ value: r, label: r }))} onChange={setRatio} />
             </div>
           ) : null}
           {supportsSize ? (

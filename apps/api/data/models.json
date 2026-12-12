@@ -1,8 +1,8 @@
 {
   "models": [
     {
-      "id": "wp_6b4279201440",
-      "name": "GPT Image 2 Pro · 文生/单图生",
+      "id": "gpt-image-2-1K",
+      "name": "LJ · GPT Image 2 · 1K · 文生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -10,14 +10,11 @@
         "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 0.8,
-      "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "priceCredits": 0.54,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 0.8
+          "priceCredits": 0.54
         }
       ],
       "inputs": [
@@ -34,9 +31,7 @@
           "label": "分辨率",
           "required": true,
           "options": [
-            "1K",
-            "2K",
-            "4K"
+            "1K"
           ],
           "default": "1K"
         },
@@ -50,23 +45,15 @@
             "16:9",
             "9:16",
             "4:3",
-            "3:4",
-            "3:2",
-            "2:3"
+            "3:4"
           ],
           "default": "1:1"
-        },
-        {
-          "id": "image_url",
-          "type": "imageUrl",
-          "label": "参考图 1",
-          "required": false
         }
       ]
     },
     {
       "id": "wp_5c591fc484bd",
-      "name": "MiniMax H3 · Max Turbo · 文生/单图生",
+      "name": "HS · Seedance 1.0 Pro · Max Turbo · 文生/单图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -184,7 +171,7 @@
     },
     {
       "id": "wp_189eb4eceacf",
-      "name": "MiniMax H3 · Fast · 文生/多图生",
+      "name": "HS · Seedance 1.0 Pro · Fast · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -383,7 +370,7 @@
     },
     {
       "id": "video-8",
-      "name": "SD 2.0 · 933 · 文生/多图生",
+      "name": "HS · SD 2.0 · 933 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -835,7 +822,7 @@
     },
     {
       "id": "wp_f627a8a75831",
-      "name": "SD 2.0 · Fast · 文生/多图生",
+      "name": "HS · SD 2.0 · Fast · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -1190,7 +1177,7 @@
     },
     {
       "id": "wp_f31fb9623492",
-      "name": "SD 2.0 · Mini · 文生/多图生",
+      "name": "HS · SD 2.0 · Mini · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -1545,7 +1532,7 @@
     },
     {
       "id": "wp_5bd2f79e1d8e",
-      "name": "SD 2.5 · 文生/多图生",
+      "name": "HS · SD 2.5 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -2364,262 +2351,120 @@
       ]
     },
     {
-      "id": "image-2",
-      "name": "GPT Image 2 · 单图版 · 文生/单图生",
+      "id": "gemini-3-pro-image",
+      "name": "LJ · Gemini 3 Pro Image · 文生",
       "outputTypes": [
         "imageUrl"
       ],
       "capabilities": [
-        "image-to-image"
+        "text-to-image",
+        "images-to-image"
       ],
-      "priceCredits": 0.8,
-      "priceByTier": {
-        "1k/low": 0.8,
-        "2k/low": 1.8,
-        "4k/low": 2.8
-      },
-      "proratesByDuration": false,
-      "perSecondBilling": false,
+      "priceCredits": 1.8,
       "priceTiers": [
         {
-          "inputs": {
-            "resolution": "1k",
-            "quality": "low"
-          },
-          "priceCredits": 0.8
-        },
-        {
-          "inputs": {
-            "resolution": "2k",
-            "quality": "low"
-          },
+          "inputs": {},
           "priceCredits": 1.8
-        },
-        {
-          "inputs": {
-            "resolution": "4k",
-            "quality": "low"
-          },
-          "priceCredits": 2.8
         }
       ],
       "inputs": [
         {
           "id": "prompt",
           "type": "text",
-          "label": "Prompt",
+          "label": "提示词",
           "required": true,
           "max": 5000
         },
         {
-          "id": "quality",
-          "type": "enum",
-          "label": "Quality",
-          "required": false,
-          "options": [
-            "low"
-          ],
-          "default": "low"
-        },
-        {
           "id": "aspect_ratio",
           "type": "enum",
-          "label": "Aspect Ratio",
+          "label": "画面比例",
           "required": false,
           "options": [
             "1:1",
-            "4:3",
-            "5:4",
-            "3:2",
             "16:9",
-            "21:9",
             "9:16",
-            "3:4",
-            "4:5",
-            "2:3",
-            "auto",
-            "2:1",
-            "1:2"
+            "4:3",
+            "3:4"
           ],
-          "default": "auto"
-        },
-        {
-          "id": "resolution",
-          "type": "enum",
-          "label": "Resolution",
-          "required": false,
-          "options": [
-            "1k",
-            "2k",
-            "4k"
-          ],
-          "default": "1k"
-        },
-        {
-          "id": "image_url",
-          "type": "image",
-          "label": "参考图(可选)",
-          "required": false
+          "default": "1:1"
         }
       ]
     },
     {
-      "id": "image-3",
-      "name": "GPT Image 2 · 多图版 · 文生/多图生",
+      "id": "wp_cats_gptImage25",
+      "name": "MT · GPT Image 2.5 · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
       "capabilities": [
+        "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 0.8,
-      "priceByTier": {
-        "1k/low": 0.8,
-        "2k/low": 1.8,
-        "4k/low": 2.8
-      },
+      "priceCredits": 1.98,
+      "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
       "priceTiers": [
         {
-          "inputs": {
-            "resolution": "1k",
-            "quality": "low"
-          },
-          "priceCredits": 0.8
-        },
-        {
-          "inputs": {
-            "resolution": "2k",
-            "quality": "low"
-          },
-          "priceCredits": 1.8
-        },
-        {
-          "inputs": {
-            "resolution": "4k",
-            "quality": "low"
-          },
-          "priceCredits": 2.8
+          "inputs": {},
+          "priceCredits": 1.98
         }
       ],
       "inputs": [
         {
           "id": "prompt",
           "type": "text",
-          "label": "Prompt",
+          "label": "提示词",
           "required": true,
           "max": 5000
         },
         {
-          "id": "quality",
-          "type": "enum",
-          "label": "Quality",
-          "required": false,
-          "options": [
-            "low"
-          ],
-          "default": "low"
-        },
-        {
           "id": "aspect_ratio",
           "type": "enum",
-          "label": "Aspect Ratio",
+          "label": "画面比例",
           "required": false,
           "options": [
             "1:1",
-            "4:3",
-            "5:4",
             "3:2",
-            "16:9",
-            "21:9",
-            "9:16",
-            "3:4",
-            "4:5",
             "2:3",
-            "auto",
-            "2:1",
-            "1:2"
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "21:9"
           ],
-          "default": "auto"
-        },
-        {
-          "id": "resolution",
-          "type": "enum",
-          "label": "Resolution",
-          "required": false,
-          "options": [
-            "1k",
-            "2k",
-            "4k"
-          ],
-          "default": "1k"
+          "default": "1:1"
         },
         {
           "id": "image_url",
-          "type": "imageUrl",
+          "type": "image",
           "label": "参考图 1",
           "required": false
         },
         {
           "id": "image_url_2",
-          "type": "imageUrl",
+          "type": "image",
           "label": "参考图 2",
           "required": false
         },
         {
           "id": "image_url_3",
-          "type": "imageUrl",
+          "type": "image",
           "label": "参考图 3",
           "required": false
         },
         {
           "id": "image_url_4",
-          "type": "imageUrl",
+          "type": "image",
           "label": "参考图 4",
-          "required": false
-        },
-        {
-          "id": "image_url_5",
-          "type": "imageUrl",
-          "label": "参考图 5",
-          "required": false
-        },
-        {
-          "id": "image_url_6",
-          "type": "imageUrl",
-          "label": "参考图 6",
-          "required": false
-        },
-        {
-          "id": "image_url_7",
-          "type": "imageUrl",
-          "label": "参考图 7",
-          "required": false
-        },
-        {
-          "id": "image_url_8",
-          "type": "imageUrl",
-          "label": "参考图 8",
-          "required": false
-        },
-        {
-          "id": "image_url_9",
-          "type": "imageUrl",
-          "label": "参考图 9",
-          "required": false
-        },
-        {
-          "id": "image_url_10",
-          "type": "imageUrl",
-          "label": "参考图 10",
           "required": false
         }
       ]
     },
     {
       "id": "image-4",
-      "name": "Banana 2 · 多图版 · 文生/多图生",
+      "name": "Seedream 5.5 · 多图版 · 文生/多图生 #2",
       "outputTypes": [
         "imageUrl"
       ],
@@ -2780,163 +2625,80 @@
           "label": "参考图 14",
           "required": false
         }
-      ]
+      ],
+      "onSale": false
     },
     {
-      "id": "image-8",
-      "name": "Banana 2 Lite · 文生/多图生",
+      "id": "wp_cats_gptImage2",
+      "name": "MT · GPT Image 2 · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
       "capabilities": [
+        "text-to-image",
         "images-to-image"
       ],
-      "priceCredits": 0.9,
+      "priceCredits": 1.26,
       "priceByTier": null,
       "proratesByDuration": false,
       "perSecondBilling": false,
       "priceTiers": [
         {
           "inputs": {},
-          "priceCredits": 0.9
+          "priceCredits": 1.26
         }
       ],
       "inputs": [
         {
           "id": "prompt",
           "type": "text",
-          "label": "Prompt",
+          "label": "提示词",
           "required": true,
           "max": 5000
         },
         {
           "id": "aspect_ratio",
           "type": "enum",
-          "label": "Aspect Ratio",
+          "label": "画面比例",
           "required": false,
           "options": [
-            "auto",
-            "21:9",
-            "16:9",
-            "5:4",
-            "4:3",
-            "3:2",
             "1:1",
-            "2:3",
-            "3:4",
-            "4:5",
-            "9:16"
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4"
           ],
-          "default": "auto"
-        },
-        {
-          "id": "resolution",
-          "type": "enum",
-          "label": "Resolution",
-          "required": false,
-          "options": [
-            "1K"
-          ],
-          "default": "1K"
-        },
-        {
-          "id": "seed",
-          "type": "number",
-          "label": "Seed",
-          "required": false,
-          "min": 0,
-          "max": 1000000000,
-          "default": null
+          "default": "1:1"
         },
         {
           "id": "image_url",
-          "type": "imageUrl",
+          "type": "image",
           "label": "参考图 1",
           "required": false
         },
         {
           "id": "image_url_2",
-          "type": "imageUrl",
+          "type": "image",
           "label": "参考图 2",
           "required": false
         },
         {
           "id": "image_url_3",
-          "type": "imageUrl",
+          "type": "image",
           "label": "参考图 3",
           "required": false
         },
         {
           "id": "image_url_4",
-          "type": "imageUrl",
+          "type": "image",
           "label": "参考图 4",
-          "required": false
-        },
-        {
-          "id": "image_url_5",
-          "type": "imageUrl",
-          "label": "参考图 5",
-          "required": false
-        },
-        {
-          "id": "image_url_6",
-          "type": "imageUrl",
-          "label": "参考图 6",
-          "required": false
-        },
-        {
-          "id": "image_url_7",
-          "type": "imageUrl",
-          "label": "参考图 7",
-          "required": false
-        },
-        {
-          "id": "image_url_8",
-          "type": "imageUrl",
-          "label": "参考图 8",
-          "required": false
-        },
-        {
-          "id": "image_url_9",
-          "type": "imageUrl",
-          "label": "参考图 9",
-          "required": false
-        },
-        {
-          "id": "image_url_10",
-          "type": "imageUrl",
-          "label": "参考图 10",
-          "required": false
-        },
-        {
-          "id": "image_url_11",
-          "type": "imageUrl",
-          "label": "参考图 11",
-          "required": false
-        },
-        {
-          "id": "image_url_12",
-          "type": "imageUrl",
-          "label": "参考图 12",
-          "required": false
-        },
-        {
-          "id": "image_url_13",
-          "type": "imageUrl",
-          "label": "参考图 13",
-          "required": false
-        },
-        {
-          "id": "image_url_14",
-          "type": "imageUrl",
-          "label": "参考图 14",
           "required": false
         }
       ]
     },
     {
       "id": "wp_4141ec27fca9",
-      "name": "Grok 1.5 · 文生/多图生",
+      "name": "HS · Seedance 1.0 Pro · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -3033,7 +2795,7 @@
     },
     {
       "id": "wp_a4f5de6f0c3a",
-      "name": "MiniMax H3 · 2K · 文生/多图生",
+      "name": "HS · Seedance 1.0 Pro · 2K · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -3180,7 +2942,7 @@
     },
     {
       "id": "wp_ed5c0e398d99",
-      "name": "Wan 3 · 文生/多图生",
+      "name": "HS · Seedance 1.0 Pro · 文生/多图生 #2",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4056,7 +3818,7 @@
     },
     {
       "id": "wp_d14a7dee4701",
-      "name": "SD 2.0 · 720P · 文生/多图生",
+      "name": "HS · SD 2.0 · 720P · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4289,7 +4051,7 @@
     },
     {
       "id": "w3-tiao",
-      "name": "Wan 3 · 720/1080 · 文生/多图生",
+      "name": "HS · Seedance 1.0 Pro · 720/1080 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4549,7 +4311,7 @@
     },
     {
       "id": "wp_a19373bb2812",
-      "name": "Wan 3 · 快速 · 文生/多图生",
+      "name": "HS · Seedance 1.0 Pro · 快速 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4809,7 +4571,7 @@
     },
     {
       "id": "wp_eff197dab335",
-      "name": "Seedance 2.0 · 标准 · 文生/多图生",
+      "name": "HS · Seedance 2.0 · 标准 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -4918,7 +4680,7 @@
     },
     {
       "id": "video-11",
-      "name": "Seedance 2.0 · 备线 · 文生/多图生",
+      "name": "HS · Seedance 2.0 · 备线 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -5273,7 +5035,7 @@
     },
     {
       "id": "video-12",
-      "name": "Seedance 2.5 · 备线 · 文生/多图生",
+      "name": "HS · Seedance 2.5 · 备线 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -5719,7 +5481,7 @@
     },
     {
       "id": "wp_06f6c8c2171a",
-      "name": "GPT Image 2 · 文生/多图生",
+      "name": "Seedream 5.5 · 文生/多图生 #2",
       "outputTypes": [
         "imageUrl"
       ],
@@ -5786,11 +5548,12 @@
           "label": "参考图 4",
           "required": false
         }
-      ]
+      ],
+      "onSale": false
     },
     {
       "id": "wp_071802523a79",
-      "name": "GPT Image 2.5 Flare · 文生/多图生",
+      "name": "Seedream 5.5 · 文生/多图生 #3",
       "outputTypes": [
         "imageUrl"
       ],
@@ -5857,11 +5620,12 @@
           "label": "参考图 4",
           "required": false
         }
-      ]
+      ],
+      "onSale": false
     },
     {
       "id": "wp_11a9e2a7c7fd",
-      "name": "GPT Image 2.5 Sunburst · 文生/多图生",
+      "name": "Seedream 5.5 · 文生/多图生 #4",
       "outputTypes": [
         "imageUrl"
       ],
@@ -5928,11 +5692,12 @@
           "label": "参考图 4",
           "required": false
         }
-      ]
+      ],
+      "onSale": false
     },
     {
       "id": "wp_0efc708f2b5b",
-      "name": "Nano Banana 2 Lite · 文生/多图生",
+      "name": "Seedream 5.5 · 文生/多图生 #5",
       "outputTypes": [
         "imageUrl"
       ],
@@ -6001,11 +5766,12 @@
           "label": "参考图 4",
           "required": false
         }
-      ]
+      ],
+      "onSale": false
     },
     {
       "id": "wp_371f05874c47",
-      "name": "视频增强 · 标准 · 视频生",
+      "name": "HS · 视频增强 · 标准 · 视频生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -6143,7 +5909,7 @@
     },
     {
       "id": "h3-1",
-      "name": "Seedance 1.0 Pro · 文生/多图生",
+      "name": "HS · Seedance 1.0 Pro · 文生/多图生 #3",
       "outputTypes": [
         "videoUrl"
       ],
@@ -6702,7 +6468,7 @@
     },
     {
       "id": "h3-vip",
-      "name": "Seedance 1.0 Pro · 高清 · 文生/多图生",
+      "name": "HS · Seedance 1.0 Pro · 高清 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -7261,7 +7027,7 @@
     },
     {
       "id": "wp_2528df860327",
-      "name": "视频转白膜 · 视频生",
+      "name": "HS · 视频转白膜 · 视频生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -7290,7 +7056,7 @@
     },
     {
       "id": "wp_d68cd101e951",
-      "name": "ElevenLabs 音效 · 文生",
+      "name": "HS · ElevenLabs 音效 · 文生",
       "outputTypes": [
         "audioUrl"
       ],
@@ -7357,7 +7123,7 @@
     },
     {
       "id": "wp_9dac56a5d185",
-      "name": "Seedance 2.0 · 480P 全参 · 文生/多图生",
+      "name": "HS · Seedance 2.0 · 480P 全参 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -7592,7 +7358,7 @@
     },
     {
       "id": "wp_adf7896d24f8",
-      "name": "Seedance 2.0 · 720P 人脸 · 文生/多图生",
+      "name": "HS · Seedance 2.0 · 720P 人脸 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -7809,7 +7575,7 @@
     },
     {
       "id": "wp_3bfedfa8ca68",
-      "name": "Seedance 2.0 · 720P 全参 · 文生/多图生",
+      "name": "HS · Seedance 2.0 · 720P 全参 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8058,7 +7824,7 @@
     },
     {
       "id": "wp_4ca6287acb9a",
-      "name": "Seedance 2.5 · 720P 全参 Pro · 文生/多图生",
+      "name": "HS · Seedance 2.5 · 720P 全参 Pro · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8593,7 +8359,7 @@
     },
     {
       "id": "wp_a1cb4e98a158",
-      "name": "Grok 1.5 · 480/720 · 文生/多图生",
+      "name": "HS · Seedance 1.0 Pro · 480/720 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8720,7 +8486,7 @@
     },
     {
       "id": "wp_2893bc6aadd4",
-      "name": "Seedance 2.0 · 720P 标准 · 文生/多图生",
+      "name": "HS · Seedance 2.0 · 720P 标准 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -8937,7 +8703,7 @@
     },
     {
       "id": "wp_3f8ee4c23dfc",
-      "name": "Seedance 2.5 · 720P 全参 · 文生/多图生",
+      "name": "HS · Seedance 2.5 · 720P 全参 · 文生/多图生",
       "outputTypes": [
         "videoUrl"
       ],
@@ -9516,499 +9282,8 @@
       ]
     },
     {
-      "id": "gpt-image-2-1K",
-      "name": "GPT Image 2 · 1K · 文生",
-      "outputTypes": [
-        "imageUrl"
-      ],
-      "capabilities": [
-        "text-to-image",
-        "images-to-image"
-      ],
-      "priceCredits": 0.54,
-      "priceTiers": [
-        {
-          "inputs": {},
-          "priceCredits": 0.54
-        }
-      ],
-      "inputs": [
-        {
-          "id": "prompt",
-          "type": "text",
-          "label": "提示词",
-          "required": true,
-          "max": 5000
-        },
-        {
-          "id": "resolution",
-          "type": "enum",
-          "label": "分辨率",
-          "required": true,
-          "options": [
-            "1K"
-          ],
-          "default": "1K"
-        },
-        {
-          "id": "aspect_ratio",
-          "type": "enum",
-          "label": "画面比例",
-          "required": false,
-          "options": [
-            "1:1",
-            "16:9",
-            "9:16",
-            "4:3",
-            "3:4"
-          ],
-          "default": "1:1"
-        }
-      ]
-    },
-    {
-      "id": "gemini-3-pro-image",
-      "name": "Gemini 3 Pro Image · 文生",
-      "outputTypes": [
-        "imageUrl"
-      ],
-      "capabilities": [
-        "text-to-image",
-        "images-to-image"
-      ],
-      "priceCredits": 1.8,
-      "priceTiers": [
-        {
-          "inputs": {},
-          "priceCredits": 1.8
-        }
-      ],
-      "inputs": [
-        {
-          "id": "prompt",
-          "type": "text",
-          "label": "提示词",
-          "required": true,
-          "max": 5000
-        },
-        {
-          "id": "aspect_ratio",
-          "type": "enum",
-          "label": "画面比例",
-          "required": false,
-          "options": [
-            "1:1",
-            "16:9",
-            "9:16",
-            "4:3",
-            "3:4"
-          ],
-          "default": "1:1"
-        }
-      ]
-    },
-    {
-      "id": "seedance-2.0-fast-480p",
-      "name": "Seedance 2.0 Fast · 480P · 文生/单图生",
-      "outputTypes": [
-        "videoUrl"
-      ],
-      "capabilities": [
-        "text-to-video",
-        "image-to-video"
-      ],
-      "priceCredits": 2.7,
-      "perSecondBilling": true,
-      "proratesByDuration": true,
-      "priceTiers": [
-        {
-          "inputs": {},
-          "priceCredits": 2.7
-        }
-      ],
-      "inputs": [
-        {
-          "id": "prompt",
-          "type": "text",
-          "label": "提示词",
-          "required": true,
-          "max": 5000
-        },
-        {
-          "id": "duration",
-          "type": "enum",
-          "label": "时长",
-          "required": true,
-          "options": [
-            "4",
-            "5",
-            "6",
-            "8",
-            "10",
-            "12",
-            "15"
-          ],
-          "default": "5"
-        },
-        {
-          "id": "aspect_ratio",
-          "type": "enum",
-          "label": "画面比例",
-          "required": false,
-          "options": [
-            "16:9",
-            "9:16",
-            "1:1",
-            "4:3",
-            "3:4"
-          ],
-          "default": "16:9"
-        },
-        {
-          "id": "image_url",
-          "type": "imageUrl",
-          "label": "参考图（需公网直链）",
-          "required": false
-        }
-      ]
-    },
-    {
-      "id": "seedance-2.0-fast-720p-c2",
-      "name": "Seedance 2.0 Fast · 720P · 文生/单图生",
-      "outputTypes": [
-        "videoUrl"
-      ],
-      "capabilities": [
-        "text-to-video",
-        "image-to-video"
-      ],
-      "priceCredits": 45,
-      "perSecondBilling": true,
-      "proratesByDuration": true,
-      "priceTiers": [
-        {
-          "inputs": {},
-          "priceCredits": 45
-        }
-      ],
-      "inputs": [
-        {
-          "id": "prompt",
-          "type": "text",
-          "label": "提示词",
-          "required": true,
-          "max": 5000
-        },
-        {
-          "id": "duration",
-          "type": "enum",
-          "label": "时长",
-          "required": true,
-          "options": [
-            "4",
-            "5",
-            "6",
-            "8",
-            "10",
-            "12",
-            "15"
-          ],
-          "default": "5"
-        },
-        {
-          "id": "aspect_ratio",
-          "type": "enum",
-          "label": "画面比例",
-          "required": false,
-          "options": [
-            "16:9",
-            "9:16",
-            "1:1",
-            "4:3",
-            "3:4"
-          ],
-          "default": "16:9"
-        },
-        {
-          "id": "image_url",
-          "type": "imageUrl",
-          "label": "参考图（需公网直链）",
-          "required": false
-        }
-      ]
-    },
-    {
-      "id": "seedance-2.0-720p-c2",
-      "name": "Seedance 2.0 · 720P · 文生/单图生",
-      "outputTypes": [
-        "videoUrl"
-      ],
-      "capabilities": [
-        "text-to-video",
-        "image-to-video"
-      ],
-      "priceCredits": 54,
-      "perSecondBilling": true,
-      "proratesByDuration": true,
-      "priceTiers": [
-        {
-          "inputs": {},
-          "priceCredits": 54
-        }
-      ],
-      "inputs": [
-        {
-          "id": "prompt",
-          "type": "text",
-          "label": "提示词",
-          "required": true,
-          "max": 5000
-        },
-        {
-          "id": "duration",
-          "type": "enum",
-          "label": "时长",
-          "required": true,
-          "options": [
-            "4",
-            "5",
-            "6",
-            "8",
-            "10",
-            "12",
-            "15"
-          ],
-          "default": "5"
-        },
-        {
-          "id": "aspect_ratio",
-          "type": "enum",
-          "label": "画面比例",
-          "required": false,
-          "options": [
-            "16:9",
-            "9:16",
-            "1:1",
-            "4:3",
-            "3:4"
-          ],
-          "default": "16:9"
-        },
-        {
-          "id": "image_url",
-          "type": "imageUrl",
-          "label": "参考图（需公网直链）",
-          "required": false
-        }
-      ]
-    },
-    {
-      "id": "seedance-2.0-720p-c3",
-      "name": "Seedance 2.0 · 720P 备 · 文生/单图生",
-      "outputTypes": [
-        "videoUrl"
-      ],
-      "capabilities": [
-        "text-to-video",
-        "image-to-video"
-      ],
-      "priceCredits": 36,
-      "perSecondBilling": true,
-      "proratesByDuration": true,
-      "priceTiers": [
-        {
-          "inputs": {},
-          "priceCredits": 36
-        }
-      ],
-      "inputs": [
-        {
-          "id": "prompt",
-          "type": "text",
-          "label": "提示词",
-          "required": true,
-          "max": 5000
-        },
-        {
-          "id": "duration",
-          "type": "enum",
-          "label": "时长",
-          "required": true,
-          "options": [
-            "4",
-            "5",
-            "6",
-            "8",
-            "10",
-            "12",
-            "15"
-          ],
-          "default": "5"
-        },
-        {
-          "id": "aspect_ratio",
-          "type": "enum",
-          "label": "画面比例",
-          "required": false,
-          "options": [
-            "16:9",
-            "9:16",
-            "1:1",
-            "4:3",
-            "3:4"
-          ],
-          "default": "16:9"
-        },
-        {
-          "id": "image_url",
-          "type": "imageUrl",
-          "label": "参考图（需公网直链）",
-          "required": false
-        }
-      ]
-    },
-    {
-      "id": "wp_cats_gptImage25",
-      "name": "GPT Image 2.5 · 文生/多图生",
-      "outputTypes": [
-        "imageUrl"
-      ],
-      "capabilities": [
-        "text-to-image",
-        "images-to-image"
-      ],
-      "priceCredits": 1.98,
-      "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
-      "priceTiers": [
-        {
-          "inputs": {},
-          "priceCredits": 1.98
-        }
-      ],
-      "inputs": [
-        {
-          "id": "prompt",
-          "type": "text",
-          "label": "提示词",
-          "required": true,
-          "max": 5000
-        },
-        {
-          "id": "aspect_ratio",
-          "type": "enum",
-          "label": "画面比例",
-          "required": false,
-          "options": [
-            "1:1",
-            "3:2",
-            "2:3",
-            "16:9",
-            "9:16",
-            "4:3",
-            "3:4",
-            "21:9"
-          ],
-          "default": "1:1"
-        },
-        {
-          "id": "image_url",
-          "type": "image",
-          "label": "参考图 1",
-          "required": false
-        },
-        {
-          "id": "image_url_2",
-          "type": "image",
-          "label": "参考图 2",
-          "required": false
-        },
-        {
-          "id": "image_url_3",
-          "type": "image",
-          "label": "参考图 3",
-          "required": false
-        },
-        {
-          "id": "image_url_4",
-          "type": "image",
-          "label": "参考图 4",
-          "required": false
-        }
-      ]
-    },
-    {
-      "id": "wp_cats_gptImage2",
-      "name": "GPT Image 2 · 文生/多图生",
-      "outputTypes": [
-        "imageUrl"
-      ],
-      "capabilities": [
-        "text-to-image",
-        "images-to-image"
-      ],
-      "priceCredits": 1.26,
-      "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
-      "priceTiers": [
-        {
-          "inputs": {},
-          "priceCredits": 1.26
-        }
-      ],
-      "inputs": [
-        {
-          "id": "prompt",
-          "type": "text",
-          "label": "提示词",
-          "required": true,
-          "max": 5000
-        },
-        {
-          "id": "aspect_ratio",
-          "type": "enum",
-          "label": "画面比例",
-          "required": false,
-          "options": [
-            "1:1",
-            "16:9",
-            "9:16",
-            "4:3",
-            "3:4"
-          ],
-          "default": "1:1"
-        },
-        {
-          "id": "image_url",
-          "type": "image",
-          "label": "参考图 1",
-          "required": false
-        },
-        {
-          "id": "image_url_2",
-          "type": "image",
-          "label": "参考图 2",
-          "required": false
-        },
-        {
-          "id": "image_url_3",
-          "type": "image",
-          "label": "参考图 3",
-          "required": false
-        },
-        {
-          "id": "image_url_4",
-          "type": "image",
-          "label": "参考图 4",
-          "required": false
-        }
-      ]
-    },
-    {
       "id": "wp_cats_nanoBananaPro",
-      "name": "Nano Banana Pro · 文生/多图生",
+      "name": "MT · Nano Banana Pro · 文生/多图生",
       "outputTypes": [
         "imageUrl"
       ],
@@ -10059,74 +9334,6 @@
             "4K"
           ],
           "default": "1K"
-        },
-        {
-          "id": "aspect_ratio",
-          "type": "enum",
-          "label": "画面比例",
-          "required": false,
-          "options": [
-            "1:1",
-            "16:9",
-            "9:16",
-            "4:3",
-            "3:4"
-          ],
-          "default": "1:1"
-        },
-        {
-          "id": "image_url",
-          "type": "image",
-          "label": "参考图 1",
-          "required": false
-        },
-        {
-          "id": "image_url_2",
-          "type": "image",
-          "label": "参考图 2",
-          "required": false
-        },
-        {
-          "id": "image_url_3",
-          "type": "image",
-          "label": "参考图 3",
-          "required": false
-        },
-        {
-          "id": "image_url_4",
-          "type": "image",
-          "label": "参考图 4",
-          "required": false
-        }
-      ]
-    },
-    {
-      "id": "wp_cats_seedream5Pro",
-      "name": "Seedream 5 Pro · 文生/多图生",
-      "outputTypes": [
-        "imageUrl"
-      ],
-      "capabilities": [
-        "text-to-image",
-        "images-to-image"
-      ],
-      "priceCredits": 3.6,
-      "priceByTier": null,
-      "proratesByDuration": false,
-      "perSecondBilling": false,
-      "priceTiers": [
-        {
-          "inputs": {},
-          "priceCredits": 3.6
-        }
-      ],
-      "inputs": [
-        {
-          "id": "prompt",
-          "type": "text",
-          "label": "提示词",
-          "required": true,
-          "max": 5000
         },
         {
           "id": "aspect_ratio",
@@ -10220,6 +9427,805 @@
           "id": "image_url_2",
           "type": "image",
           "label": "参考图 2",
+          "required": false
+        }
+      ],
+      "onSale": false
+    },
+    {
+      "id": "seedance-2.0-fast-480p",
+      "name": "LJ · Seedance 2.0 Fast · 480P · 文生/单图生",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "image-to-video"
+      ],
+      "priceCredits": 2.7,
+      "perSecondBilling": true,
+      "proratesByDuration": true,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 2.7
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长",
+          "required": true,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图（需公网直链）",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "seedance-2.0-fast-720p-c2",
+      "name": "LJ · Seedance 2.0 Fast · 720P · 文生/单图生",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "image-to-video"
+      ],
+      "priceCredits": 45,
+      "perSecondBilling": true,
+      "proratesByDuration": true,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 45
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长",
+          "required": true,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图（需公网直链）",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "seedance-2.0-720p-c2",
+      "name": "LJ · Seedance 2.0 · 720P · 文生/单图生",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "image-to-video"
+      ],
+      "priceCredits": 54,
+      "perSecondBilling": true,
+      "proratesByDuration": true,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 54
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长",
+          "required": true,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图（需公网直链）",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "seedance-2.0-720p-c3",
+      "name": "LJ · Seedance 2.0 · 720P 备 · 文生/单图生",
+      "outputTypes": [
+        "videoUrl"
+      ],
+      "capabilities": [
+        "text-to-video",
+        "image-to-video"
+      ],
+      "priceCredits": 36,
+      "perSecondBilling": true,
+      "proratesByDuration": true,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 36
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "duration",
+          "type": "enum",
+          "label": "时长",
+          "required": true,
+          "options": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10",
+            "12",
+            "15"
+          ],
+          "default": "5"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4"
+          ],
+          "default": "16:9"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图（需公网直链）",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "wp_6b4279201440",
+      "name": "HS · Seedream 5.5 · 文生/单图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 0.8,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 0.8
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": true,
+          "options": [
+            "1K",
+            "2K",
+            "4K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3"
+          ],
+          "default": "1:1"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图 1",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "image-2",
+      "name": "HS · Seedream 5.5 · 单图版 · 文生/单图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "image-to-image"
+      ],
+      "priceCredits": 0.8,
+      "priceByTier": {
+        "1k/low": 0.8,
+        "2k/low": 1.8,
+        "4k/low": 2.8
+      },
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {
+            "resolution": "1k",
+            "quality": "low"
+          },
+          "priceCredits": 0.8
+        },
+        {
+          "inputs": {
+            "resolution": "2k",
+            "quality": "low"
+          },
+          "priceCredits": 1.8
+        },
+        {
+          "inputs": {
+            "resolution": "4k",
+            "quality": "low"
+          },
+          "priceCredits": 2.8
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "Prompt",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "quality",
+          "type": "enum",
+          "label": "Quality",
+          "required": false,
+          "options": [
+            "low"
+          ],
+          "default": "low"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "Aspect Ratio",
+          "required": false,
+          "options": [
+            "1:1",
+            "4:3",
+            "5:4",
+            "3:2",
+            "16:9",
+            "21:9",
+            "9:16",
+            "3:4",
+            "4:5",
+            "2:3",
+            "auto",
+            "2:1",
+            "1:2"
+          ],
+          "default": "auto"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "Resolution",
+          "required": false,
+          "options": [
+            "1k",
+            "2k",
+            "4k"
+          ],
+          "default": "1k"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图(可选)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "image-3",
+      "name": "HS · Seedream 5.5 · 多图版 · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "images-to-image"
+      ],
+      "priceCredits": 0.8,
+      "priceByTier": {
+        "1k/low": 0.8,
+        "2k/low": 1.8,
+        "4k/low": 2.8
+      },
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {
+            "resolution": "1k",
+            "quality": "low"
+          },
+          "priceCredits": 0.8
+        },
+        {
+          "inputs": {
+            "resolution": "2k",
+            "quality": "low"
+          },
+          "priceCredits": 1.8
+        },
+        {
+          "inputs": {
+            "resolution": "4k",
+            "quality": "low"
+          },
+          "priceCredits": 2.8
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "Prompt",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "quality",
+          "type": "enum",
+          "label": "Quality",
+          "required": false,
+          "options": [
+            "low"
+          ],
+          "default": "low"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "Aspect Ratio",
+          "required": false,
+          "options": [
+            "1:1",
+            "4:3",
+            "5:4",
+            "3:2",
+            "16:9",
+            "21:9",
+            "9:16",
+            "3:4",
+            "4:5",
+            "2:3",
+            "auto",
+            "2:1",
+            "1:2"
+          ],
+          "default": "auto"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "Resolution",
+          "required": false,
+          "options": [
+            "1k",
+            "2k",
+            "4k"
+          ],
+          "default": "1k"
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "imageUrl",
+          "label": "参考图 2",
+          "required": false
+        },
+        {
+          "id": "image_url_3",
+          "type": "imageUrl",
+          "label": "参考图 3",
+          "required": false
+        },
+        {
+          "id": "image_url_4",
+          "type": "imageUrl",
+          "label": "参考图 4",
+          "required": false
+        },
+        {
+          "id": "image_url_5",
+          "type": "imageUrl",
+          "label": "参考图 5",
+          "required": false
+        },
+        {
+          "id": "image_url_6",
+          "type": "imageUrl",
+          "label": "参考图 6",
+          "required": false
+        },
+        {
+          "id": "image_url_7",
+          "type": "imageUrl",
+          "label": "参考图 7",
+          "required": false
+        },
+        {
+          "id": "image_url_8",
+          "type": "imageUrl",
+          "label": "参考图 8",
+          "required": false
+        },
+        {
+          "id": "image_url_9",
+          "type": "imageUrl",
+          "label": "参考图 9",
+          "required": false
+        },
+        {
+          "id": "image_url_10",
+          "type": "imageUrl",
+          "label": "参考图 10",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "image-8",
+      "name": "HS · Seedream 5.5 · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "images-to-image"
+      ],
+      "priceCredits": 0.9,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 0.9
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "Prompt",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "Aspect Ratio",
+          "required": false,
+          "options": [
+            "auto",
+            "21:9",
+            "16:9",
+            "5:4",
+            "4:3",
+            "3:2",
+            "1:1",
+            "2:3",
+            "3:4",
+            "4:5",
+            "9:16"
+          ],
+          "default": "auto"
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "Resolution",
+          "required": false,
+          "options": [
+            "1K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "seed",
+          "type": "number",
+          "label": "Seed",
+          "required": false,
+          "min": 0,
+          "max": 1000000000,
+          "default": null
+        },
+        {
+          "id": "image_url",
+          "type": "imageUrl",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "imageUrl",
+          "label": "参考图 2",
+          "required": false
+        },
+        {
+          "id": "image_url_3",
+          "type": "imageUrl",
+          "label": "参考图 3",
+          "required": false
+        },
+        {
+          "id": "image_url_4",
+          "type": "imageUrl",
+          "label": "参考图 4",
+          "required": false
+        },
+        {
+          "id": "image_url_5",
+          "type": "imageUrl",
+          "label": "参考图 5",
+          "required": false
+        },
+        {
+          "id": "image_url_6",
+          "type": "imageUrl",
+          "label": "参考图 6",
+          "required": false
+        },
+        {
+          "id": "image_url_7",
+          "type": "imageUrl",
+          "label": "参考图 7",
+          "required": false
+        },
+        {
+          "id": "image_url_8",
+          "type": "imageUrl",
+          "label": "参考图 8",
+          "required": false
+        },
+        {
+          "id": "image_url_9",
+          "type": "imageUrl",
+          "label": "参考图 9",
+          "required": false
+        },
+        {
+          "id": "image_url_10",
+          "type": "imageUrl",
+          "label": "参考图 10",
+          "required": false
+        },
+        {
+          "id": "image_url_11",
+          "type": "imageUrl",
+          "label": "参考图 11",
+          "required": false
+        },
+        {
+          "id": "image_url_12",
+          "type": "imageUrl",
+          "label": "参考图 12",
+          "required": false
+        },
+        {
+          "id": "image_url_13",
+          "type": "imageUrl",
+          "label": "参考图 13",
+          "required": false
+        },
+        {
+          "id": "image_url_14",
+          "type": "imageUrl",
+          "label": "参考图 14",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "wp_cats_seedream5Pro",
+      "name": "MT · Seedream 5 Pro · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 3.6,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 3.6
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4"
+          ],
+          "default": "1:1"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        },
+        {
+          "id": "image_url_3",
+          "type": "image",
+          "label": "参考图 3",
+          "required": false
+        },
+        {
+          "id": "image_url_4",
+          "type": "image",
+          "label": "参考图 4",
           "required": false
         }
       ]
@@ -10318,7 +10324,8 @@
         }
       ],
       "badge": "热销",
-      "badgeTone": "hot"
+      "badgeTone": "hot",
+      "onSale": false
     },
     {
       "id": "wp_wpai_gpt25",
@@ -10472,7 +10479,8 @@
         }
       ],
       "badge": "精选",
-      "badgeTone": "pick"
+      "badgeTone": "pick",
+      "onSale": false
     },
     {
       "id": "wp_wpai_gpt26",
@@ -10568,7 +10576,8 @@
         }
       ],
       "badge": "活动",
-      "badgeTone": "promo"
+      "badgeTone": "promo",
+      "onSale": false
     },
     {
       "id": "wp_wpai_banana2",
@@ -10734,11 +10743,12 @@
         }
       ],
       "badge": "热销",
-      "badgeTone": "hot"
+      "badgeTone": "hot",
+      "onSale": false
     },
     {
       "id": "wp_wpai_bananaPro",
-      "name": "Nano Banana Pro · 文生/多图生",
+      "name": "Nano Banana Pro · 文生/多图生 #2",
       "outputTypes": [
         "imageUrl"
       ],
@@ -10844,11 +10854,12 @@
         }
       ],
       "badge": "精选",
-      "badgeTone": "pick"
+      "badgeTone": "pick",
+      "onSale": false
     },
     {
       "id": "lj_gz_sd2_0_fast_933_480p",
-      "name": "官转GZ-SD2.0-Fast-933-480p",
+      "name": "LJ · 官转GZ-SD2.0-Fast-933-480p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -10921,7 +10932,7 @@
     },
     {
       "id": "lj_jl_minimax_video_h3_768p",
-      "name": "JL-minimax-video-h3-768p",
+      "name": "LJ · JL-minimax-video-h3-768p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -10984,7 +10995,7 @@
     },
     {
       "id": "lj_seedance_2_5_flash_720p_c5",
-      "name": "seedance-2.5-flash-720p-c5",
+      "name": "LJ · seedance-2.5-flash-720p-c5",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11087,7 +11098,7 @@
     },
     {
       "id": "lj_seedance_2_5_flash_480p_c5",
-      "name": "seedance-2.5-flash-480p-c5",
+      "name": "LJ · seedance-2.5-flash-480p-c5",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11190,7 +11201,7 @@
     },
     {
       "id": "lj_sd_2_0_mini720p",
-      "name": "SD-2.0-mini720p",
+      "name": "LJ · SD-2.0-mini720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11256,7 +11267,7 @@
     },
     {
       "id": "lj_gw_seedance_2_0_fast_480p",
-      "name": "官网GW-seedance-2.0-fast-480p",
+      "name": "LJ · 官网GW-seedance-2.0-fast-480p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11342,7 +11353,7 @@
     },
     {
       "id": "lj_gz_sd2_0_fast_933_720p",
-      "name": "官转GZ-SD2.0-Fast-933-720p",
+      "name": "LJ · 官转GZ-SD2.0-Fast-933-720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11415,7 +11426,7 @@
     },
     {
       "id": "lj_gz_seedance2_5_720p",
-      "name": "官转GZ-Seedance2.5-720P",
+      "name": "LJ · 官转GZ-Seedance2.5-720P",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11503,7 +11514,7 @@
     },
     {
       "id": "lj_gw_seedance_2_5_480p",
-      "name": "官网GW-seedance-2.5-480p",
+      "name": "LJ · 官网GW-seedance-2.5-480p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11605,7 +11616,7 @@
     },
     {
       "id": "lj_sd_2_5_480p",
-      "name": "【满血】SD-2.5-480p",
+      "name": "LJ · 【满血】SD-2.5-480p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11707,7 +11718,7 @@
     },
     {
       "id": "lj_hw_sd2_5_480p",
-      "name": "HW-SD2.5-480P",
+      "name": "LJ · HW-SD2.5-480P",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11795,7 +11806,7 @@
     },
     {
       "id": "lj_seedance_2_5_slow",
-      "name": "seedance-2.5-slow",
+      "name": "LJ · seedance-2.5-slow",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11883,7 +11894,7 @@
     },
     {
       "id": "lj_gz_sd2_0_mini_720p",
-      "name": "官转GZ-SD2.0-Mini-720p",
+      "name": "LJ · 官转GZ-SD2.0-Mini-720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -11956,7 +11967,7 @@
     },
     {
       "id": "lj_gw_seedance_2_0_480p",
-      "name": "官网GW-seedance-2.0-480p",
+      "name": "LJ · 官网GW-seedance-2.0-480p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12042,7 +12053,7 @@
     },
     {
       "id": "lj_gw_seedance_2_5_720p",
-      "name": "官网GW-seedance-2.5-720p",
+      "name": "LJ · 官网GW-seedance-2.5-720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12144,7 +12155,7 @@
     },
     {
       "id": "lj_db_sd_2_0_fast",
-      "name": "DB-SD-2.0-Fast",
+      "name": "LJ · DB-SD-2.0-Fast",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12206,7 +12217,7 @@
     },
     {
       "id": "lj_hw_sd2_5_720p",
-      "name": "HW-SD2.5-720P",
+      "name": "LJ · HW-SD2.5-720P",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12294,7 +12305,7 @@
     },
     {
       "id": "lj_gw_seedance_2_0_720p",
-      "name": "官网GW-seedance-2.0-720p",
+      "name": "LJ · 官网GW-seedance-2.0-720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12380,7 +12391,7 @@
     },
     {
       "id": "lj_seedance_2_0_fast",
-      "name": "seedance-2.0-fast竖屏",
+      "name": "LJ · seedance-2.0-fast竖屏",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12432,7 +12443,7 @@
     },
     {
       "id": "lj_gz_sd2_0_mini_480p",
-      "name": "官转GZ-SD2.0-Mini-480p",
+      "name": "LJ · 官转GZ-SD2.0-Mini-480p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12505,7 +12516,7 @@
     },
     {
       "id": "lj_gz_sd2_0_933_480p",
-      "name": "官转GZ-SD2.0-933-480p",
+      "name": "LJ · 官转GZ-SD2.0-933-480p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12568,7 +12579,7 @@
     },
     {
       "id": "lj_gz_sd2_5_flash_720p",
-      "name": "官转GZ-SD2.5-Flash-720p",
+      "name": "LJ · 官转GZ-SD2.5-Flash-720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12655,7 +12666,7 @@
     },
     {
       "id": "lj_gz_sd2_5_flash_480p",
-      "name": "官转GZ-SD2.5-Flash-480p",
+      "name": "LJ · 官转GZ-SD2.5-Flash-480p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12742,7 +12753,7 @@
     },
     {
       "id": "lj_gz_seedance2_5_480p",
-      "name": "官转GZ-Seedance2.5-480P",
+      "name": "LJ · 官转GZ-Seedance2.5-480P",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12830,7 +12841,7 @@
     },
     {
       "id": "lj_jl_minimax_video_h3_2k",
-      "name": "JL-minimax-video-h3-2k",
+      "name": "LJ · JL-minimax-video-h3-2k",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12893,7 +12904,7 @@
     },
     {
       "id": "lj_wan_3_0_pro",
-      "name": "wan-3.0-pro",
+      "name": "LJ · wan-3.0-pro",
       "outputTypes": [
         "videoUrl"
       ],
@@ -12985,7 +12996,7 @@
     },
     {
       "id": "lj_sd_2_0_916_mini_l",
-      "name": "SD-2.0-916-Mini-L",
+      "name": "LJ · SD-2.0-916-Mini-L",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13048,7 +13059,7 @@
     },
     {
       "id": "lj_seedance_2_5_flash",
-      "name": "seedance-2.5-flash",
+      "name": "LJ · seedance-2.5-flash",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13147,7 +13158,7 @@
     },
     {
       "id": "lj_gw_seedance_2_0_fast_720p",
-      "name": "官网GW-seedance-2.0-fast-720p",
+      "name": "LJ · 官网GW-seedance-2.0-fast-720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13233,7 +13244,7 @@
     },
     {
       "id": "lj_seedance_2_0_mini",
-      "name": "seedance-2.0-mini竖屏",
+      "name": "LJ · seedance-2.0-mini竖屏",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13296,7 +13307,7 @@
     },
     {
       "id": "lj_gz_sd2_0_933_720p",
-      "name": "官转GZ-SD2.0-933-720p",
+      "name": "LJ · 官转GZ-SD2.0-933-720p",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13359,7 +13370,7 @@
     },
     {
       "id": "cats_seedance20",
-      "name": "Seedance 2.0",
+      "name": "MT · Seedance 2.0",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13441,7 +13452,7 @@
     },
     {
       "id": "cats_seedance20mini",
-      "name": "Seedance 2.0 Mini",
+      "name": "MT · Seedance 2.0 Mini",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13523,7 +13534,7 @@
     },
     {
       "id": "cats_minimaxh3",
-      "name": "MiniMax H3",
+      "name": "MT · MiniMax H3",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13603,7 +13614,7 @@
     },
     {
       "id": "cats_grokimaginevideo",
-      "name": "Grok Imagine Video",
+      "name": "MT · Grok Imagine Video",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13685,7 +13696,7 @@
     },
     {
       "id": "cats_grokimaginevideo15",
-      "name": "Grok Imagine Video 1.5",
+      "name": "MT · Grok Imagine Video 1.5",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13765,7 +13776,7 @@
     },
     {
       "id": "cats_klingaiv3",
-      "name": "Kling AI V3",
+      "name": "MT · Kling AI V3",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13845,7 +13856,7 @@
     },
     {
       "id": "cats_klingaiv26",
-      "name": "Kling AI V2.6",
+      "name": "MT · Kling AI V2.6",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13920,7 +13931,7 @@
     },
     {
       "id": "cats_wan25",
-      "name": "Wan 2.5",
+      "name": "MT · Wan 2.5",
       "outputTypes": [
         "videoUrl"
       ],
@@ -13997,7 +14008,7 @@
     },
     {
       "id": "cats_wan27",
-      "name": "Wan 2.7",
+      "name": "MT · Wan 2.7",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14056,7 +14067,7 @@
     },
     {
       "id": "dragon_seedance_1_0_fast",
-      "name": "Seedance 1.0 fast · 特价",
+      "name": "LJ · Seedance 1.0 fast · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14101,7 +14112,7 @@
     },
     {
       "id": "dragon_seedance_1_5_pro",
-      "name": "Seedance 1.5 pro · 特价",
+      "name": "LJ · Seedance 1.5 pro · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14146,7 +14157,7 @@
     },
     {
       "id": "dragon_seedance_2_0_fast_per_call_wide",
-      "name": "Seedance 2.0 fast per call wide · 特价",
+      "name": "LJ · Seedance 2.0 fast per call wide · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14191,7 +14202,7 @@
     },
     {
       "id": "dragon_seedance_2_0_fast_per_call",
-      "name": "Seedance 2.0 fast per call · 特价",
+      "name": "LJ · Seedance 2.0 fast per call · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14236,7 +14247,7 @@
     },
     {
       "id": "dragon_seedance_2_0_fast",
-      "name": "Seedance 2.0 fast · 特价",
+      "name": "LJ · Seedance 2.0 fast · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14281,7 +14292,7 @@
     },
     {
       "id": "dragon_seedance_2_0_mini",
-      "name": "Seedance 2.0 mini · 特价",
+      "name": "LJ · Seedance 2.0 mini · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14326,7 +14337,7 @@
     },
     {
       "id": "dragon_seedance_2_0_per_call_max",
-      "name": "Seedance 2.0 per call max · 特价",
+      "name": "LJ · Seedance 2.0 per call max · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14371,7 +14382,7 @@
     },
     {
       "id": "dragon_seedance_2_0_per_call",
-      "name": "Seedance 2.0 per call · 特价",
+      "name": "LJ · Seedance 2.0 per call · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14416,7 +14427,7 @@
     },
     {
       "id": "dragon_seedance_2_0",
-      "name": "Seedance 2.0 · 特价",
+      "name": "LJ · Seedance 2.0 · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14461,7 +14472,7 @@
     },
     {
       "id": "dragon_seedance_2_5_draft",
-      "name": "Seedance 2.5 draft · 特价",
+      "name": "LJ · Seedance 2.5 draft · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14506,7 +14517,7 @@
     },
     {
       "id": "dragon_seedance_2_5_per_call_full",
-      "name": "Seedance 2.5 per call full · 特价",
+      "name": "LJ · Seedance 2.5 per call full · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14551,7 +14562,7 @@
     },
     {
       "id": "dragon_seedance_2_5_per_call",
-      "name": "Seedance 2.5 per call · 特价",
+      "name": "LJ · Seedance 2.5 per call · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14596,7 +14607,7 @@
     },
     {
       "id": "dragon_seedance_2_5",
-      "name": "Seedance 2.5 · 特价",
+      "name": "LJ · Seedance 2.5 · 特价",
       "outputTypes": [
         "videoUrl"
       ],
@@ -14636,6 +14647,312 @@
             "30"
           ],
           "default": "5"
+        }
+      ]
+    },
+    {
+      "id": "gemini-3.1-flash-image",
+      "name": "LJ · Gemini 3.1 Flash · 文生/编辑",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 5,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 5
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": true,
+          "options": [
+            "1K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4"
+          ],
+          "default": "1:1"
+        }
+      ]
+    },
+    {
+      "id": "gemini-nano-banana-2.1",
+      "name": "LJ · Nano Banana 2.1 · 文生/编辑",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 5,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 5
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "分辨率",
+          "required": true,
+          "options": [
+            "1K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4"
+          ],
+          "default": "1:1"
+        }
+      ]
+    },
+    {
+      "id": "toapis_seedream_55",
+      "name": "TA · Seedream 5.5 · 2K · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "priceCredits": 0.8,
+      "onSale": true,
+      "enabled": true,
+      "inputs": [
+        {
+          "id": "prompt",
+          "label": "提示词",
+          "type": "text",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "label": "比例",
+          "type": "enum",
+          "options": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "2:3",
+            "3:2",
+            "9:16",
+            "16:9"
+          ],
+          "default": "1:1"
+        }
+      ]
+    },
+    {
+      "id": "toapis_gpt_26_sunburst",
+      "name": "TA · GPT Image 2.6 Sunburst · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "priceCredits": 1,
+      "onSale": true,
+      "enabled": true,
+      "inputs": [
+        {
+          "id": "prompt",
+          "label": "提示词",
+          "type": "text",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "label": "比例",
+          "type": "enum",
+          "options": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "2:3",
+            "3:2",
+            "9:16",
+            "16:9"
+          ],
+          "default": "1:1"
+        }
+      ]
+    },
+    {
+      "id": "toapis_gpt_25_sunburst",
+      "name": "TA · GPT Image 2.5 Sunburst · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "priceCredits": 1.2,
+      "onSale": true,
+      "enabled": true,
+      "inputs": [
+        {
+          "id": "prompt",
+          "label": "提示词",
+          "type": "text",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "label": "比例",
+          "type": "enum",
+          "options": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "2:3",
+            "3:2",
+            "9:16",
+            "16:9"
+          ],
+          "default": "1:1"
+        }
+      ]
+    },
+    {
+      "id": "toapis_nano_banana_21",
+      "name": "TA · Nano Banana 2.1 · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "priceCredits": 0.8,
+      "onSale": true,
+      "enabled": true,
+      "inputs": [
+        {
+          "id": "prompt",
+          "label": "提示词",
+          "type": "text",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "label": "比例",
+          "type": "enum",
+          "options": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "2:3",
+            "3:2",
+            "9:16",
+            "16:9"
+          ],
+          "default": "1:1"
+        }
+      ]
+    },
+    {
+      "id": "toapis_qwen_30_pro",
+      "name": "TA · Qwen Image 3.0 Pro · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "priceCredits": 1.2,
+      "onSale": true,
+      "enabled": true,
+      "inputs": [
+        {
+          "id": "prompt",
+          "label": "提示词",
+          "type": "text",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "label": "比例",
+          "type": "enum",
+          "options": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "2:3",
+            "3:2",
+            "9:16",
+            "16:9"
+          ],
+          "default": "1:1"
+        }
+      ]
+    },
+    {
+      "id": "toapis_flux_kontext_pro",
+      "name": "TA · FLUX Kontext Pro · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "priceCredits": 1,
+      "onSale": true,
+      "enabled": true,
+      "inputs": [
+        {
+          "id": "prompt",
+          "label": "提示词",
+          "type": "text",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "label": "比例",
+          "type": "enum",
+          "options": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "2:3",
+            "3:2",
+            "9:16",
+            "16:9"
+          ],
+          "default": "1:1"
         }
       ]
     }

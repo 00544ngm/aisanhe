@@ -26,6 +26,7 @@ const TITLES: Record<string, string> = {
   '/about': '关于我们',
   '/blog': '博客',
   '/api-access': 'API 接入',
+  '/models': '模型中心',
   '/api-docs': 'API 文档',
   '/console': '控制台',
   '/settings': '账号设置',

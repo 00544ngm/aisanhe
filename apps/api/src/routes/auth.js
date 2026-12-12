@@ -377,7 +377,7 @@ export function createAuthRouter(ctx) {
       }
     } catch { /* 记录失败不影响登录 */ }
     log.info('auth.login.ok', { userId: u.id, ip: ipKey });
-    send(res, 200, { user: sessionUser(u, site) });
+    send(res, 200, { user: sessionUser(u, site), token: issueToken(u, site) });
   });
 
   // ---------------------------------------------------------------- 注册
@@ -448,15 +448,22 @@ export function createAuthRouter(ctx) {
 
   // ---------------------------------------------------------------- 验证码 / 魔法链接
   auth.post('/send-code', async (req, res) => {
-    const { email, captchaToken } = req.body || {};
+    const { email, captchaToken, purpose: rawPurpose } = req.body || {};
+    const purpose = rawPurpose === 'reset' ? 'reset' : 'register';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || ''))) return err(res, 400, FAIL.badEmail);
-    if (isDisposableEmail(email)) return err(res, 400, '请使用常用邮箱，临时邮箱已被禁用');
+    if (purpose === 'register' && isDisposableEmail(email)) return err(res, 400, '请使用常用邮箱，临时邮箱已被禁用');
     if (!(await verifyCaptcha(req, captchaToken))) return err(res, 400, FAIL.captcha);
-    if (!(await rateLimit('send-code', email, 3, REDEEM_WINDOW_MS))) return err(res, 429, FAIL.rateLimited);
+    if (!(await rateLimit(`send-code:${purpose}`, email, 3, REDEEM_WINDOW_MS))) return err(res, 429, FAIL.rateLimited);
     const ipKey = String(req.ip || req.socket?.remoteAddress || 'unknown');
     if (!(await rateLimit('send-code:ip', ipKey, 10, REDEEM_WINDOW_MS))) return err(res, 429, FAIL.rateLimited);
 
     const emailKey = String(email).toLowerCase();
+    // 找回密码时校验账号存在性：未注册邮箱不落库、不发信，仍返回 200 防止邮箱枚举
+    if (purpose === 'reset') {
+      const target = (await q('SELECT id FROM users WHERE lower(email) = $1', [emailKey])).rows[0];
+      if (!target) return send(res, 200, { ok: true, expiresIn: 600 });
+    }
+
     const code = String(crypto.randomInt(100000, 1000000));
     const hash = emailCodeHash(emailKey, code);
     const codeId = cuid();
@@ -466,11 +473,15 @@ export function createAuthRouter(ctx) {
        填进去永远是「验证码不正确」，而他完全没有办法自查。 */
     await q(
       `INSERT INTO email_codes (id, email, code_hash, purpose, attempts, expires_at)
-       VALUES ($1, $2, $3, 'register', 0, $4)`,
-      [codeId, emailKey, hash, new Date(Date.now() + 10 * 60_000).toISOString()],
+       VALUES ($1, $2, $3, $4, 0, $5)`,
+      [codeId, emailKey, hash, purpose, new Date(Date.now() + 10 * 60_000).toISOString()],
     );
 
-    const delivered = await sendMail(emailKey, 'SanHe AI 邮箱验证码', `你的验证码是 ${code}，10 分钟内有效。`);
+    const subject = purpose === 'reset' ? 'SanHe AI 重置密码验证码' : 'SanHe AI 邮箱验证码';
+    const bodyText = purpose === 'reset'
+      ? `你正在重置 SanHe AI 登录密码，验证码是 ${code}，10 分钟内有效。如非本人操作请忽略。`
+      : `你的验证码是 ${code}，10 分钟内有效。`;
+    const delivered = await sendMail(emailKey, subject, bodyText);
     if (!delivered) {
       /* 发不出去就把刚写的记录清掉 —— 留一条用户永远拿不到的码，
          只会让他在 10 分钟内反复收到「验证码不正确」。 */
@@ -480,6 +491,32 @@ export function createAuthRouter(ctx) {
         '邮件服务未配置。本地联调请设 MAIL_DEV_LOG=1（验证码打到服务端日志），或设 MAIL_PROVIDER_URL 指向真实发信服务。');
     }
     send(res, 200, { ok: true, expiresIn: 600 });
+  });
+
+  // ---------------------------------------------------------------- 忘记密码 · 邮箱验证码重置
+  auth.post('/reset-password', async (req, res) => {
+    const { email, emailCode, newPassword } = req.body || {};
+    const emailKey = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailKey)) return err(res, 400, FAIL.badEmail);
+    if (!(await rateLimit('reset-password', emailKey, 5, LOGIN_WINDOW_MS))) return err(res, 429, FAIL.rateLimited);
+
+    const pwError = passwordPolicyError(newPassword);
+    if (pwError) return err(res, 400, pwError);
+
+    const check = await consumeEmailCode(emailKey, 'reset', emailCode);
+    if (!check.ok) return err(res, 400, emailCodeMessage(check.reason));
+
+    const user = (await q('SELECT id, is_managed_member FROM users WHERE lower(email) = $1', [emailKey])).rows[0];
+    if (!user) return err(res, 400, '该邮箱尚未注册');
+    if (user.is_managed_member) return err(res, 403, '受管账号请联系团队管理员重置密码');
+
+    const hash = await bcrypt.hash(String(newPassword), 10);
+    await q(
+      'UPDATE users SET password_hash = $2, token_version = token_version + 1, updated_at = $3 WHERE id = $1',
+      [user.id, hash, new Date().toISOString()],
+    );
+    log.info('auth.reset_password.ok', { userId: user.id, email: emailKey });
+    send(res, 200, { ok: true });
   });
 
   auth.post('/magic-link/send', async (req, res) => {

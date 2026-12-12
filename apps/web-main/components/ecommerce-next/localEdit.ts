@@ -1,6 +1,65 @@
 'use client';
 
 export type EditRect = { x: number; y: number; w: number; h: number }; // 百分比 0-100
+export type EditMode = 'brush' | 'rect';
+export type BrushStroke = {
+  color: string;
+  /** 线条粗细（相对于图片短边的百分比，例如 0.8 ~ 2.4） */
+  width: number;
+  /** 归一化点位（0-100 百分比） */
+  points: { x: number; y: number }[];
+};
+
+export const BRUSH_COLORS = [
+  { color: '#ef4444', label: '红圈' },
+  { color: '#2563eb', label: '蓝圈' },
+  { color: '#16a34a', label: '绿圈' },
+  { color: '#eab308', label: '黄圈' },
+] as const;
+
+export const BRUSH_WIDTHS = [
+  { value: 0.7, label: '细' },
+  { value: 1.3, label: '中' },
+  { value: 2.2, label: '粗' },
+] as const;
+
+/** 把画笔笔迹直接合成到原图上，发给图像模型按圈画位置局部修改 */
+export async function renderAnnotatedImage(src: string, strokes: BrushStroke[], maxEdge = 1280): Promise<string> {
+  const img = await loadImage(src);
+  const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('无法创建画布');
+  ctx.drawImage(img, 0, 0, w, h);
+
+  const refLen = Math.min(w, h);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const s of strokes) {
+    if (!s.points.length) continue;
+    ctx.strokeStyle = s.color;
+    ctx.fillStyle = s.color;
+    ctx.lineWidth = Math.max(2, (s.width / 100) * refLen);
+    if (s.points.length === 1) {
+      const p = s.points[0];
+      ctx.beginPath();
+      ctx.arc((p.x / 100) * w, (p.y / 100) * h, ctx.lineWidth / 2, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    ctx.beginPath();
+    ctx.moveTo((s.points[0].x / 100) * w, (s.points[0].y / 100) * h);
+    for (let i = 1; i < s.points.length; i += 1) {
+      ctx.lineTo((s.points[i].x / 100) * w, (s.points[i].y / 100) * h);
+    }
+    ctx.stroke();
+  }
+  return canvas.toDataURL('image/jpeg', 0.92);
+}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {

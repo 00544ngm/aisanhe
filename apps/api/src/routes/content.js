@@ -390,6 +390,7 @@ export function createContentRouter({
       const filter = Object.prototype.hasOwnProperty.call(EXPLORE_PILL_FILTERS, pill)
         ? EXPLORE_PILL_FILTERS[pill]
         : null;
+      const nowIso = new Date().toISOString();
       const rows = (await q(
         `SELECT g.id, g.user_id, g.model, g.prompt, g.output_type, g.ratio, g.duration,
                 g.result_url, g.thumb_url, g.created_at,
@@ -397,10 +398,11 @@ export function createContentRouter({
                 (SELECT count(*) FROM likes WHERE target_id = g.id) AS like_count,
                 (SELECT count(*) FROM likes WHERE target_id = g.id AND user_id = $1) AS liked
            FROM generations g JOIN users u ON u.id = g.user_id
-          WHERE g.deleted_at IS NULL AND g.result_url IS NOT NULL
+          WHERE g.deleted_at IS NULL AND g.media_deleted_at IS NULL AND g.result_url IS NOT NULL
+          AND (g.media_expires_at IS NULL OR g.media_expires_at > $4)
           AND ($3::text IS NULL OR u.site_id = $3::text OR u.site_id IS NULL)
           ${filter ? `AND ${filter}` : ''}
-          ORDER BY g.created_at DESC LIMIT $2`, [req.user.id, limit, req.site?.id ?? null]
+          ORDER BY g.created_at DESC LIMIT $2`, [req.user.id, limit, req.site?.id ?? null, nowIso]
       )).rows;
       send(res, 200, {
         items: rows.map((x) => ({

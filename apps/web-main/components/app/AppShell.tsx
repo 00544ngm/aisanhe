@@ -56,6 +56,7 @@ const SECONDARY: NavItem[] = [
   { label: '全部工具', href: '/tools', Icon: LucideLayoutDashboard },
   { label: '邀请奖励', href: '/referral', Icon: LucideGift },
   { label: 'API 接入', href: '/api-access', Icon: LucideKeyRound },
+  { label: '模型中心', href: '/models', Icon: LucideShieldCheck, match: (p) => p === '/models' || p.startsWith('/models/') },
   { label: '企业团队', href: '/team', Icon: LucideBuilding2 },
 ];
 

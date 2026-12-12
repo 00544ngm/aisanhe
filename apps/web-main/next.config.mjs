@@ -48,7 +48,7 @@ const nextConfig = {
             // 用负向前瞻把 /api/v1/docs 排除出代理 —— 写成自指的 destination
             // Next 会跳过，所以必须从 source 侧排除。
             {
-              source: '/api/:path((?!v1/docs$).*)',
+              source: '/api/:path((?!v1/docs$|reverse$).*)',
               destination: `${API_BACKEND}/api/:path*`,
             },
           ];

@@ -15,7 +15,7 @@ import { AdminActions } from '@/components/pages/AdminActions';
  */
 export const dynamic = 'force-dynamic';
 
-const TABS = ['overview', 'pages', 'library', 'models', 'content', 'space-intro', 'users', 'pending', 'codes', 'orgs', 'support', 'feedback', 'keys', 'sites', 'providers', 'catalog', 'pricing', 'margin', 'usage', 'payments', 'audit'] as const;
+const TABS = ['overview', 'pages', 'library', 'models', 'content', 'space-intro', 'users', 'pending', 'codes', 'orgs', 'support', 'feedback', 'gen-feedback', 'keys', 'sites', 'providers', 'catalog', 'pricing', 'margin', 'usage', 'payments', 'audit'] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function AdminPage({
@@ -68,6 +68,8 @@ export default async function AdminPage({
     await take('support', '/api/admin/support');
   } else if (tab === 'feedback') {
     await take('feedback', '/api/admin/feedback');
+  } else if (tab === 'gen-feedback') {
+    await take('genFeedback', '/api/admin/gen-feedbacks?limit=100');
   } else if (tab === 'keys') {
     await take('keys', '/api/admin/api-keys');
   } else if (tab === 'sites') {
