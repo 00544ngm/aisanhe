@@ -1,18 +1,10 @@
 import { Router } from 'express';
-import fs from 'node:fs';
-import path from 'node:path';
 import { genOf, makeProfileOf } from '../lib/view.js';
 import { passwordPolicyError } from '../lib/password.js';
 import { intParam } from '../lib/query.js';
 import { generateTotpSecret, otpauthUrl, verifyTotp } from '../lib/totp.js';
 import { listLogins, recordLogin } from '../lib/login-events.js';
-
-const VAR_DIR = path.join(import.meta.dirname, '..', '..', '..', 'var');
-function localMediaExists(u) {
-  const m = /^\/media-cache\/([a-zA-Z0-9._-]+)$/.exec(String(u || '').split('?')[0]);
-  if (!m) return true;
-  return fs.existsSync(path.join(VAR_DIR, 'media-cache', m[1]));
-}
+import { filterAliveGenerations } from '../lib/media-filter.js';
 
 /**
  * 用户域：个人资料 / 改密 / 注销 / 统计 / 作品历史 / 收藏 / 数据导出（11 条路由）。
@@ -170,14 +162,7 @@ export function createUserRouter({
        ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
-    const alive = [];
-    for (const row of rows) {
-      if (row.result_url && !localMediaExists(row.result_url)) {
-        q('UPDATE generations SET media_deleted_at = $2 WHERE id = $1 AND media_deleted_at IS NULL', [row.id, nowIso]).catch(() => {});
-        continue;
-      }
-      alive.push(row);
-    }
+    const alive = filterAliveGenerations(rows, { q, nowIso });
     const total = (await q(
       `SELECT count(*)::int AS n FROM generations WHERE ${where}`,
       params.slice(0, params.length - 2))).rows[0].n;

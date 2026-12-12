@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { completeChat, resolveChatProviders } from '../lib/chat-upstream.js';
 import { modelCatalog } from '../lib/model-price.js';
 import { signMediaUrl } from '../lib/media-access.js';
+import { filterAliveGenerations, localMediaExists } from '../lib/media-filter.js';
 import { fetchPublic } from '../v1-media.js';
 
 /* 和其它模块对齐，但注意本文件在 **routes/ 子目录**里：
@@ -265,25 +266,13 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
         LIMIT 60`,
       [req.user.id, nowIso]
     );
-    const localExists = (u) => {
-      const m = /^\/media-cache\/([a-zA-Z0-9._-]+)$/.exec(String(u || '').split('?')[0]);
-      if (!m) return true;
-      return fs.existsSync(path.join(VAR_DIR, 'media-cache', m[1]));
-    };
-    const aliveRows = [];
-    for (const row of rows) {
-      if (row.status === 'done' && row.result_url && !localExists(row.result_url)) {
-        q('UPDATE generations SET media_deleted_at = $2 WHERE id = $1 AND media_deleted_at IS NULL', [row.id, nowIso]).catch(() => {});
-        continue;
-      }
-      aliveRows.push(row);
-    }
+    const aliveRows = filterAliveGenerations(rows, { q, nowIso, varDir: VAR_DIR, onlyCheckDone: true });
     const toItem = (row) => {
       const urls = [];
-      if (row.result_url && localExists(row.result_url)) urls.push(row.result_url);
+      if (row.result_url && localMediaExists(row.result_url, VAR_DIR)) urls.push(row.result_url);
       try {
         const list = JSON.parse(row.result_urls || '[]');
-        if (Array.isArray(list)) urls.push(...list.filter(localExists));
+        if (Array.isArray(list)) urls.push(...list.filter((u) => localMediaExists(u, VAR_DIR)));
       } catch {}
       return {
         id: row.id,
