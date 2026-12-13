@@ -117,7 +117,7 @@ export function ReferenceUploads() {
            - Chrome 解不了 HEIC → 明确告诉用户换 JPG/PNG，而不是丢一句 HTTP 415 */
       const toJpeg = async (bitmap: ImageBitmap, quality: number) => {
         const edge = Math.max(bitmap.width, bitmap.height);
-        const scale = Math.min(1, 1600 / edge);
+        const scale = Math.min(1, 1280 / edge);
         const w = Math.max(1, Math.round(bitmap.width * scale));
         const h = Math.max(1, Math.round(bitmap.height * scale));
         const canvas = document.createElement('canvas');
@@ -137,7 +137,7 @@ export function ReferenceUploads() {
         let bitmap: ImageBitmap | null = null;
         try {
           bitmap = await createImageBitmap(file);
-          const out = await toJpeg(bitmap, 0.92);
+          const out = await toJpeg(bitmap, 0.9);
           if (out) return out;
         } catch {
           throw new Error(`这个格式（${file.type || '未知'}）浏览器解不了，请先转成 JPG 或 PNG 再上传`);
@@ -150,12 +150,12 @@ export function ReferenceUploads() {
       try {
         const bitmap = await createImageBitmap(file);
         const edge = Math.max(bitmap.width, bitmap.height);
-        const scale = Math.min(1, 1600 / edge);
-        if (scale === 1 && file.size < 700 * 1024) {
+        const scale = Math.min(1, 1280 / edge);
+        if (scale === 1 && file.size < 260 * 1024) {
           bitmap.close?.();
           return file;
         }
-        const out = await toJpeg(bitmap, 0.86);
+        const out = await toJpeg(bitmap, 0.85);
         bitmap.close?.();
         if (!out || out.size >= file.size) return file;
         return out;

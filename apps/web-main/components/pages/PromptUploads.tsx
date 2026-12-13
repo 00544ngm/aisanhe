@@ -89,44 +89,38 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
 
     const style = document.createElement('style');
     style.textContent = `
-      /* 顶栏那一条：缩略图靠左、加号靠右 */
-      /* 挂在 body 上做 fixed 定位：不参与任何 React 容器的布局，
-         所以也没有 z-index/父级 overflow 的问题。
-         和输入框之间留 6px，视觉上像对话框自己的顶栏。 */
+      /* 附件条锚定在 .generate-prompt-box 内部顶部预留的 paddingTop 区域，
+         无论左侧栏还是底部对话框模式，都绝不会盖住上方的模型条、媒体 tab 或参考图片槽位。 */
       .prompt-uploads-bar{position:fixed;z-index:9001;display:flex;align-items:center;gap:6px;
-        padding:0 0 6px;pointer-events:auto;box-sizing:border-box}
+        padding:0;pointer-events:auto;box-sizing:border-box}
       .prompt-uploads-bar[hidden]{display:none}
-      .prompt-uploads{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}
+      .prompt-uploads{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;flex:1 1 auto;min-width:0;scrollbar-width:none}
+      .prompt-uploads::-webkit-scrollbar{display:none}
       .prompt-uploads:empty{display:none}
-      .prompt-uploads__item{position:relative;width:52px;height:52px;border-radius:8px;overflow:hidden;
+      .prompt-uploads__item{position:relative;width:48px;height:48px;border-radius:8px;overflow:hidden;
         border:1px solid var(--border-subtle,#2a3340);background:var(--bg-secondary,#11161f);flex:0 0 auto}
       .prompt-uploads__item img,.prompt-uploads__item video{width:100%;height:100%;object-fit:cover;display:block}
-      .prompt-uploads__item[data-uploading="1"]{opacity:.5}
+      .prompt-uploads__item[data-uploading="1"]{opacity:.55}
       .prompt-uploads__item[data-error="1"]{border-color:#f87171}
       .prompt-uploads__badge{position:absolute;left:0;right:0;bottom:0;padding:1px 3px;font-size:9px;line-height:1.35;
-        color:#fff;background:rgba(0,0,0,.65);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .prompt-uploads__x{position:absolute;top:1px;right:1px;width:15px;height:15px;border-radius:50%;border:0;padding:0;
-        display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,.72);color:#fff;
+        color:#fff;background:rgba(0,0,0,.68);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .prompt-uploads__x{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;border:0;padding:0;
+        display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,.75);color:#fff;
         font-size:11px;line-height:1;font-family:inherit}
       .prompt-uploads__x:hover{background:var(--accent-pink,#ff58ae)}
       .generate-prompt-box[data-drop="1"]{outline:2px dashed var(--accent-pink,#ff58ae);outline-offset:-3px;border-radius:12px}
-      .generate-reference-grid[data-disabled="1"]{opacity:.35;pointer-events:none;filter:grayscale(1);position:relative}
-      .generate-reference-grid[data-disabled="1"]::after{content:'已使用顶栏附件，清空后可用';position:absolute;
-        inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;
-        color:var(--text-muted,#8a8d94);pointer-events:none}
+      .generate-reference-grid[data-disabled="1"]{position:relative;pointer-events:none}
+      .generate-reference-grid[data-disabled="1"] > *{opacity:.2;filter:grayscale(1)}
+      .generate-reference-grid[data-disabled="1"]::after{content:'已使用输入框附件，点缩略图 × 清空后可用';position:absolute;
+        inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 10px;font-size:11px;
+        background:rgba(15,18,24,.72);backdrop-filter:blur(2px);border-radius:8px;
+        color:#e5e7eb;pointer-events:none}
       .prompt-uploads__add{flex:0 0 auto;width:28px;height:28px;border-radius:8px;padding:0;cursor:pointer;
         display:inline-flex;align-items:center;justify-content:center;
         border:1px dashed var(--border-subtle,#2f3540);background:transparent;color:var(--text-muted,#8a8d94)}
       .prompt-uploads__add:hover{color:var(--accent-pink,#ff58ae);border-color:var(--accent-pink,#ff58ae)}
       .prompt-uploads__add[data-off="1"]{opacity:.35;pointer-events:none}
-      /* 提示词框底栏补下两角圆角。
-         .generate-prompt-box 本身是 8px 圆角，但里面 .generate-prompt-foot
-         自带背景和 1px 边框且 radius=0，把父元素的底部圆角盖成了直角。 */
       .generate-prompt-foot{border-radius:0 0 8px 8px}
-      /* 媒体 tab 行原本只有上两角圆角（16px 16px 0 0），
-         它带浅灰底色，在深色侧栏上能看出下边缘是直的 ——
-         整个对话框里就这一处和提示词底栏是方的。
-         page.css 里有同名规则且优先级更高，这里必须 !important 才盖得住。 */
       .generate-media-tabs{border-radius:16px !important}
     `;
     document.head.appendChild(style);
@@ -205,13 +199,42 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       else if (btn.hasAttribute('data-off')) btn.removeAttribute('data-off');
     };
 
+    /* ---------- 图片极速前端压缩（5MB 大图 30ms 内压到 ~150KB，大幅加速上传） ---------- */
+    const compressImage = async (file: File): Promise<File> => {
+      if (kindOf(file) !== 'image' || file.type === 'image/gif') return file;
+      if (file.size < 260 * 1024 && /^image\/(jpeg|webp|png)$/.test(file.type)) return file;
+      let bitmap: ImageBitmap | null = null;
+      try {
+        bitmap = await createImageBitmap(file);
+        const edge = Math.max(bitmap.width, bitmap.height);
+        const scale = Math.min(1, 1280 / edge);
+        const w = Math.max(1, Math.round(bitmap.width * scale));
+        const h = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return file;
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+        if (!blob || (blob.size >= file.size && /^image\/(jpeg|png|webp)$/.test(file.type))) return file;
+        return new File([blob], (file.name || 'image').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+      } catch {
+        return file;
+      } finally {
+        bitmap?.close?.();
+      }
+    };
+
     /* ---------- 上传 ---------- */
     const uploadOne = async (file: File, slot: string) => {
       const kind = kindOf(file);
       if (!kind) return;
       const id = `f${Date.now()}${Math.random().toString(36).slice(2, 7)}`;
       const preview = URL.createObjectURL(file);
-      const tooBig = file.size > MAX_BYTES;
+      const tooBig = kind === 'video' && file.size > MAX_BYTES;
 
       if (items.length >= MAX_FILES) return;
       items.push({ id, url: '', preview, kind, name: file.name, slot, uploading: !tooBig, error: tooBig ? '超过 11MB' : undefined });
@@ -219,9 +242,15 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       if (tooBig) return;
 
       try {
-        const fd = new FormData();
-        fd.append('file', file, file.name);
-        const res = await fetch('/api/video/upload', { method: 'POST', body: fd, credentials: 'include' });
+        const payload = kind === 'image' ? await compressImage(file) : file;
+        if (payload.size > MAX_BYTES) throw new Error('压缩后仍超过 11MB');
+        // 统一走流式二进制 /api/upload?purpose=reference（比 FormData /api/video/upload 更快更轻量）
+        const res = await fetch(`/api/upload?purpose=reference&name=${encodeURIComponent(payload.name || file.name)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: payload,
+          credentials: 'include',
+        });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.url) throw new Error(data?.error || `HTTP ${res.status}`);
 
@@ -314,22 +343,28 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
      * 两种情况下都是「输入框的正上方」，正好是用户要的位置。 */
     document.body.appendChild(bar);
 
+    let paddedBox: HTMLElement | null = null;
     const syncPos = () => {
       const box = document.querySelector(`.generate-prompt-box`) as HTMLElement | null;
-      if (!box || !box.isConnected) { bar.style.display = 'none'; return; }
-      // 先显示再量尺寸，否则 offsetHeight 恒为 0（display:none 的元素没有盒子）
+      if (!box || !box.isConnected) {
+        bar.style.display = 'none';
+        if (paddedBox) { paddedBox.style.paddingTop = ''; paddedBox = null; }
+        return;
+      }
+      const hasItems = items.length > 0;
+      const reserve = hasItems ? 60 : 36;
+      if (paddedBox && paddedBox !== box) paddedBox.style.paddingTop = '';
+      paddedBox = box;
+      if (box.style.paddingTop !== `${reserve}px`) box.style.paddingTop = `${reserve}px`;
+
       bar.style.display = '';
       const r = box.getBoundingClientRect();
       if (r.width < 40 || r.height < 10) { bar.style.display = 'none'; return; }
-      /* 用 bottom 锚定，不要用 top。
-         用 top = r.top - offsetHeight 时，offsetHeight 是在缩略图渲染前量的
-         （只有「+」按钮时的 40px），缩略图 52px 一出来就向上溢出，
-         直接盖住上面的媒体 tab 行 —— 用户截图里那个「遮盖」就是这个。
-         改成把 bar 的**底边**贴到输入框顶边，内容往上长多少都不会压到下面。 */
-      bar.style.top = 'auto';
-      bar.style.left = `${Math.round(r.left)}px`;
-      bar.style.width = `${Math.round(r.width)}px`;
-      bar.style.bottom = `${Math.round(window.innerHeight - r.top)}px`;
+      // 严格落在 .generate-prompt-box 内部顶部预留区，彻底杜绝遮盖上方模型条/tab/参考图槽位
+      bar.style.bottom = 'auto';
+      bar.style.top = `${Math.round(r.top + 6)}px`;
+      bar.style.left = `${Math.round(r.left + 10)}px`;
+      bar.style.width = `${Math.round(Math.max(40, r.width - 20))}px`;
     };
 
     /* ---------- 事件 ---------- */
@@ -455,6 +490,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       window.removeEventListener('generate-submitted', onSubmitted);
       document.removeEventListener('click', onGenerateClick, true);
       bar.remove();
+      if (paddedBox) { paddedBox.style.paddingTop = ''; paddedBox = null; }
       fileInput.remove();
       style.remove();
       delete (window as unknown as Record<string, unknown>)[STATE_KEY];

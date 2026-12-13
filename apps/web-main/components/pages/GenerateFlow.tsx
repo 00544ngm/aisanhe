@@ -124,7 +124,24 @@ export function pickModel(models: CatalogModel[], tab: string, want?: string | n
   const pool = usable.filter((m) => kindOfModel(m) === key);
   const candidates = pool.length ? pool : usable.length ? usable : models;
   const noRef = candidates.filter((m) => !(m.inputs ?? []).some((f) => f.required && /Url$/.test(f.type ?? '')));
-  const chosen = (noRef.length ? noRef : candidates)
+  const basePool = noRef.length ? noRef : candidates;
+  // 图像生成页优先默认选「同时支持文生与参考图」的主力模型，避免默认落到仅文生模型（带参考图必报 400）
+  if (key === 'image') {
+    const preferredIds = ['wp_cats_nanoBanana3', 'wp_cats_gptImage25', 'wp_cats_gptImage2', 'wp_cats_seedream5Pro'];
+    for (const pid of preferredIds) {
+      const hit = basePool.find((m) => m.id === pid);
+      if (hit) return hit;
+    }
+    const refCapable = basePool.filter(
+      (m) =>
+        (m.capabilities ?? []).some((c) => /image-to-image|images-to-image/i.test(c)) ||
+        /多图生|单图生|图生/.test(m.name || ''),
+    );
+    if (refCapable.length) {
+      return refCapable.slice().sort((a, b) => (a.priceCredits ?? 999) - (b.priceCredits ?? 999))[0];
+    }
+  }
+  const chosen = basePool
     .slice()
     .sort((a, b) => (a.priceCredits ?? 999) - (b.priceCredits ?? 999));
   return chosen[0] ?? null;
