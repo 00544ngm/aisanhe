@@ -89,39 +89,50 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
 
     const style = document.createElement('style');
     style.textContent = `
-      /* 附件条锚定在 .generate-prompt-box 内部顶部预留的 paddingTop 区域，
-         无论左侧栏还是底部对话框模式，都绝不会盖住上方的模型条、媒体 tab 或参考图片槽位。 */
-      .prompt-uploads-bar{position:fixed;z-index:9001;display:flex;align-items:center;gap:6px;
+      /* 统一圆角对话框样式：底部面板大圆角 + 输入框圆角 + 顶部一体化附件托盘 */
+      .generate-side-panel[data-layout="composer"]{border-radius:18px !important}
+      .generate-side-panel[data-layout="composer"]:has(.generate-media-tab.is-active[data-media="image"]) > [data-block="refs"]{display:none !important}
+      .generate-side-panel[data-layout="composer"]:has(.generate-media-tab.is-active[data-media="image"]) > [data-block="prompt"]{margin-left:0 !important}
+      .generate-prompt-box{border-radius:14px !important;overflow:hidden !important;transition:padding-top .16s ease}
+      .generate-prompt-foot{border-radius:0 0 14px 14px !important}
+      .generate-media-tabs{border-radius:16px !important}
+
+      /* 附件条锚定在 .generate-prompt-box 内部顶部：
+         - 空态：只显示一个紧凑的圆角 + 按钮在右上角，不占多余高度
+         - 有图态：展开为贴合输入框顶部圆角的一体化附件托盘（带细分隔线） */
+      .prompt-uploads-bar{position:fixed;z-index:9001;display:flex;align-items:center;gap:8px;
         padding:0;pointer-events:auto;box-sizing:border-box}
       .prompt-uploads-bar[hidden]{display:none}
-      .prompt-uploads{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;flex:1 1 auto;min-width:0;scrollbar-width:none}
+      .prompt-uploads-bar[data-has-items="1"]{
+        padding:8px 10px;
+        border-radius:13px 13px 0 0;
+        background:rgba(0,0,0,.028);
+        border-bottom:1px solid var(--border-subtle,rgba(0,0,0,.08));
+      }
+      html[data-theme="dark"] .prompt-uploads-bar[data-has-items="1"]{
+        background:rgba(255,255,255,.035);
+        border-bottom-color:rgba(255,255,255,.09);
+      }
+      .prompt-uploads{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;flex:0 1 auto;min-width:0;scrollbar-width:none}
       .prompt-uploads::-webkit-scrollbar{display:none}
       .prompt-uploads:empty{display:none}
-      .prompt-uploads__item{position:relative;width:48px;height:48px;border-radius:8px;overflow:hidden;
-        border:1px solid var(--border-subtle,#2a3340);background:var(--bg-secondary,#11161f);flex:0 0 auto}
+      .prompt-uploads__item{position:relative;width:44px;height:44px;border-radius:10px;overflow:hidden;
+        border:1px solid var(--border-subtle,rgba(255,255,255,.14));background:var(--bg-secondary,#11161f);flex:0 0 auto}
       .prompt-uploads__item img,.prompt-uploads__item video{width:100%;height:100%;object-fit:cover;display:block}
       .prompt-uploads__item[data-uploading="1"]{opacity:.55}
       .prompt-uploads__item[data-error="1"]{border-color:#f87171}
       .prompt-uploads__badge{position:absolute;left:0;right:0;bottom:0;padding:1px 3px;font-size:9px;line-height:1.35;
         color:#fff;background:rgba(0,0,0,.68);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .prompt-uploads__x{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;border:0;padding:0;
-        display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,.75);color:#fff;
-        font-size:11px;line-height:1;font-family:inherit}
+      .prompt-uploads__x{position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;border:0;padding:0;
+        display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,.78);color:#fff;
+        font-size:11px;line-height:1;font-family:inherit;transition:background .15s ease}
       .prompt-uploads__x:hover{background:var(--accent-pink,#ff58ae)}
-      .generate-prompt-box[data-drop="1"]{outline:2px dashed var(--accent-pink,#ff58ae);outline-offset:-3px;border-radius:12px}
-      .generate-reference-grid[data-disabled="1"]{position:relative;pointer-events:none}
-      .generate-reference-grid[data-disabled="1"] > *{opacity:.2;filter:grayscale(1)}
-      .generate-reference-grid[data-disabled="1"]::after{content:'已使用输入框附件，点缩略图 × 清空后可用';position:absolute;
-        inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 10px;font-size:11px;
-        background:rgba(15,18,24,.72);backdrop-filter:blur(2px);border-radius:8px;
-        color:#e5e7eb;pointer-events:none}
+      .generate-prompt-box[data-drop="1"]{outline:2px dashed var(--accent-pink,#ff58ae);outline-offset:-3px;border-radius:14px !important}
       .prompt-uploads__add{flex:0 0 auto;width:28px;height:28px;border-radius:8px;padding:0;cursor:pointer;
-        display:inline-flex;align-items:center;justify-content:center;
-        border:1px dashed var(--border-subtle,#2f3540);background:transparent;color:var(--text-muted,#8a8d94)}
-      .prompt-uploads__add:hover{color:var(--accent-pink,#ff58ae);border-color:var(--accent-pink,#ff58ae)}
-      .prompt-uploads__add[data-off="1"]{opacity:.35;pointer-events:none}
-      .generate-prompt-foot{border-radius:0 0 8px 8px}
-      .generate-media-tabs{border-radius:16px !important}
+        display:inline-flex;align-items:center;justify-content:center;transition:all .15s ease;
+        border:1px solid var(--border-subtle,rgba(255,255,255,.12));background:rgba(255,255,255,.04);color:var(--text-muted,#8a8d94)}
+      .prompt-uploads-bar[data-has-items="1"] .prompt-uploads__add{width:44px;height:44px;border-radius:10px;border-style:dashed}
+      .prompt-uploads__add:hover{color:var(--accent-pink,#ff58ae);border-color:var(--accent-pink,#ff58ae);background:rgba(255,88,174,.08)}
     `;
     document.head.appendChild(style);
 
@@ -171,7 +182,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
         wrap.appendChild(cell);
       }
 
-      // 通知外部（互斥用）
+      // 通知外部并立即同步托盘位置
       const ready = items.filter((i) => !i.uploading && !i.error);
       try {
         window.dispatchEvent(new CustomEvent('prompt-uploads:change', {
@@ -179,24 +190,14 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
         }));
       } catch { /* ignore */ }
       syncExclusive();
+      syncPos();
     };
 
-    /* ---------- 互斥 ---------- */
+    /* ---------- 兼容清理（不再锁灰左侧参考图，两侧自由共用 window.__referenceInputs） ---------- */
     const syncExclusive = () => {
       const grid = document.querySelector('.generate-reference-grid') as HTMLElement | null;
-      if (!grid) return;
-      const ready = items.filter((i) => !i.uploading && !i.error).length;
-      const leftFilled = grid.querySelectorAll('[data-ref-thumb]').length > 0;
-
-      if (ready > 0) {
-        if (grid.getAttribute('data-disabled') !== '1') grid.setAttribute('data-disabled', '1');
-      } else if (grid.hasAttribute('data-disabled')) {
-        grid.removeAttribute('data-disabled');
-      }
-
-      const off = leftFilled && ready === 0;
-      if (off) { if (btn.getAttribute('data-off') !== '1') btn.setAttribute('data-off', '1'); }
-      else if (btn.hasAttribute('data-off')) btn.removeAttribute('data-off');
+      if (grid && grid.hasAttribute('data-disabled')) grid.removeAttribute('data-disabled');
+      if (btn.hasAttribute('data-off')) btn.removeAttribute('data-off');
     };
 
     /* ---------- 图片极速前端压缩（5MB 大图 30ms 内压到 ~150KB，大幅加速上传） ---------- */
@@ -352,19 +353,30 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
         return;
       }
       const hasItems = items.length > 0;
-      const reserve = hasItems ? 60 : 36;
       if (paddedBox && paddedBox !== box) paddedBox.style.paddingTop = '';
       paddedBox = box;
-      if (box.style.paddingTop !== `${reserve}px`) box.style.paddingTop = `${reserve}px`;
+      const nextPad = hasItems ? '64px' : '';
+      if (box.style.paddingTop !== nextPad) box.style.paddingTop = nextPad;
 
       bar.style.display = '';
+      bar.dataset.hasItems = hasItems ? '1' : '0';
       const r = box.getBoundingClientRect();
       if (r.width < 40 || r.height < 10) { bar.style.display = 'none'; return; }
-      // 严格落在 .generate-prompt-box 内部顶部预留区，彻底杜绝遮盖上方模型条/tab/参考图槽位
+
       bar.style.bottom = 'auto';
-      bar.style.top = `${Math.round(r.top + 6)}px`;
-      bar.style.left = `${Math.round(r.left + 10)}px`;
-      bar.style.width = `${Math.round(Math.max(40, r.width - 20))}px`;
+      if (hasItems) {
+        // 有图态：贴合 .generate-prompt-box 内部顶部，形成一体化圆角附件托盘
+        bar.style.top = `${Math.round(r.top + 1)}px`;
+        bar.style.left = `${Math.round(r.left + 1)}px`;
+        bar.style.width = `${Math.round(Math.max(40, r.width - 2))}px`;
+        bar.style.right = 'auto';
+      } else {
+        // 空态：只把紧凑的 + 按钮放到输入框右上角，不占顶部高度
+        bar.style.top = `${Math.round(r.top + 8)}px`;
+        bar.style.left = `${Math.round(r.right - 38)}px`;
+        bar.style.width = '28px';
+        bar.style.right = 'auto';
+      }
     };
 
     /* ---------- 事件 ---------- */
