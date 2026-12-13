@@ -117,12 +117,24 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [lighting]);
 
-  /* ---------------- 点击式连线：点一下端口起线，线跟鼠标，再点对面端口落下 ---------------- */
+  /* ---------------- 点击式连线 & 拖线到空白处快建节点 ---------------- */
   const connectedRef = React.useRef(false);
   const onConnectRef = React.useRef<OnConnect | null>(null);
   const startRef = React.useRef<{ x: number; y: number; nodeId: string; handleId: string; type: string } | null>(null);
   const [pending, setPending] = React.useState<{ nodeId: string; handleId: string; type: string; sx: number; sy: number; at: number } | null>(null);
   const [cursorXY, setCursorXY] = React.useState({ x: 0, y: 0 });
+  const [wirePicker, setWirePicker] = React.useState<{
+    nodeId: string;
+    handleId: string;
+    direction: 'from-source' | 'from-target';
+    clientX: number;
+    clientY: number;
+    sx: number;
+    sy: number;
+  } | null>(null);
+  const [wirePickerQuery, setWirePickerQuery] = React.useState('');
+  const [wirePickerIdx, setWirePickerIdx] = React.useState(0);
+  const wirePickerInputRef = React.useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
     // 自己检测「按下-抬起且几乎没动」= 单击端口，用来起线；
@@ -215,24 +227,60 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
       return true;
     };
 
-    // 松手就落在端口上 → 直接连上（按住拖的语义）
+    // 松手落在端口上 → 直接连上；落在画布空白处 → 弹出快捷节点菜单
     const onUp = (e: PointerEvent) => {
-      if (Date.now() - pending.at < 300) return;
+      if (Date.now() - pending.at < 180) return;
       if (complete(e.clientX, e.clientY)) {
         e.stopPropagation();
         e.preventDefault();
         wireDragging.live = false;
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const onPane = !!target?.closest?.('.react-flow__pane, .react-flow__renderer, [data-canvas-surface="1"]');
+      if (onPane && Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) >= 20) {
+        e.stopPropagation();
+        e.preventDefault();
+        wireDragging.live = false;
+        setWirePicker({
+          nodeId: pending.nodeId,
+          handleId: pending.handleId || (pending.type === 'source' ? 'out-0' : 'in-0-0'),
+          direction: pending.type === 'source' ? 'from-source' : 'from-target',
+          clientX: e.clientX,
+          clientY: e.clientY,
+          sx: pending.sx,
+          sy: pending.sy,
+        });
+        setWirePickerQuery('');
+        setWirePickerIdx(0);
+        setPending(null);
       }
     };
-    // 点一下（起线后再点目标）→ 同样落点
+    // 点一下（起线后再点目标）→ 同样落点；点空白处弹出快建菜单
     const onClick = (e: MouseEvent) => {
-      if (Date.now() - pending.at < 300) return;
+      if (Date.now() - pending.at < 180) return;
       if (complete(e.clientX, e.clientY)) {
         e.stopPropagation();
         e.preventDefault();
+        wireDragging.live = false;
         return;
       }
-      // 点在空白处：取消
+      wireDragging.live = false;
+      const target = e.target as HTMLElement | null;
+      const onPane = !!target?.closest?.('.react-flow__pane, .react-flow__renderer, [data-canvas-surface="1"]');
+      if (onPane && Math.hypot(e.clientX - pending.sx, e.clientY - pending.sy) >= 20) {
+        setWirePicker({
+          nodeId: pending.nodeId,
+          handleId: pending.handleId || (pending.type === 'source' ? 'out-0' : 'in-0-0'),
+          direction: pending.type === 'source' ? 'from-source' : 'from-target',
+          clientX: e.clientX,
+          clientY: e.clientY,
+          sx: pending.sx,
+          sy: pending.sy,
+        });
+        setWirePickerQuery('');
+        setWirePickerIdx(0);
+      }
       setPending(null);
     };
     document.addEventListener('pointerup', onUp, true);
@@ -741,10 +789,12 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
         addEdge(
           {
             ...c,
-            type: 'smoothstep',
-            animated: true,
-            markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-            style: { stroke: 'rgba(120,160,255,0.7)', strokeWidth: 2 },
+            sourceHandle: c.sourceHandle || 'out-0',
+            targetHandle: c.targetHandle || 'in-0-0',
+            type: 'gradient',
+            animated: false,
+            markerEnd: { type: MarkerType.ArrowClosed, width: 15, height: 15, color: '#39d5ff' },
+            style: { strokeWidth: 2 },
           },
           eds,
         ),
@@ -754,6 +804,46 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
     [setRfEdges],
   );
   onConnectRef.current = onConnect;
+
+  /* ---------------- React Flow 原生拖线到空白处 → 弹出快建菜单 ---------------- */
+  const onConnectStart = React.useCallback((event: MouseEvent | TouchEvent, params: { nodeId?: string | null; handleId?: string | null; handleType?: string | null }) => {
+    connectedRef.current = false;
+    wireDragging.live = true;
+    const el = (event?.target as HTMLElement | null)?.closest?.('.react-flow__handle') as HTMLElement | null;
+    const rect = el?.getBoundingClientRect();
+    const pt = 'touches' in event && event.touches?.[0] ? event.touches[0] : (event as MouseEvent);
+    startRef.current = {
+      nodeId: String(params.nodeId || ''),
+      handleId: String(params.handleId || (params.handleType === 'target' ? 'in-0-0' : 'out-0')),
+      type: params.handleType === 'target' ? 'target' : 'source',
+      x: rect ? rect.left + rect.width / 2 : (pt?.clientX ?? 0),
+      y: rect ? rect.top + rect.height / 2 : (pt?.clientY ?? 0),
+    };
+  }, []);
+
+  const onConnectEnd = React.useCallback((event: MouseEvent | TouchEvent) => {
+    wireDragging.live = false;
+    const st = startRef.current;
+    startRef.current = null;
+    if (connectedRef.current || !st?.nodeId) return;
+    const pt = 'changedTouches' in event && event.changedTouches?.[0] ? event.changedTouches[0] : (event as MouseEvent);
+    const clientX = pt?.clientX ?? 0;
+    const clientY = pt?.clientY ?? 0;
+    if (Math.hypot(clientX - st.x, clientY - st.y) < 16) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('.react-flow__handle')) return;
+    setWirePicker({
+      nodeId: st.nodeId,
+      handleId: st.handleId,
+      direction: st.type === 'target' ? 'from-target' : 'from-source',
+      clientX,
+      clientY,
+      sx: st.x,
+      sy: st.y,
+    });
+    setWirePickerQuery('');
+    setWirePickerIdx(0);
+  }, []);
 
   /* ---------------- 保存 ---------------- */
   const save = async () => {
@@ -833,6 +923,95 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
       }
     }, 60);
   };
+
+  /* ---------------- 拖线松手快建节点并自动连线 ---------------- */
+  const wirePickerOptions = React.useMemo(() => {
+    if (!wirePicker) return [];
+    const base = wirePicker.direction === 'from-target'
+      ? [
+          { kind: 'text', label: '文字 / 提示词', keywords: 'text prompt wenzi tishici' },
+          { kind: 'image', label: '图片生成器', keywords: 'image tupian shengtu' },
+          { kind: 'videoGen', label: '视频生成器', keywords: 'video shipin' },
+          { kind: 'audio', label: '音频生成器', keywords: 'audio yinpin' },
+        ]
+      : [
+          { kind: 'image', label: '图片生成器', keywords: 'image tupian shengtu' },
+          { kind: 'videoGen', label: '视频生成器', keywords: 'video shipin' },
+          { kind: 'audio', label: '音频生成器', keywords: 'audio yinpin' },
+          { kind: 'videoUpscale', label: '视频超分', keywords: 'upscale chaofen' },
+          { kind: 'output', label: '输出', keywords: 'output shuchu' },
+        ];
+    const q = wirePickerQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((it) => it.label.toLowerCase().includes(q) || it.keywords.includes(q));
+  }, [wirePicker, wirePickerQuery]);
+
+  React.useEffect(() => {
+    if (!wirePicker) return;
+    const t = window.setTimeout(() => wirePickerInputRef.current?.focus(), 0);
+    return () => window.clearTimeout(t);
+  }, [wirePicker]);
+
+  React.useEffect(() => {
+    setWirePickerIdx(0);
+  }, [wirePickerQuery]);
+
+  const createNodeFromWire = React.useCallback((kind: string) => {
+    if (!wirePicker) return;
+    pushHistory();
+    let flow = { x: 200, y: 200 };
+    try {
+      flow = rf.screenToFlowPosition({ x: wirePicker.clientX, y: wirePicker.clientY });
+    } catch { /* ignore */ }
+    const newId = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    const pos = wirePicker.direction === 'from-target'
+      ? { x: Math.round(flow.x - 310), y: Math.round(flow.y - 70) }
+      : { x: Math.round(flow.x + 12), y: Math.round(flow.y - 70) };
+
+    const srcNode = rfNodesRef.current.find((n) => n.id === wirePicker.nodeId);
+    const srcKind = String((srcNode?.data as any)?.kind || 'image');
+    const pickTargetHandle = (targetKind: string, fromKind: string) => {
+      if (targetKind === 'output' || targetKind === 'videoUpscale' || targetKind === 'model') return 'in-0-0';
+      if (fromKind === 'text' || fromKind === 'prompt') return 'in-0-0';
+      if (targetKind === 'audio') return fromKind === 'audio' ? 'in-1-0' : 'in-0-0';
+      if (targetKind === 'videoGen' || targetKind === 'video') {
+        if (fromKind === 'video' || fromKind === 'videoGen' || fromKind === 'videoUpscale') return 'in-2-0';
+        if (fromKind === 'audio') return 'in-3-0';
+        return 'in-1-0';
+      }
+      // image 节点：in-0-0 提示词，in-1-0 图片参考
+      return 'in-1-0';
+    };
+
+    setRfNodes((ns) => [
+      ...ns.map((n) => (n.selected ? { ...n, selected: false } : n)),
+      {
+        id: newId,
+        type: kind,
+        position: pos,
+        selected: true,
+        data: { kind, text: kind === 'text' ? '双击编辑文字' : '', prompt: '', w: 294 } as unknown as Record<string, unknown>,
+      },
+    ]);
+
+    const conn: Connection = wirePicker.direction === 'from-target'
+      ? {
+          source: newId,
+          sourceHandle: 'out-0',
+          target: wirePicker.nodeId,
+          targetHandle: wirePicker.handleId || 'in-0-0',
+        }
+      : {
+          source: wirePicker.nodeId,
+          sourceHandle: wirePicker.handleId || 'out-0',
+          target: newId,
+          targetHandle: pickTargetHandle(kind, srcKind),
+        };
+
+    onConnectRef.current?.(conn);
+    markDirty();
+    setWirePicker(null);
+  }, [wirePicker, pushHistory, rf, setRfNodes, markDirty]);
 
   /* ---------------- 拖放素材 ---------------- */
   /**
@@ -1898,6 +2077,8 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                 if (c.some((x) => x.type === 'remove' || x.type === 'add')) markDirty();
               }}
               onConnect={onConnect}
+              onConnectStart={onConnectStart}
+              onConnectEnd={onConnectEnd}
       /* 右键：三种上下文分别开菜单，blank / node / edge 的菜单项不一样 */
       onPaneContextMenu={(e: any) => {
         e.preventDefault();
@@ -1923,7 +2104,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
               fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
               minZoom={0.25}
               maxZoom={2}
-              onMoveStart={() => setCtxMenu(null)}
+              onMoveStart={() => { setCtxMenu(null); setWirePicker(null); }}
       onMoveEnd={(_, vp) => setZoomPct(Math.round(vp.zoom * 100))}
               proOptions={{ hideAttribution: true }}
             >
@@ -1950,6 +2131,136 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                   />
                   <circle cx={cursorXY.x} cy={cursorXY.y} r={5} fill="none" stroke={wireCfg.acc || '#e0409a'} strokeWidth={1.5} strokeDasharray="3 3" />
                 </svg>,
+                document.body,
+              ) : null}
+              {wirePicker && typeof document !== 'undefined' ? createPortal(
+                <>
+                  {/* 拖线松手后保持虚线连到菜单位置，与目标效果一致 */}
+                  <svg className="wire-pending" aria-hidden="true">
+                    <path
+                      d={`M ${wirePicker.sx},${wirePicker.sy} C ${wirePicker.sx + (wirePicker.direction === 'from-target' ? -1 : 1) * Math.max(40, Math.abs(wirePicker.clientX - wirePicker.sx) / 2)},${wirePicker.sy} ${wirePicker.clientX + (wirePicker.direction === 'from-target' ? 1 : -1) * Math.max(40, Math.abs(wirePicker.clientX - wirePicker.sx) / 2)},${wirePicker.clientY} ${wirePicker.clientX},${wirePicker.clientY}`}
+                      fill="none"
+                      strokeDasharray="6 6"
+                      stroke={wireCfg.acc || '#e0409a'}
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      style={{ filter: `drop-shadow(0 0 ${wireCfg.glow}px ${wireCfg.acc})` }}
+                    />
+                  </svg>
+                  {/* 点击空白遮罩关闭 */}
+                  <div
+                    onMouseDown={() => setWirePicker(null)}
+                    style={{ position: 'fixed', inset: 0, zIndex: 9998 }}
+                  />
+                  {/* 快捷节点选择菜单 */}
+                  <div
+                    role="dialog"
+                    aria-label="选择要连接的节点"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setWirePicker(null);
+                      } else if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setWirePickerIdx((i) => (wirePickerOptions.length ? (i + 1) % wirePickerOptions.length : 0));
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setWirePickerIdx((i) => (wirePickerOptions.length ? (i - 1 + wirePickerOptions.length) % wirePickerOptions.length : 0));
+                      } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const pick = wirePickerOptions[wirePickerIdx];
+                        if (pick) createNodeFromWire(pick.kind);
+                      }
+                    }}
+                    style={{
+                      position: 'fixed',
+                      left: Math.max(12, Math.min(wirePicker.clientX, window.innerWidth - 236)),
+                      top: Math.max(12, Math.min(wirePicker.clientY, window.innerHeight - 280)),
+                      width: 224,
+                      zIndex: 9999,
+                      borderRadius: 14,
+                      background: 'var(--bg-elevated, #181c24)',
+                      border: '1px solid var(--border, rgba(255,255,255,.12))',
+                      boxShadow: '0 14px 36px rgba(0,0,0,.32), 0 2px 8px rgba(0,0,0,.18)',
+                      overflow: 'hidden',
+                      color: 'var(--text-primary, #f3f4f6)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,.08))' }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.5, flexShrink: 0 }}>
+                        <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+                      </svg>
+                      <input
+                        ref={wirePickerInputRef}
+                        type="text"
+                        value={wirePickerQuery}
+                        onChange={(e) => setWirePickerQuery(e.target.value)}
+                        placeholder="搜索"
+                        style={{
+                          width: '100%',
+                          border: 0,
+                          outline: 'none',
+                          background: 'transparent',
+                          color: 'inherit',
+                          fontSize: 13,
+                        }}
+                      />
+                    </div>
+                    <div style={{ padding: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      {wirePickerOptions.length === 0 ? (
+                        <div style={{ padding: '10px 8px', fontSize: 12, opacity: 0.5, textAlign: 'center' }}>无匹配节点</div>
+                      ) : (
+                        wirePickerOptions.map((opt, idx) => {
+                          const active = idx === wirePickerIdx;
+                          const m = metaOf(opt.kind);
+                          return (
+                            <button
+                              key={opt.kind}
+                              type="button"
+                              onMouseEnter={() => setWirePickerIdx(idx)}
+                              onClick={() => createNodeFromWire(opt.kind)}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 10,
+                                width: '100%',
+                                padding: '8px 10px',
+                                border: 0,
+                                borderRadius: 9,
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                                fontSize: 13,
+                                fontWeight: active ? 600 : 400,
+                                color: 'inherit',
+                                background: active ? 'color-mix(in srgb, var(--accent-pink, #ff58ae) 14%, transparent)' : 'transparent',
+                                transition: 'background .12s ease',
+                              }}
+                            >
+                              <span style={{ width: 18, textAlign: 'center', fontSize: 14, color: active ? 'var(--accent-pink, #ff58ae)' : 'var(--text-secondary, #9ca3af)' }}>
+                                {m.glyph}
+                              </span>
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'flex-end',
+                      gap: 12,
+                      padding: '7px 12px',
+                      fontSize: 11,
+                      opacity: 0.55,
+                      borderTop: '1px solid var(--border-subtle, rgba(255,255,255,.08))',
+                    }}>
+                      <span>↑↓ Navigate</span>
+                      <span>↵ Insert</span>
+                    </div>
+                  </div>
+                </>,
                 document.body,
               ) : null}
               {minimapVisible ? (
