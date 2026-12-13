@@ -15,6 +15,7 @@ export const OPENAI_MODEL_MAP = {
   // -------------------------------- 路线七：ArtArt / CatsAPI（猫图）
   wp_cats_gptImage25: 'gptImage25',
   wp_cats_gptImage2: 'gptImage2',
+  wp_cats_nanoBanana3: 'nanoBanana3',
   wp_cats_nanoBananaPro: 'nanoBananaPro',
   wp_cats_seedream5Pro: 'seedream5Pro',
   wp_cats_flux2Pro: 'flux2Pro',
@@ -87,6 +88,7 @@ export const OPENAI_MODEL_MAP = {
   toapis_seedream_55: 'doubao-seedream-5-5',
   toapis_gpt_26_sunburst: 'gpt-image-2.6-sunburst',
   toapis_gpt_25_sunburst: 'gpt-image-2.5-sunburst',
+  toapis_nano_banana_3: 'gemini-nano-banana-3',
   toapis_nano_banana_21: 'gemini-nano-banana-2.1',
   toapis_qwen_30_pro: 'qwen-image-3.0-pro',
   toapis_flux_kontext_pro: 'flux-kontext-pro',

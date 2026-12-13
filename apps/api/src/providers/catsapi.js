@@ -32,8 +32,10 @@ export function catsParams(gen, isVideo = false) {
   }
 
   if (/nanobanana/.test(key)) {
-    const VERIFIED_NB = new Set(['1k', '2k']);
-    return { aspectRatio: ratio, resolution: VERIFIED_NB.has(wanted) ? wanted : '1k' };
+    const isNb3 = /nanobanana3/.test(key);
+    const VERIFIED_NB = isNb3 ? new Set(['1k', '2k', '4k']) : new Set(['1k', '2k']);
+    const picked = VERIFIED_NB.has(wanted) ? wanted : '1k';
+    return { aspectRatio: ratio, resolution: isNb3 ? picked.toUpperCase() : picked };
   }
 
   const VERIFIED = new Set(['1k', '2k']);

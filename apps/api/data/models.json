@@ -9282,6 +9282,103 @@
       ]
     },
     {
+      "id": "wp_cats_nanoBanana3",
+      "name": "MT · Nano Banana 3 · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 2.34,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {
+            "resolution": "1K"
+          },
+          "priceCredits": 2.34
+        },
+        {
+          "inputs": {
+            "resolution": "2K"
+          },
+          "priceCredits": 2.7
+        },
+        {
+          "inputs": {
+            "resolution": "4K"
+          },
+          "priceCredits": 4.32
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "清晰度",
+          "required": false,
+          "options": [
+            "1K",
+            "2K",
+            "4K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "2:3",
+            "3:2",
+            "9:16",
+            "16:9",
+            "21:9"
+          ],
+          "default": "1:1"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        },
+        {
+          "id": "image_url_3",
+          "type": "image",
+          "label": "参考图 3",
+          "required": false
+        },
+        {
+          "id": "image_url_4",
+          "type": "image",
+          "label": "参考图 4",
+          "required": false
+        }
+      ]
+    },
+    {
       "id": "wp_cats_nanoBananaPro",
       "name": "MT · Nano Banana Pro · 文生/多图生",
       "outputTypes": [
@@ -14825,6 +14922,44 @@
       "name": "TA · GPT Image 2.5 Sunburst · 文生/多图生",
       "outputTypes": [
         "imageUrl"
+      ],
+      "priceCredits": 1.2,
+      "onSale": true,
+      "enabled": true,
+      "inputs": [
+        {
+          "id": "prompt",
+          "label": "提示词",
+          "type": "text",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "label": "比例",
+          "type": "enum",
+          "options": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "2:3",
+            "3:2",
+            "9:16",
+            "16:9"
+          ],
+          "default": "1:1"
+        }
+      ]
+    },
+    {
+      "id": "toapis_nano_banana_3",
+      "name": "TA · Nano Banana 3 · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
       ],
       "priceCredits": 1.2,
       "onSale": true,
