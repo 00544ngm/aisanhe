@@ -89,17 +89,103 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
 
     const style = document.createElement('style');
     style.textContent = `
-      /* 统一圆角对话框样式：底部面板大圆角 + 输入框圆角 + 顶部一体化附件托盘 */
-      .generate-side-panel[data-layout="composer"]{border-radius:18px !important}
-      .generate-side-panel[data-layout="composer"]:has(.generate-media-tab.is-active[data-media="image"]) > [data-block="refs"]{display:none !important}
-      .generate-side-panel[data-layout="composer"]:has(.generate-media-tab.is-active[data-media="image"]) > [data-block="prompt"]{margin-left:0 !important}
+      /* 统一圆角对话框样式：底部面板大圆角 + 原版左侧斜卡片槽位 + 侧边栏顶部一体化附件托盘 */
+      .generate-side-panel[data-layout="composer"]{border-radius:20px !important}
+      .generate-side-panel[data-layout="composer"]:has(.generate-media-tab.is-active[data-media="image"]) > [data-block="refs"]{
+        display:flex !important;align-items:center;justify-content:center;
+        width:64px !important;min-width:64px !important;height:80px !important;
+        overflow:visible !important;position:relative;
+      }
+      .generate-side-panel[data-layout="composer"]:has(.generate-media-tab.is-active[data-media="image"]) > [data-block="refs"] > *{
+        opacity:0 !important;pointer-events:none !important;
+      }
+      .generate-side-panel[data-layout="composer"]:has(.generate-media-tab.is-active[data-media="image"]) > [data-block="prompt"]{
+        margin-left:8px !important;
+      }
       .generate-prompt-box{border-radius:14px !important;overflow:hidden !important;transition:padding-top .16s ease}
       .generate-prompt-foot{border-radius:0 0 14px 14px !important}
       .generate-media-tabs{border-radius:16px !important}
 
-      /* 附件条锚定在 .generate-prompt-box 内部顶部：
-         - 空态：只显示一个紧凑的圆角 + 按钮在右上角，不占多余高度
-         - 有图态：展开为贴合输入框顶部圆角的一体化附件托盘（带细分隔线） */
+      /* ---------- 底部悬浮卡片左侧：原版倾斜小卡片 + 悬停展开浮层 ---------- */
+      .wp-composer-ref-dock{position:fixed;z-index:9002;width:64px;height:80px;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+      .wp-composer-ref-dock[hidden]{display:none !important}
+      .wp-composer-ref-card{
+        position:relative;width:48px;height:64px;border-radius:10px;border:1px solid var(--border-subtle,rgba(0,0,0,.1));
+        background:var(--bg-secondary,#f2f3f5);color:var(--text-secondary,#555);
+        display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;overflow:visible;
+        transform:rotate(-8deg);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease,border-color .15s ease;
+        box-shadow:0 4px 12px rgba(0,0,0,.08);
+      }
+      html[data-theme="dark"] .wp-composer-ref-card{
+        background:#222630;border-color:rgba(255,255,255,.12);color:#cbd5e1;
+        box-shadow:0 6px 16px rgba(0,0,0,.35);
+      }
+      .wp-composer-ref-card:hover{transform:rotate(-8deg) scale(1.06);border-color:var(--accent-pink,#ff58ae)}
+      .wp-composer-ref-card__media{width:100%;height:100%;border-radius:9px;overflow:hidden;display:block}
+      .wp-composer-ref-card__media img,.wp-composer-ref-card__media video{width:100%;height:100%;object-fit:cover;display:block}
+      .wp-composer-ref-card__plus-badge{
+        position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;border-radius:50%;
+        background:var(--bg-elevated,#fff);color:var(--text-primary,#111);
+        border:1px solid var(--border,rgba(0,0,0,.12));box-shadow:0 2px 6px rgba(0,0,0,.16);
+        display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;line-height:1;
+        transform:rotate(8deg);pointer-events:none;
+      }
+      html[data-theme="dark"] .wp-composer-ref-card__plus-badge{
+        background:#2c3240;color:#fff;border-color:rgba(255,255,255,.18);
+      }
+      .wp-composer-ref-card__count{
+        position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;
+        background:var(--accent-pink,#ff58ae);color:#fff;font-size:10px;font-weight:700;
+        display:flex;align-items:center;justify-content:center;transform:rotate(8deg);pointer-events:none;
+        box-shadow:0 2px 6px rgba(255,88,174,.4);
+      }
+      /* 悬停展开的圆角浮层（横排：已传缩略图 + 继续添加 + 一键清空） */
+      .wp-composer-ref-popover{
+        position:absolute;left:-6px;top:50%;transform:translateY(-50%) scale(.96);
+        opacity:0;pointer-events:none;
+        display:flex;align-items:center;gap:8px;padding:8px;border-radius:14px;
+        background:var(--bg-elevated,#fff);border:1px solid var(--border,rgba(0,0,0,.09));
+        box-shadow:0 12px 32px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.08);
+        transition:opacity .16s ease,transform .18s cubic-bezier(.2,.8,.2,1);
+        z-index:9005;width:max-content;max-width:min(420px,calc(100vw - 48px));overflow-x:auto;scrollbar-width:none;
+      }
+      .wp-composer-ref-popover::-webkit-scrollbar{display:none}
+      html[data-theme="dark"] .wp-composer-ref-popover{
+        background:#1b1f28;border-color:rgba(255,255,255,.14);
+        box-shadow:0 14px 36px rgba(0,0,0,.5);
+      }
+      .wp-composer-ref-dock[data-has-items="1"]:hover .wp-composer-ref-popover,
+      .wp-composer-ref-dock[data-open="1"] .wp-composer-ref-popover{
+        opacity:1;pointer-events:auto;transform:translateY(-50%) scale(1);
+      }
+      .wp-composer-ref-pop-thumb{
+        position:relative;flex:0 0 auto;width:48px;height:64px;border-radius:10px;overflow:hidden;
+        border:1px solid var(--border-subtle,rgba(0,0,0,.1));background:var(--bg-secondary,#11161f);
+        transform:rotate(-5deg);transition:transform .15s ease;
+      }
+      .wp-composer-ref-pop-thumb:hover{transform:rotate(0deg) scale(1.04)}
+      .wp-composer-ref-pop-thumb img,.wp-composer-ref-pop-thumb video{width:100%;height:100%;object-fit:cover;display:block}
+      .wp-composer-ref-pop-x{
+        position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;border:0;padding:0;
+        background:rgba(0,0,0,.76);color:#fff;font-size:11px;line-height:1;cursor:pointer;
+        display:flex;align-items:center;justify-content:center;
+      }
+      .wp-composer-ref-pop-x:hover{background:var(--accent-pink,#ff58ae)}
+      .wp-composer-ref-pop-btn{
+        flex:0 0 auto;width:48px;height:64px;border-radius:10px;border:1px solid var(--border-subtle,rgba(0,0,0,.08));
+        background:var(--bg-secondary,#f3f4f6);color:var(--text-secondary,#555);
+        display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;
+        transition:background .15s ease,color .15s ease,border-color .15s ease,transform .15s ease;
+      }
+      html[data-theme="dark"] .wp-composer-ref-pop-btn{
+        background:#262b36;border-color:rgba(255,255,255,.1);color:#cbd5e1;
+      }
+      .wp-composer-ref-pop-btn:hover{border-color:var(--accent-pink,#ff58ae);color:var(--accent-pink,#ff58ae);transform:translateY(-1px)}
+      .wp-composer-ref-pop-btn--clear{background:rgba(239,68,68,.09);color:#ef4444;border-color:rgba(239,68,68,.18)}
+      html[data-theme="dark"] .wp-composer-ref-pop-btn--clear{background:rgba(239,68,68,.14);color:#f87171;border-color:rgba(239,68,68,.24)}
+      .wp-composer-ref-pop-btn--clear:hover{background:rgba(239,68,68,.18);color:#dc2626;border-color:rgba(239,68,68,.4)}
+
+      /* ---------- 侧边栏模式：附件条锚定在 .generate-prompt-box 内部顶部 ---------- */
       .prompt-uploads-bar{position:fixed;z-index:9001;display:flex;align-items:center;gap:8px;
         padding:0;pointer-events:auto;box-sizing:border-box}
       .prompt-uploads-bar[hidden]{display:none}
@@ -182,7 +268,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
         wrap.appendChild(cell);
       }
 
-      // 通知外部并立即同步托盘位置
+      // 通知外部并立即同步托盘位置和底部斜卡片
       const ready = items.filter((i) => !i.uploading && !i.error);
       try {
         window.dispatchEvent(new CustomEvent('prompt-uploads:change', {
@@ -190,6 +276,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
         }));
       } catch { /* ignore */ }
       syncExclusive();
+      renderComposerDock();
       syncPos();
     };
 
@@ -344,9 +431,201 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
      * 两种情况下都是「输入框的正上方」，正好是用户要的位置。 */
     document.body.appendChild(bar);
 
+    /* ---------- 底部悬浮卡片左侧：原版倾斜小卡片 + 悬停展开浮层 ---------- */
+    const composerDock = document.createElement('div');
+    composerDock.className = 'wp-composer-ref-dock';
+    composerDock.setAttribute('data-composer-ref-dock', '1');
+    composerDock.hidden = true;
+    document.body.appendChild(composerDock);
+
+    const PLUS_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
+    const TRASH_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
+
+    type DockEntry = { id?: string; url: string; preview: string; kind: MediaKind; slot?: string };
+    const collectAllEntries = (): DockEntry[] => {
+      const list: DockEntry[] = items.map((it) => ({
+        id: it.id,
+        url: it.url,
+        preview: it.preview || it.url,
+        kind: it.kind,
+        slot: it.slot,
+      }));
+      const seen = new Set(list.map((x) => x.url).filter(Boolean));
+      // 同步侧边栏 4 格子里上传的参考图，切到底部模式时无缝接管显示
+      const refMap = window.__referenceInputs || {};
+      for (const [slot, url] of Object.entries(refMap)) {
+        if (!url || seen.has(url)) continue;
+        if (!/^image_url/.test(slot)) continue;
+        seen.add(url);
+        list.push({ url, preview: url, kind: 'image', slot });
+      }
+      return list;
+    };
+
+    const removeEntry = (entry: DockEntry) => {
+      if (entry.id) {
+        removeItem(entry.id);
+        return;
+      }
+      if (entry.slot && window.__referenceInputs) delete window.__referenceInputs[entry.slot];
+      document.querySelectorAll<HTMLElement>('[data-ref-thumb]').forEach((el) => {
+        if (el.dataset.refThumb === entry.url) {
+          const slotEl = el.parentElement;
+          el.remove();
+          const icon = slotEl?.querySelector('svg');
+          if (icon) (icon as SVGElement).style.display = '';
+        }
+      });
+      renderComposerDock();
+    };
+
+    const renderComposerDock = () => {
+      const entries = collectAllEntries();
+      composerDock.dataset.hasItems = entries.length > 0 ? '1' : '0';
+      if (entries.length === 0) composerDock.removeAttribute('data-open');
+      while (composerDock.firstChild) composerDock.removeChild(composerDock.firstChild);
+
+      // 1) 主倾斜小卡片
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'wp-composer-ref-card';
+      card.title = entries.length > 0 ? '悬停查看 / 管理参考图，点击添加' : '上传参考图片（也可拖拽或 Ctrl+V）';
+      if (entries.length === 0) {
+        card.innerHTML = PLUS_SVG;
+        card.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          fileInput.click();
+        });
+      } else {
+        const latest = entries[entries.length - 1];
+        const media = document.createElement('span');
+        media.className = 'wp-composer-ref-card__media';
+        if (latest.kind === 'video') {
+          const v = document.createElement('video');
+          v.src = latest.preview;
+          v.muted = true;
+          v.playsInline = true;
+          media.appendChild(v);
+        } else {
+          const img = document.createElement('img');
+          img.src = latest.preview;
+          img.alt = '参考图';
+          media.appendChild(img);
+        }
+        card.appendChild(media);
+
+        const plusBadge = document.createElement('span');
+        plusBadge.className = 'wp-composer-ref-card__plus-badge';
+        plusBadge.textContent = '+';
+        card.appendChild(plusBadge);
+
+        if (entries.length > 1) {
+          const cnt = document.createElement('span');
+          cnt.className = 'wp-composer-ref-card__count';
+          cnt.textContent = String(entries.length);
+          card.appendChild(cnt);
+        }
+
+        card.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          fileInput.click();
+        });
+      }
+      composerDock.appendChild(card);
+
+      // 2) 悬停展开的圆角浮层（横排：已传缩略图 + 继续添加 + 一键清空）
+      if (entries.length > 0) {
+        const pop = document.createElement('div');
+        pop.className = 'wp-composer-ref-popover';
+
+        for (const en of entries) {
+          const th = document.createElement('div');
+          th.className = 'wp-composer-ref-pop-thumb';
+          if (en.kind === 'video') {
+            const v = document.createElement('video');
+            v.src = en.preview;
+            v.muted = true;
+            v.playsInline = true;
+            th.appendChild(v);
+          } else {
+            const img = document.createElement('img');
+            img.src = en.preview;
+            img.alt = '参考图';
+            th.appendChild(img);
+          }
+          const x = document.createElement('button');
+          x.type = 'button';
+          x.className = 'wp-composer-ref-pop-x';
+          x.textContent = '×';
+          x.setAttribute('aria-label', '移除');
+          x.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            removeEntry(en);
+          });
+          th.appendChild(x);
+          pop.appendChild(th);
+        }
+
+        if (entries.length < MAX_FILES) {
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'wp-composer-ref-pop-btn';
+          addBtn.title = '继续添加参考图';
+          addBtn.innerHTML = PLUS_SVG;
+          addBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            fileInput.click();
+          });
+          pop.appendChild(addBtn);
+        }
+
+        const clrBtn = document.createElement('button');
+        clrBtn.type = 'button';
+        clrBtn.className = 'wp-composer-ref-pop-btn wp-composer-ref-pop-btn--clear';
+        clrBtn.title = '清空全部参考图';
+        clrBtn.innerHTML = TRASH_SVG;
+        clrBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          clearAll();
+        });
+        pop.appendChild(clrBtn);
+
+        composerDock.appendChild(pop);
+      }
+    };
+
     let paddedBox: HTMLElement | null = null;
     const syncPos = () => {
       const box = document.querySelector(`.generate-prompt-box`) as HTMLElement | null;
+      const panel = document.querySelector('.generate-side-panel') as HTMLElement | null;
+      const isComposerImage = panel?.getAttribute('data-layout') === 'composer'
+        && !!panel.querySelector('.generate-media-tab.is-active[data-media="image"]');
+
+      // 底部悬浮卡片（图片模式）：用左侧原版斜卡片，隐藏输入框顶部附件条
+      if (isComposerImage) {
+        bar.style.display = 'none';
+        if (paddedBox) { paddedBox.style.paddingTop = ''; paddedBox = null; }
+        const refSec = panel?.querySelector('[data-block="refs"]') as HTMLElement | null;
+        if (refSec && refSec.isConnected) {
+          const rr = refSec.getBoundingClientRect();
+          if (rr.width >= 20 && rr.height >= 20) {
+            composerDock.hidden = false;
+            composerDock.style.top = `${Math.round(rr.top + (rr.height - 80) / 2)}px`;
+            composerDock.style.left = `${Math.round(rr.left + (rr.width - 64) / 2)}px`;
+            return;
+          }
+        }
+        composerDock.hidden = true;
+        return;
+      }
+
+      composerDock.hidden = true;
+
       if (!box || !box.isConnected) {
         bar.style.display = 'none';
         if (paddedBox) { paddedBox.style.paddingTop = ''; paddedBox = null; }
@@ -460,10 +739,10 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       syncPos();
     }, 200);
 
-    // 左侧变了也要重新算互斥
-    const onRight = () => syncExclusive();
+    // 左侧参考图变动时也同步刷新底部斜卡片
+    const onRight = () => { syncExclusive(); renderComposerDock(); };
     window.addEventListener('prompt-uploads:change', onRight);
-    const gridMo = new MutationObserver(syncExclusive);
+    const gridMo = new MutationObserver(() => { syncExclusive(); renderComposerDock(); });
     const grid = document.querySelector('.generate-reference-grid');
     if (grid) gridMo.observe(grid, { childList: true, subtree: true });
 
@@ -502,6 +781,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       window.removeEventListener('generate-submitted', onSubmitted);
       document.removeEventListener('click', onGenerateClick, true);
       bar.remove();
+      composerDock.remove();
       if (paddedBox) { paddedBox.style.paddingTop = ''; paddedBox = null; }
       fileInput.remove();
       style.remove();
