@@ -1332,22 +1332,7 @@ function PreviewLayer({
     }
   };
 
-  const skelBtn: React.CSSProperties = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 34,
-    padding: '0 10px',
-    borderRadius: 9,
-    fontSize: 12.5,
-    fontWeight: 500,
-    color: 'var(--text-primary)',
-    background: 'var(--bg-secondary)',
-    border: '1px solid var(--border)',
-    cursor: 'pointer',
-    textDecoration: 'none',
-  };
+  const [zoom, setZoom] = React.useState(100);
 
   return (
     <div
@@ -1355,255 +1340,237 @@ function PreviewLayer({
       aria-modal="true"
       aria-label="作品预览"
       data-generate-preview="1"
+      className="explore-detail-backdrop"
+      style={{ opacity: 1, zIndex: 1200 }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1200,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 24,
-        background: 'rgba(8, 8, 10, 0.72)',
-        backdropFilter: 'blur(6px)',
-      }}
     >
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'row',
-          width: 'min(1060px, 94vw)',
-          height: 'min(760px, 88vh)',
-          border: '1px solid var(--border)',
-          borderRadius: 16,
-          background: 'var(--bg-card)',
-          color: 'var(--text-primary)',
-          boxShadow: '0 24px 72px rgba(0,0,0,.42)',
-          overflow: 'hidden',
-        }}
-      >
-        {/* 左侧主展示区：柔和主题底色留白，彻底告别两条生硬黑边 */}
-        <div
-          style={{
-            flex: '1 1 auto',
-            minWidth: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 20,
-            background: 'var(--bg-secondary)',
-            overflow: 'hidden',
-          }}
-        >
-          {media ? (
-            isVideo ? (
-              <video
-                src={media}
-                controls
-                autoPlay
-                loop
-                playsInline
-                style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 10, display: 'block' }}
-              />
-            ) : isAudio ? (
-              <audio src={media} controls autoPlay style={{ width: 'min(480px, 90%)' }} />
+      <button type="button" className="explore-detail-close" aria-label="关闭预览" title="关闭 (Esc)" onClick={onClose}>
+        <svg xmlns="http://www.w3.org/2000/svg" width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+
+      <div className="explore-detail-shell" style={{ opacity: 1, transform: 'none' }}>
+        <section className="explore-detail-stage">
+          <div className="explore-detail-media-frame">
+            {media ? (
+              isVideo ? (
+                <video
+                  className="explore-detail-media"
+                  src={media}
+                  controls
+                  autoPlay
+                  loop
+                  playsInline
+                  style={{ transform: `scale(${zoom / 100})` }}
+                />
+              ) : isAudio ? (
+                <audio src={media} controls autoPlay style={{ width: 'min(480px, 88%)' }} />
+              ) : (
+                <img
+                  className="explore-detail-media"
+                  src={media}
+                  alt={item.prompt || ''}
+                  style={{ transform: `scale(${zoom / 100})` }}
+                />
+              )
             ) : (
-              <div style={{ maxWidth: '100%', maxHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <MediaThumb src={media} alt={item.prompt || ''} objectFit="contain" maxHeight="calc(min(760px, 88vh) - 40px)" hoverPlay={false} />
+              <div style={{ padding: 40, fontSize: 13, color: 'var(--text-secondary)' }}>
+                {item.status === 'failed' ? errorText(item.error) : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
               </div>
-            )
-          ) : (
-            <div style={{ padding: 40, fontSize: 13, color: 'var(--text-secondary)' }}>
-              {item.status === 'failed' ? errorText(item.error) : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
-            </div>
-          )}
-        </div>
-
-        {/* 右侧信息与操作栏（严格沿用站内全主题自适应骨架语言） */}
-        <aside
-          style={{
-            width: 308,
-            flex: '0 0 308px',
-            display: 'flex',
-            flexDirection: 'column',
-            borderLeft: '1px solid var(--border)',
-            background: 'var(--bg-card)',
-            padding: 16,
-            gap: 14,
-            overflow: 'hidden',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {modelLabel(item.model) || '作品详情'}
-              </div>
-              <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                {item.ratio ? <span>{item.ratio}</span> : null}
-                {item.quality ? <span>· {item.quality}</span> : null}
-                <span>· {formatTime(item.createdAt)}</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              aria-label="关闭预览"
-              title="关闭 (Esc)"
-              onClick={onClose}
-              style={{
-                width: 30,
-                height: 30,
-                flexShrink: 0,
-                borderRadius: 8,
-                border: '1px solid var(--border)',
-                background: 'var(--bg-secondary)',
-                color: 'var(--text-primary)',
-                cursor: 'pointer',
-                fontSize: 16,
-                lineHeight: 1,
-              }}
-            >
-              ×
-            </button>
+            )}
           </div>
-
-          {/* 提示词区 */}
-          <div style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)' }}>
-              <span>提示词</span>
-              {item.prompt ? (
-                <button
-                  type="button"
-                  onClick={() => void copyPrompt()}
-                  style={{ border: 0, background: 'transparent', color: 'var(--text-secondary)', fontSize: 11.5, cursor: 'pointer', padding: '2px 4px' }}
-                >
-                  复制
-                </button>
-              ) : null}
-            </div>
-            <div
-              style={{
-                flex: '1 1 auto',
-                minHeight: 72,
-                overflowY: 'auto',
-                padding: '10px 12px',
-                borderRadius: 10,
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-subtle, var(--border))',
-                fontSize: 12.5,
-                lineHeight: 1.6,
-                color: 'var(--text-primary)',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}
-            >
-              {item.prompt || '（无提示词）'}
-            </div>
-          </div>
-
-          {/* 效果反馈（👍 / 👎 溯源入后台） */}
-          {onFeedback ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 2 }}>
-              <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>效果如何？</span>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button type="button" style={{ ...skelBtn, height: 28, padding: '0 10px', fontSize: 12 }} onClick={() => onFeedback(item, 'up')}>
-                  👍 好用
-                </button>
-                <button type="button" style={{ ...skelBtn, height: 28, padding: '0 10px', fontSize: 12 }} onClick={() => onFeedback(item, 'down')}>
-                  👎 反馈问题
-                </button>
+          {media && !isAudio ? (
+            <div className="explore-detail-bottom-bar" style={{ justifyContent: 'flex-end' }}>
+              <div className="explore-detail-zoom" aria-label="缩放级别">
+                <span>{zoom}%</span>
+                <input
+                  className="explore-detail-zoom-range"
+                  aria-label="缩放预览"
+                  min={50}
+                  max={160}
+                  type="range"
+                  value={zoom}
+                  onChange={(event) => setZoom(Number(event.target.value))}
+                />
               </div>
             </div>
           ) : null}
+        </section>
 
-          {/* 规整操作区 */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-subtle, var(--border))' }}>
+        {/* 右侧严格沿用站点原生 .explore-detail-panel 骨架样式 */}
+        <aside className="explore-detail-panel">
+          <div className="explore-detail-author">
+            <div className="explore-detail-avatar">
+              <img alt="" loading="lazy" src="/logo.png" />
+            </div>
+            <div className="explore-detail-author-copy">
+              <strong>{modelLabel(item.model) || '作品详情'}</strong>
+              <span>{formatTime(item.createdAt)}</span>
+            </div>
+          </div>
+
+          <div className="explore-detail-panel-scroll">
+            {/* 细线图标轻操作行（无系统 emoji、无多余问卷文案） */}
+            <div className="explore-detail-engagement" style={{ flexWrap: 'wrap', gap: 12 }}>
+              {media ? (
+                <a className="explore-detail-plain-action" href={media} download style={{ textDecoration: 'none' }}>
+                  <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
+                  </svg>
+                  下载
+                </a>
+              ) : null}
+              {item.prompt && onSaveTemplate ? (
+                <button
+                  type="button"
+                  className="explore-detail-plain-action"
+                  onClick={() => onSaveTemplate(item.prompt || '', isVideo ? 'video' : 'image')}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+                  </svg>
+                  存模板
+                </button>
+              ) : null}
+              {onFeedback ? (
+                <>
+                  <button
+                    type="button"
+                    className="explore-detail-plain-action"
+                    title="效果不错，给个好评"
+                    onClick={() => onFeedback(item, 'up')}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="explore-detail-plain-action"
+                    title="反馈问题（支持截图溯源）"
+                    onClick={() => onFeedback(item, 'down')}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M17 14V2" /><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+                    </svg>
+                  </button>
+                </>
+              ) : null}
+              <button
+                type="button"
+                className="explore-detail-plain-action"
+                title="移入废纸篓"
+                disabled={removing}
+                onClick={() => void removeOne()}
+                style={{ marginLeft: 'auto', opacity: removing ? 0.5 : 0.72 }}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                </svg>
+              </button>
+            </div>
+
+            <section className="explore-detail-section">
+              <h3>设置</h3>
+              <div className="explore-detail-settings">
+                <span>{isVideo ? '视频' : isAudio ? '音频' : '图像'}</span>
+                {item.ratio ? <span>{item.ratio}</span> : null}
+                {item.quality ? <span>{item.quality}</span> : null}
+              </div>
+            </section>
+
+            {item.prompt ? (
+              <section className="explore-detail-section">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <h3>提示词</h3>
+                  <button
+                    type="button"
+                    className="explore-detail-plain-action"
+                    style={{ fontSize: 11.5 }}
+                    onClick={() => void copyPrompt()}
+                  >
+                    复制
+                  </button>
+                </div>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: 12.5,
+                    lineHeight: 1.65,
+                    color: 'var(--text-secondary)',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {item.prompt}
+                </p>
+              </section>
+            ) : null}
+          </div>
+
+          <div className="explore-detail-actions">
             {media ? (
               <button
                 type="button"
+                className="explore-detail-primary-action"
                 onClick={() => {
                   void reuseIntoWorkspace({ imageUrl: media, prompt: item.prompt, model: item.model, ratio: item.ratio ?? undefined, quality: item.quality ?? undefined }, 'result');
                   onClose();
                 }}
-                style={{
-                  ...skelBtn,
-                  width: '100%',
-                  height: 36,
-                  fontWeight: 600,
-                  background: 'var(--text-primary)',
-                  color: 'var(--bg-card)',
-                  borderColor: 'var(--text-primary)',
-                }}
               >
-                用这张图继续创作
+                <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect width={18} height={18} x="3" y="3" rx="2" /><path d="M9 3v18" />
+                </svg>
+                用作参考
               </button>
             ) : null}
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              {media && !isVideo && !isAudio ? (
+            {media && !isVideo && !isAudio ? (
+              <>
                 <button
                   type="button"
-                  style={skelBtn}
+                  className="explore-detail-secondary-action"
                   onClick={() => {
                     void reuseIntoWorkspace({ imageUrl: item.referenceUrls?.[0] ?? null, prompt: item.prompt, model: item.model, ratio: item.ratio ?? undefined, quality: item.quality ?? undefined }, 'original');
                     onClose();
                   }}
                 >
+                  <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" />
+                  </svg>
                   复用原图
                 </button>
-              ) : null}
-              {media && !isVideo && !isAudio ? (
                 <button
                   type="button"
-                  style={skelBtn}
-                  onClick={() => {
-                    onClose();
-                    handoffMedia('ecommerce', media, item.prompt || '');
-                  }}
-                >
-                  去电商修图
-                </button>
-              ) : null}
-              {media && !isVideo && !isAudio ? (
-                <button
-                  type="button"
-                  style={skelBtn}
+                  className="explore-detail-secondary-action"
                   onClick={() => {
                     onClose();
                     handoffMedia('video', media, item.prompt || '');
                   }}
                 >
+                  <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m22 8-6 4 6 4V8Z" /><rect width={14} height={12} x="2" y="6" rx="2" ry="2" />
+                  </svg>
                   图生视频
                 </button>
-              ) : null}
-              {item.prompt && onSaveTemplate ? (
                 <button
                   type="button"
-                  style={skelBtn}
-                  onClick={() => onSaveTemplate(item.prompt || '', isVideo ? 'video' : 'image')}
+                  className="explore-detail-secondary-action"
+                  onClick={() => {
+                    onClose();
+                    handoffMedia('ecommerce', media, item.prompt || '');
+                  }}
                 >
-                  存为模板
+                  <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                  去电商修图
                 </button>
-              ) : null}
-            </div>
-
-            <div style={{ display: 'flex', gap: 6 }}>
-              {media ? (
-                <a href={media} download style={{ ...skelBtn, flex: 1 }}>
-                  下载原图
-                </a>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => void removeOne()}
-                disabled={removing}
-                title="移入废纸篓"
-                style={{ ...skelBtn, color: 'var(--text-secondary)', opacity: removing ? 0.5 : 1 }}
-              >
-                {removing ? '删除中…' : '删除'}
-              </button>
-            </div>
+              </>
+            ) : null}
           </div>
         </aside>
       </div>
