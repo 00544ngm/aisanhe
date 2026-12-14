@@ -107,7 +107,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       .generate-media-tabs{border-radius:16px !important}
 
       /* ---------- 底部悬浮卡片左侧：原版倾斜小卡片 + 悬停展开浮层 ---------- */
-      .wp-composer-ref-dock{position:fixed;z-index:9002;width:64px;height:80px;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+      .wp-composer-ref-dock{position:fixed;z-index:35;width:64px;height:80px;display:flex;align-items:center;justify-content:center;pointer-events:auto}
       .wp-composer-ref-dock[hidden]{display:none !important}
       .wp-composer-ref-card{
         position:relative;width:48px;height:64px;border-radius:10px;border:1px solid var(--border-subtle,rgba(0,0,0,.1));
@@ -147,7 +147,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
         background:var(--bg-elevated,#fff);border:1px solid var(--border,rgba(0,0,0,.09));
         box-shadow:0 12px 32px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.08);
         transition:opacity .16s ease,transform .18s cubic-bezier(.2,.8,.2,1);
-        z-index:9005;width:max-content;max-width:min(420px,calc(100vw - 48px));overflow-x:auto;scrollbar-width:none;
+        z-index:38;width:max-content;max-width:min(420px,calc(100vw - 48px));overflow-x:auto;scrollbar-width:none;
       }
       .wp-composer-ref-popover::-webkit-scrollbar{display:none}
       html[data-theme="dark"] .wp-composer-ref-popover{
@@ -186,7 +186,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       .wp-composer-ref-pop-btn--clear:hover{background:rgba(239,68,68,.18);color:#dc2626;border-color:rgba(239,68,68,.4)}
 
       /* ---------- 侧边栏模式：附件条锚定在 .generate-prompt-box 内部顶部 ---------- */
-      .prompt-uploads-bar{position:fixed;z-index:9001;display:flex;align-items:center;gap:8px;
+      .prompt-uploads-bar{position:fixed;z-index:30;display:flex;align-items:center;gap:8px;
         padding:0;pointer-events:auto;box-sizing:border-box}
       .prompt-uploads-bar[hidden]{display:none}
       .prompt-uploads-bar[data-has-items="1"]{

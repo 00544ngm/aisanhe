@@ -389,8 +389,9 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
           position:absolute;left:6px;right:6px;bottom:6px;z-index:4;
           display:flex;flex-wrap:wrap;gap:4px;justify-content:center;
           padding:5px;border-radius:10px;
-          background:rgba(15,18,24,.78);backdrop-filter:blur(8px);
-          border:1px solid rgba(255,255,255,.12);
+          background:var(--bg-elevated, var(--bg-card));
+          border:1px solid var(--border);
+          box-shadow:0 6px 18px rgba(0,0,0,.18);
           opacity:0;transform:translateY(4px);pointer-events:none;
           transition:opacity .16s ease,transform .16s ease;
         }
@@ -399,11 +400,35 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
           opacity:1;transform:translateY(0);pointer-events:auto;
         }
         .wp-card-quick-btn{
-          border:0;border-radius:7px;padding:4px 7px;font-size:11px;line-height:1.2;
-          background:rgba(255,255,255,.1);color:#f3f4f6;cursor:pointer;white-space:nowrap;
-          transition:background .14s ease,color .14s ease;
+          border:1px solid var(--border-subtle, var(--border));
+          border-radius:7px;padding:4px 8px;font-size:11px;line-height:1.2;
+          background:var(--bg-secondary);color:var(--text-primary);
+          cursor:pointer;white-space:nowrap;
+          transition:background .14s ease,border-color .14s ease;
         }
-        .wp-card-quick-btn:hover{background:var(--accent-pink,#ff58ae);color:#fff}
+        .wp-card-quick-btn:hover{background:var(--bg-card-hover);border-color:var(--border)}
+        .wp-skel-bar{
+          position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1000;
+          display:inline-flex;align-items:center;gap:8px;
+          padding:8px 10px 8px 14px;border-radius:12px;
+          background:var(--bg-elevated, var(--bg-card));
+          border:1px solid var(--border);
+          color:var(--text-primary);
+          box-shadow:0 12px 32px rgba(0,0,0,.22);
+          font-size:12.5px;
+        }
+        .wp-skel-divider{width:1px;height:16px;background:var(--border);margin:0 2px}
+        .wp-skel-btn{
+          display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;
+          border-radius:8px;border:1px solid var(--border);
+          background:var(--bg-secondary);color:var(--text-primary);
+          font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;
+          transition:background .14s ease,border-color .14s ease,opacity .14s ease;
+        }
+        .wp-skel-btn:hover:not(:disabled){background:var(--bg-card-hover)}
+        .wp-skel-btn:disabled{opacity:.42;cursor:not-allowed}
+        .wp-skel-btn--ghost{background:transparent;border-color:transparent;color:var(--text-secondary)}
+        .wp-skel-btn--ghost:hover:not(:disabled){background:var(--bg-card-hover);color:var(--text-primary)}
       `}</style>
       {searchOpen ? (
         <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
@@ -644,51 +669,34 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
 
       {selecting && typeof document !== 'undefined'
         ? createPortal(
-        <div
-          style={{
-            position: 'fixed',
-            left: '50%',
-            bottom: 24,
-            transform: 'translateX(-50%)',
-            zIndex: 1000,
-            display: 'flex',
-            gap: 12,
-            alignItems: 'center',
-            padding: '10px 16px',
-            border: '1px solid var(--border, #444)',
-            borderRadius: 12,
-            background: 'var(--bg-card, #181818)',
-            boxShadow: '0 8px 24px rgba(0,0,0,.35)',
-            fontSize: 13,
-          }}
-        >
-          <span>已选 {selected.length} 项</span>
+        <div className="wp-skel-bar">
+          <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+            已选 <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selected.length}</strong> 项
+          </span>
+          <span className="wp-skel-divider" aria-hidden="true" />
           <button
             type="button"
+            className="wp-skel-btn"
             disabled={!selected.length || downloadingZip}
             onClick={() => void downloadSelectedZip()}
-            style={{
-              padding: '5px 12px',
-              border: '1px solid var(--accent-pink, #ff58ae)',
-              borderRadius: 7,
-              background: 'color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, transparent)',
-              color: 'var(--accent-pink, #ff58ae)',
-              fontWeight: 600,
-              cursor: selected.length && !downloadingZip ? 'pointer' : 'not-allowed',
-              opacity: selected.length ? 1 : 0.5,
-            }}
           >
-            {downloadingZip ? '打包中…' : '打包下载 ZIP'}
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
+            </svg>
+            {downloadingZip ? '打包中…' : '打包下载'}
           </button>
           <button
             type="button"
+            className="wp-skel-btn"
             disabled={!selected.length || deleting}
             onClick={() => void removeSelected()}
-            style={{ padding: '5px 12px', border: '1px solid #8a3a3a', borderRadius: 7, background: 'transparent', color: '#ff8787', cursor: selected.length ? 'pointer' : 'not-allowed', opacity: selected.length ? 1 : 0.5 }}
           >
-            {deleting ? '删除中…' : '删除所选'}
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+            </svg>
+            {deleting ? '删除中…' : '删除'}
           </button>
-          <button type="button" onClick={leaveSelection} style={{ padding: '5px 12px', border: '1px solid var(--border, #444)', borderRadius: 7, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
+          <button type="button" className="wp-skel-btn wp-skel-btn--ghost" onClick={leaveSelection}>
             取消
           </button>
         </div>,
