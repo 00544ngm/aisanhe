@@ -21,6 +21,7 @@ import { askConfirm } from '@/lib/dialog';
 import { showToast } from '@/components/app/Toast';
 import { handoffMedia } from '@/lib/media-handoff';
 import { downloadFilesAsZip } from '@/lib/zip-download';
+import { addFavRef, loadFavRefs, removeFavRef, type FavRefItem } from '@/lib/fav-refs';
 
 export type CreationsType = 'image' | 'video' | 'audio';
 
@@ -102,6 +103,19 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
   const [deleting, setDeleting] = React.useState(false);
   const [downloadingZip, setDownloadingZip] = React.useState(false);
   const [preview, setPreview] = React.useState<Gen | null>(null);
+  const [favRefs, setFavRefs] = React.useState<FavRefItem[]>([]);
+  const [favExpanded, setFavExpanded] = React.useState(true);
+  const [expiringDismissed, setExpiringDismissed] = React.useState(false);
+  const [backingUpExpiring, setBackingUpExpiring] = React.useState(false);
+  const [saveTplDraft, setSaveTplDraft] = React.useState<{ title: string; body: string; mediaType: 'image' | 'video' } | null>(null);
+  const [savingTpl, setSavingTpl] = React.useState(false);
+
+  React.useEffect(() => {
+    setFavRefs(loadFavRefs());
+    const sync = () => setFavRefs(loadFavRefs());
+    window.addEventListener('wangpai:fav-refs-change', sync);
+    return () => window.removeEventListener('wangpai:fav-refs-change', sync);
+  }, []);
   /* 媒体加载失败的卡片：视频偶发拿不到（签名过期、Range 失败、上游还在落盘），
      原来直接显示浏览器的破图图标，看起来像"生成失败"。这里兜一层，给出可点的提示。 */
   const [brokenMedia, setBrokenMedia] = React.useState<Record<string, true>>({});
@@ -382,6 +396,103 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
     }
   };
 
+  const expiringSoon = React.useMemo(() => {
+    const nowMs = Date.now();
+    const horizon = 48 * 3600 * 1000;
+    return items.filter((g) => {
+      if (g.mediaDeletedAt || !g.mediaExpiresAt) return false;
+      if (!(g.resultUrl || g.thumbUrl)) return false;
+      const left = new Date(g.mediaExpiresAt).getTime() - nowMs;
+      return left > 0 && left <= horizon;
+    });
+  }, [items]);
+
+  const backupExpiringZip = async () => {
+    if (!expiringSoon.length || backingUpExpiring) return;
+    setBackingUpExpiring(true);
+    try {
+      showToast(`正在打包备份 ${expiringSoon.length} 个临期作品…`);
+      const res = await downloadFilesAsZip(
+        expiringSoon.map((g, idx) => ({
+          url: String(g.resultUrl || g.thumbUrl || ''),
+          baseName: `${idx + 1}_${(g.prompt || g.id).slice(0, 24)}`,
+        })),
+        `sanhe-expiring-backup-${expiringSoon.length}.zip`,
+      );
+      showToast(res.failed ? `已备份 ${res.ok} 个（${res.failed} 个跳过）` : `已打包备份 ${res.ok} 个临期作品`);
+    } catch {
+      showToast('备份打包失败，请稍后重试');
+    } finally {
+      setBackingUpExpiring(false);
+    }
+  };
+
+  const openSaveTemplate = (promptText: string, mediaKind?: string) => {
+    const body = String(promptText || '').trim().slice(0, 2000);
+    if (!body) {
+      showToast('这条作品没有提示词，无法存为模板');
+      return;
+    }
+    const title = body.replace(/\s+/g, ' ').slice(0, 22);
+    setSaveTplDraft({
+      title,
+      body,
+      mediaType: mediaKind === 'video' ? 'video' : 'image',
+    });
+  };
+
+  const submitSaveTemplate = async () => {
+    if (!saveTplDraft || savingTpl) return;
+    const title = saveTplDraft.title.trim();
+    const body = saveTplDraft.body.trim();
+    if (!title || !body) {
+      showToast('请填写模板名称和提示词内容');
+      return;
+    }
+    setSavingTpl(true);
+    try {
+      const res = await fetch('/api/prompts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title, body, mediaType: saveTplDraft.mediaType }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.prompt) throw new Error(data?.error || `HTTP ${res.status}`);
+      setTemplates((prev) => [data.prompt, ...prev]);
+      setSaveTplDraft(null);
+      showToast(`已存入「我的模板」：${title}`);
+    } catch (e) {
+      showToast(`保存模板失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setSavingTpl(false);
+    }
+  };
+
+  const deleteTemplate = async (id: string) => {
+    if (!(await askConfirm('确定删除这个模板吗？'))) return;
+    try {
+      const res = await fetch(`/api/prompts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      setTemplates((prev) => prev.filter((t) => t.id !== id));
+      showToast('已删除模板');
+    } catch (e) {
+      showToast(`删除失败：${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
+  const pinToFavRefs = (url: string, label?: string) => {
+    const res = addFavRef(url, label || '常用底图');
+    setFavRefs(res.list);
+    showToast(res.added ? '已存入「常用底图」，下次点一下直接复用' : '这张图已在常用底图里');
+  };
+
+  const useFavRef = (item: FavRefItem) => {
+    const ok = injectReferenceThumb(item.url);
+    window.dispatchEvent(new CustomEvent('prompt-uploads:change', { detail: { count: 1, slots: ['image_url'] } }));
+    showToast(ok ? `已放入参考图：${item.label || '常用底图'}` : '已写入参考图');
+  };
+
   return (
     <div className="generate-creations-tilegrid" data-generate-creations={type} style={listView ? { gridTemplateColumns: '1fr' } : undefined}>
       <style>{`
@@ -429,7 +540,101 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
         .wp-skel-btn:disabled{opacity:.42;cursor:not-allowed}
         .wp-skel-btn--ghost{background:transparent;border-color:transparent;color:var(--text-secondary)}
         .wp-skel-btn--ghost:hover:not(:disabled){background:var(--bg-card-hover);color:var(--text-primary)}
+        .wp-skel-banner{
+          grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+          padding:9px 12px;border-radius:12px;
+          background:var(--bg-card);border:1px solid var(--border);
+          color:var(--text-primary);font-size:12.5px;
+        }
+        .wp-fav-strip{
+          grid-column:1 / -1;border-radius:12px;padding:9px 12px;
+          background:var(--bg-card);border:1px solid var(--border);
+          display:flex;flex-direction:column;gap:8px;
+        }
+        .wp-fav-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-secondary)}
+        .wp-fav-row{display:flex;align-items:center;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+        .wp-fav-chip{
+          position:relative;flex:0 0 auto;width:54px;height:54px;border-radius:9px;overflow:hidden;
+          border:1px solid var(--border);background:var(--bg-secondary);cursor:pointer;padding:0;
+          transition:transform .14s ease,border-color .14s ease;
+        }
+        .wp-fav-chip:hover{transform:translateY(-1px);border-color:var(--text-secondary)}
+        .wp-fav-chip img{width:100%;height:100%;object-fit:cover;display:block}
+        .wp-fav-chip__x{
+          position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;border:0;padding:0;
+          background:rgba(0,0,0,.72);color:#fff;font-size:11px;line-height:1;cursor:pointer;
+          display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .12s ease;
+        }
+        .wp-fav-chip:hover .wp-fav-chip__x{opacity:1}
       `}</style>
+      {tab === 'creations' && !expiringDismissed && expiringSoon.length > 0 ? (
+        <div className="wp-skel-banner">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--text-secondary)' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
+            </svg>
+            <span>
+              有 <strong style={{ color: 'var(--text-primary)' }}>{expiringSoon.length}</strong> 个作品将在 48 小时内到期自动清理，建议及时下载备份
+            </span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              className="wp-skel-btn"
+              disabled={backingUpExpiring}
+              onClick={() => void backupExpiringZip()}
+            >
+              {backingUpExpiring ? '打包中…' : '一键打包备份'}
+            </button>
+            <button
+              type="button"
+              className="wp-skel-btn wp-skel-btn--ghost"
+              aria-label="关闭提醒"
+              onClick={() => setExpiringDismissed(true)}
+            >
+              ×
+            </button>
+          </span>
+        </div>
+      ) : null}
+      {tab === 'creations' && type !== 'audio' && favRefs.length > 0 ? (
+        <div className="wp-fav-strip">
+          <div className="wp-fav-head">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>常用底图</strong>
+              <span>({favRefs.length}) · 点一下直接放入参考图</span>
+            </span>
+            <button
+              type="button"
+              className="wp-skel-btn wp-skel-btn--ghost"
+              style={{ height: 24, padding: '0 8px', fontSize: 11.5 }}
+              onClick={() => setFavExpanded((v) => !v)}
+            >
+              {favExpanded ? '收起' : '展开'}
+            </button>
+          </div>
+          {favExpanded ? (
+            <div className="wp-fav-row">
+              {favRefs.map((fav) => (
+                <div key={fav.url} className="wp-fav-chip" title={`点击放入参考图：${fav.label}`} onClick={() => useFavRef(fav)}>
+                  <img src={fav.url} alt={fav.label} loading="lazy" />
+                  <button
+                    type="button"
+                    className="wp-fav-chip__x"
+                    aria-label="从常用底图移除"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFavRefs(removeFavRef(fav.url));
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {searchOpen ? (
         <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
           <input
@@ -474,13 +679,26 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                   <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: 'var(--text-secondary, #bbb)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 8, WebkitBoxOrient: 'vertical' }}>
                     {template.body}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => useTemplate(template)}
-                    style={{ marginTop: 'auto', height: 32, borderRadius: 8, border: '1px solid var(--border, #444)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 12 }}
-                  >
-                    使用这个模板
-                  </button>
+                  <div style={{ marginTop: 'auto', display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="wp-skel-btn"
+                      onClick={() => useTemplate(template)}
+                      style={{ flex: 1, justifyContent: 'center' }}
+                    >
+                      使用模板
+                    </button>
+                    <button
+                      type="button"
+                      className="wp-skel-btn wp-skel-btn--ghost"
+                      title="删除这个模板"
+                      aria-label="删除模板"
+                      onClick={() => void deleteTemplate(template.id)}
+                      style={{ padding: '0 8px' }}
+                    >
+                      ×
+                    </button>
+                  </div>
                 </div>
               </div>
               <div className="generate-creation-tile-meta">
@@ -634,7 +852,25 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                               >
                                 去电商
                               </button>
+                              <button
+                                type="button"
+                                className="wp-card-quick-btn"
+                                title="收藏到常用底图，下次一键复用"
+                                onClick={() => pinToFavRefs(media, (item.prompt || '').slice(0, 16) || '常用底图')}
+                              >
+                                收底图
+                              </button>
                             </>
+                          ) : null}
+                          {item.prompt ? (
+                            <button
+                              type="button"
+                              className="wp-card-quick-btn"
+                              title="把这条提示词存为我的模板"
+                              onClick={() => openSaveTemplate(item.prompt || '', isVideo ? 'video' : 'image')}
+                            >
+                              存模板
+                            </button>
                           ) : null}
                         </div>
                       ) : null}
@@ -714,6 +950,71 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                 setTotal((current) => Math.max(0, current - 1));
               }}
             />,
+            document.body,
+          )
+        : null}
+
+      {saveTplDraft && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="存为我的模板"
+              onMouseDown={(e) => { if (e.target === e.currentTarget) setSaveTplDraft(null); }}
+              style={{
+                position: 'fixed', inset: 0, zIndex: 1300, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                padding: 20, background: 'rgba(8, 8, 10, 0.6)', backdropFilter: 'blur(3px)',
+              }}
+            >
+              <div
+                style={{
+                  width: 'min(460px, 92vw)', borderRadius: 14, padding: 18,
+                  background: 'var(--bg-elevated, var(--bg-card))', border: '1px solid var(--border)',
+                  color: 'var(--text-primary)', boxShadow: '0 20px 56px rgba(0,0,0,.35)',
+                  display: 'flex', flexDirection: 'column', gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <strong style={{ fontSize: 15 }}>存为我的模板</strong>
+                  <button type="button" className="wp-skel-btn wp-skel-btn--ghost" style={{ height: 28, padding: '0 8px' }} onClick={() => setSaveTplDraft(null)}>×</button>
+                </div>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  <span>模板名称</span>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={saveTplDraft.title}
+                    onChange={(e) => setSaveTplDraft({ ...saveTplDraft, title: e.target.value })}
+                    placeholder="例如：沃尔玛白底主图提示词"
+                    style={{
+                      height: 36, padding: '0 10px', borderRadius: 8,
+                      border: '1px solid var(--border)', background: 'var(--bg-secondary)',
+                      color: 'var(--text-primary)', fontSize: 13, outline: 'none',
+                    }}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  <span>提示词内容</span>
+                  <textarea
+                    rows={5}
+                    maxLength={2000}
+                    value={saveTplDraft.body}
+                    onChange={(e) => setSaveTplDraft({ ...saveTplDraft, body: e.target.value })}
+                    style={{
+                      padding: '8px 10px', borderRadius: 8, resize: 'vertical',
+                      border: '1px solid var(--border)', background: 'var(--bg-secondary)',
+                      color: 'var(--text-primary)', fontSize: 13, lineHeight: 1.55, outline: 'none',
+                    }}
+                  />
+                </label>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+                  <button type="button" className="wp-skel-btn wp-skel-btn--ghost" onClick={() => setSaveTplDraft(null)}>取消</button>
+                  <button type="button" className="wp-skel-btn" disabled={savingTpl} onClick={() => void submitSaveTemplate()}>
+                    {savingTpl ? '保存中…' : '保存模板'}
+                  </button>
+                </div>
+              </div>
+            </div>,
             document.body,
           )
         : null}

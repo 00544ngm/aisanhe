@@ -85,6 +85,12 @@ export function createContentRouter({
     send(res, 201, { prompt: { id, title, body, tags, mediaType, likes: 0, uses: 0, official: false } });
   });
 
+  r.delete('/prompts/:id', requireAuth, async (req, res) => {
+    const ret = await q('DELETE FROM prompts WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!ret.rowCount) return err(res, 404, '模板不存在或无权限删除');
+    send(res, 200, { ok: true, id: req.params.id });
+  });
+
   r.post('/prompts/:id/like', requireAuth, async (req, res) => {
     const p = (await q('SELECT id, likes FROM prompts WHERE id = $1', [req.params.id])).rows[0];
     if (!p) return err(res, 404, '未找到');
