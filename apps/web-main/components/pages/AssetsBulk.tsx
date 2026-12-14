@@ -162,16 +162,20 @@ export function AssetsBulk() {
       style={{
         position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)',
         zIndex: 1500, display: 'flex', alignItems: 'center', gap: 12,
-        padding: '10px 16px', borderRadius: 14,
-        background: 'var(--bg-elevated, #1b222c)', border: '1px solid var(--border-subtle, #2a3340)',
-        boxShadow: '0 12px 32px rgba(0,0,0,0.45)', fontSize: 13,
+        padding: '8px 10px 8px 14px', borderRadius: 12,
+        background: 'var(--bg-elevated, var(--bg-card))', border: '1px solid var(--border)',
+        color: 'var(--text-primary)',
+        boxShadow: '0 12px 32px rgba(0,0,0,0.22)', fontSize: 12.5,
       }}
     >
-      <span style={{ color: 'var(--text-secondary,#c9d1d9)' }}>已选 {selected.length} 项</span>
+      <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+        已选 <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selected.length}</strong> 项
+      </span>
+      <span style={{ width: 1, height: 16, background: 'var(--border)' }} aria-hidden="true" />
       <button
         type="button"
         onClick={selectAll}
-        style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid var(--border-subtle,#2a3340)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 12.5 }}
+        style={{ height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: 12, fontWeight: 500 }}
       >
         {allSelected ? '取消全选' : `全选（${visible}）`}
       </button>
@@ -179,7 +183,7 @@ export function AssetsBulk() {
         type="button"
         onClick={downloadAll}
         disabled={!selected.length}
-        style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid var(--border-subtle,#2a3340)', background: 'transparent', color: 'inherit', cursor: selected.length ? 'pointer' : 'not-allowed', opacity: selected.length ? 1 : 0.5, fontSize: 12.5 }}
+        style={{ height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', cursor: selected.length ? 'pointer' : 'not-allowed', opacity: selected.length ? 1 : 0.42, fontSize: 12, fontWeight: 500 }}
       >
         下载
       </button>
@@ -187,7 +191,7 @@ export function AssetsBulk() {
         type="button"
         onClick={() => void removeAll()}
         disabled={!selected.length || busy}
-        style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid #7a2e2e', background: 'transparent', color: '#ff8787', cursor: selected.length ? 'pointer' : 'not-allowed', opacity: selected.length && !busy ? 1 : 0.5, fontSize: 12.5 }}
+        style={{ height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', cursor: selected.length ? 'pointer' : 'not-allowed', opacity: selected.length && !busy ? 1 : 0.42, fontSize: 12, fontWeight: 500 }}
       >
         {busy ? '删除中…' : '删除'}
       </button>
@@ -197,9 +201,9 @@ export function AssetsBulk() {
           setActive(false);
           setSelected([]);
         }}
-        style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid var(--border-subtle,#2a3340)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 12.5 }}
+        style={{ height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid transparent', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 12, fontWeight: 500 }}
       >
-        退出
+        取消
       </button>
     </div>
   );

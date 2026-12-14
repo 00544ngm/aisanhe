@@ -2066,7 +2066,7 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
               nodes={rfNodes}
               edges={rfEdges}
               style={{
-                background: '#0b0e12',
+                background: 'var(--bg-primary, #0b0e12)',
               } as React.CSSProperties}
               onNodesChange={(c) => {
                 onNodesChange(c);
@@ -2269,10 +2269,10 @@ function CanvasEditorInner({ spaceId, nodes: initialNodes, edges: initialEdges, 
                 zoomable
                 position="bottom-left"
                 style={{
-                  background: 'rgba(18,22,28,.88)',
-                  border: '1px solid #2a3340',
+                  background: 'var(--bg-card, rgba(18,22,28,.88))',
+                  border: '1px solid var(--border, #2a3340)',
                 }}
-                maskColor="rgba(0,0,0,.55)"
+                maskColor="rgba(128,128,128,.16)"
                 nodeColor={(n) => {
                   const k = String(((n.data || {}) as unknown as NodeData).kind || 'image');
                   return metaOf(k).color;

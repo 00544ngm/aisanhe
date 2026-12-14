@@ -319,25 +319,33 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                         onClick={() => onFeedback(tile, 'up')}
                         title="点赞（好用，可写备注或贴截图）"
                         style={{
-                          padding: '0 4px',
-                          color: feedbackMap?.[keyOf(tile)] === 'up' ? '#009a29' : undefined,
-                          opacity: feedbackMap?.[keyOf(tile)] === 'up' ? 1 : 0.72,
+                          padding: '0 5px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          color: feedbackMap?.[keyOf(tile)] === 'up' ? 'var(--text-primary)' : undefined,
+                          opacity: feedbackMap?.[keyOf(tile)] === 'up' ? 1 : 0.68,
                         }}
                       >
-                        👍
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill={feedbackMap?.[keyOf(tile)] === 'up' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+                        </svg>
                       </button>
                       <button
                         type="button"
                         className="ec-ghost"
                         onClick={() => onFeedback(tile, 'down')}
-                        title="点踩（有问题，可写原因或 Ctrl+V 贴截图）"
+                        title="反馈问题（可写原因或 Ctrl+V 贴截图）"
                         style={{
-                          padding: '0 4px',
-                          color: feedbackMap?.[keyOf(tile)] === 'down' ? '#e53935' : undefined,
-                          opacity: feedbackMap?.[keyOf(tile)] === 'down' ? 1 : 0.72,
+                          padding: '0 5px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          color: feedbackMap?.[keyOf(tile)] === 'down' ? 'var(--text-primary)' : undefined,
+                          opacity: feedbackMap?.[keyOf(tile)] === 'down' ? 1 : 0.68,
                         }}
                       >
-                        👎
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill={feedbackMap?.[keyOf(tile)] === 'down' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M17 14V2" /><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+                        </svg>
                       </button>
                     </>
                   ) : null}

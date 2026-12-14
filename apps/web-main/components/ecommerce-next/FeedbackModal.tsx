@@ -161,32 +161,44 @@ export function FeedbackModal({
                 type="button"
                 onClick={() => { setRating('up'); setSelectedTags([]); }}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
                   border: 0,
-                  padding: '4px 10px',
+                  padding: '5px 11px',
                   fontSize: 12,
                   cursor: 'pointer',
-                  background: rating === 'up' ? 'rgba(0, 154, 41, 0.18)' : 'transparent',
-                  color: rating === 'up' ? '#22c55e' : 'var(--text-secondary, #9aa6b2)',
+                  background: rating === 'up' ? 'var(--bg-card-hover, rgba(128,128,128,0.14))' : 'transparent',
+                  color: rating === 'up' ? 'var(--text-primary)' : 'var(--text-secondary)',
                   fontWeight: rating === 'up' ? 600 : 400,
                 }}
               >
-                👍 好用
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+                </svg>
+                好用
               </button>
               <button
                 type="button"
                 onClick={() => { setRating('down'); setSelectedTags([]); }}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
                   border: 0,
-                  borderLeft: '1px solid var(--border, #2a3340)',
-                  padding: '4px 10px',
+                  borderLeft: '1px solid var(--border)',
+                  padding: '5px 11px',
                   fontSize: 12,
                   cursor: 'pointer',
-                  background: rating === 'down' ? 'rgba(239, 68, 68, 0.18)' : 'transparent',
-                  color: rating === 'down' ? '#f87171' : 'var(--text-secondary, #9aa6b2)',
+                  background: rating === 'down' ? 'var(--bg-card-hover, rgba(128,128,128,0.14))' : 'transparent',
+                  color: rating === 'down' ? 'var(--text-primary)' : 'var(--text-secondary)',
                   fontWeight: rating === 'down' ? 600 : 400,
                 }}
               >
-                👎 有问题
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M17 14V2" /><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+                </svg>
+                有问题
               </button>
             </div>
           </div>
@@ -479,9 +491,9 @@ export function FeedbackModal({
               height: 34,
               padding: '0 18px',
               borderRadius: 8,
-              border: 0,
-              background: rating === 'up' ? '#16a34a' : 'var(--accent-pink, #ff2f92)',
-              color: '#fff',
+              border: '1px solid var(--text-primary)',
+              background: 'var(--text-primary)',
+              color: 'var(--bg-card)',
               fontSize: 13,
               fontWeight: 600,
               cursor: busy ? 'not-allowed' : 'pointer',
