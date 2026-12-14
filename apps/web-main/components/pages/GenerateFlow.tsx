@@ -308,14 +308,67 @@ export function GenerateFlow({
       return el;
     };
 
+    const ensureFxStyle = () => {
+      if (document.getElementById('wp-gen-fx-style')) return;
+      const st = document.createElement('style');
+      st.id = 'wp-gen-fx-style';
+      st.textContent = `
+        @keyframes wpGenAurora{
+          0%{transform:translate3d(-8%,-6%,0) scale(1)}
+          50%{transform:translate3d(8%,6%,0) scale(1.12)}
+          100%{transform:translate3d(-8%,-6%,0) scale(1)}
+        }
+        @keyframes wpGenScan{
+          0%{transform:translateY(-100%);opacity:0}
+          15%{opacity:.85}
+          85%{opacity:.85}
+          100%{transform:translateY(420%);opacity:0}
+        }
+        @keyframes wpGenReveal{
+          0%{opacity:.22;filter:blur(12px) saturate(1.08);transform:scale(1.045)}
+          100%{opacity:1;filter:blur(0) saturate(1);transform:scale(1)}
+        }
+        .wp-gen-aurora{
+          position:absolute;inset:-24%;pointer-events:none;z-index:0;
+          background:
+            radial-gradient(circle at 28% 28%, color-mix(in srgb, var(--accent-pink,#ff58ae) 22%, transparent), transparent 56%),
+            radial-gradient(circle at 74% 72%, rgba(57,213,255,.16), transparent 58%);
+          filter:blur(22px);
+          animation:wpGenAurora 6.5s ease-in-out infinite;
+        }
+        .wp-gen-scanline{
+          position:absolute;left:0;right:0;top:0;height:28%;pointer-events:none;z-index:1;
+          background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent-pink,#ff58ae) 14%, transparent) 55%, color-mix(in srgb, var(--accent-pink,#ff58ae) 36%, transparent) 96%, transparent);
+          animation:wpGenScan 2.8s cubic-bezier(.4,0,.2,1) infinite;
+        }
+        .generate-active-badge.is-failed .wp-gen-aurora,
+        .generate-active-badge.is-failed .wp-gen-scanline{display:none}
+        .generate-active-badge > .generate-active-label,
+        .generate-active-badge > .generate-active-track,
+        .generate-active-badge > .generate-active-pct,
+        .generate-active-badge > .generate-active-err{position:relative;z-index:2}
+        .wp-gen-reveal{animation:wpGenReveal .65s cubic-bezier(.16,1,.3,1) both}
+      `;
+      document.head.appendChild(st);
+    };
+
+    const stageLabel = (base: string, pct?: number) => {
+      if (base !== '生成中' || typeof pct !== 'number' || pct <= 0) return base;
+      if (pct < 22) return '理解提示词';
+      if (pct < 58) return '构图渲染中';
+      if (pct < 86) return '细节精修中';
+      return '即将呈现';
+    };
+
     const setPhase = (el: HTMLElement, text: string, pct?: number) => {
+      ensureFxStyle();
       const slot = el.querySelector<HTMLElement>('[data-slot="media"]');
       if (!slot) return;
       const existing = slot.querySelector<HTMLElement>('[data-slot="status"]');
       const badge = existing ?? document.createElement('div');
       badge.dataset.slot = 'status';
       badge.className = 'generate-active-badge';
-      badge.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-secondary,#9aa6b2);font-size:13px;';
+      badge.style.cssText = 'position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-secondary,#9aa6b2);font-size:13px;';
       const indeterminate = typeof pct !== 'number' || pct <= 0;
       /* 已用时：第一次进 setPhase 就记下起点，之后每 220ms 更新时重算。
          用户要看到"跑了多久 + 到哪了"，而不是只有一个光秃秃的百分比。 */
@@ -324,7 +377,9 @@ export function GenerateFlow({
       const pctText = indeterminate
         ? `${elapsedSec}s · 准备中`
         : `${elapsedSec}s · ${Math.round(pct)}%`;
-      badge.innerHTML = `<span class="generate-active-label">${text}<i></i><i></i><i></i></span>`
+      badge.innerHTML = `<span class="wp-gen-aurora" aria-hidden="true"></span>`
+        + `<span class="wp-gen-scanline" aria-hidden="true"></span>`
+        + `<span class="generate-active-label">${stageLabel(text, pct)}<i></i><i></i><i></i></span>`
         + `<span class="generate-active-track${indeterminate ? ' is-indeterminate' : ''}"><span class="generate-active-fill" style="width:${indeterminate ? 40 : Math.min(100, pct)}%"></span></span>`
         + `<span class="generate-active-pct" style="font-variant-numeric:tabular-nums">${pctText}</span>`;
       if (!existing) slot.appendChild(badge);
@@ -456,6 +511,7 @@ export function GenerateFlow({
         v.loop = true;
         v.autoplay = true;
         v.playsInline = true;
+        v.className = 'wp-gen-reveal';
         v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
         slot.appendChild(v);
       } else if (isAudio) {
@@ -468,6 +524,7 @@ export function GenerateFlow({
         const img = document.createElement('img');
         img.src = url;
         img.alt = '';
+        img.className = 'wp-gen-reveal';
         img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
         slot.appendChild(img);
       }

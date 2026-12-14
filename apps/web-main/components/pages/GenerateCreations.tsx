@@ -566,6 +566,56 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
           display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .12s ease;
         }
         .wp-fav-chip:hover .wp-fav-chip__x{opacity:1}
+        /* 第三块：卡片质感微交互 + 结构化失败卡片（全主题自适应骨架风） */
+        .generate-creations-tilegrid .generate-creation-card{
+          border:1px solid var(--border-subtle, var(--border));
+          transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,border-color .22s ease;
+        }
+        .generate-creations-tilegrid .generate-creation-tile:hover .generate-creation-card{
+          transform:translateY(-2px);
+          border-color:var(--border);
+          box-shadow:0 10px 26px rgba(0,0,0,.16);
+        }
+        .generate-creations-tilegrid .generate-creation-card img{
+          transition:transform .35s cubic-bezier(.2,.8,.2,1);
+        }
+        .generate-creations-tilegrid .generate-creation-tile:hover .generate-creation-card img{
+          transform:scale(1.025);
+        }
+        .wp-fail-card{
+          position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+          padding:36px 12px 12px;
+          background-color:var(--bg-card);
+          background-image:radial-gradient(var(--border-subtle, rgba(128,128,128,.16)) 1px, transparent 1px);
+          background-size:14px 14px;
+          color:var(--text-primary);
+        }
+        .wp-fail-head{
+          display:flex;align-items:center;justify-content:space-between;gap:6px;
+          padding-bottom:8px;border-bottom:1px solid var(--border-subtle, var(--border));
+          font-size:11.5px;
+        }
+        .wp-fail-badge{
+          display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--text-primary);
+        }
+        .wp-fail-dot{width:6px;height:6px;border-radius:50%;background:#ef4444;flex-shrink:0}
+        .wp-fail-refund{
+          font-size:10.5px;padding:2px 6px;border-radius:6px;
+          background:var(--bg-secondary);border:1px solid var(--border);color:var(--text-secondary);
+        }
+        .wp-fail-reason{
+          margin:auto 0;padding:8px 0;font-size:12px;line-height:1.55;color:var(--text-secondary);
+          text-align:center;word-break:break-word;
+          display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;
+        }
+        .wp-fail-foot{
+          display:flex;flex-direction:column;gap:6px;padding-top:8px;
+          border-top:1px solid var(--border-subtle, var(--border));
+        }
+        .wp-fail-meta{
+          display:flex;justify-content:space-between;gap:6px;font-size:10.5px;color:var(--text-muted, var(--text-secondary));
+          white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+        }
       `}</style>
       {tab === 'creations' && !expiringDismissed && expiringSoon.length > 0 ? (
         <div className="wp-skel-banner">
@@ -780,9 +830,44 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                                 视频 → <video> + #t=0.1（首帧当封面） */}
                           <MediaThumb src={media} kind={isVideo ? 'video' : 'image'} hoverPlay={false} />
                         </div>
+                      ) : item.status === 'failed' ? (
+                        <div className="wp-fail-card" onClick={(e) => e.stopPropagation()}>
+                          <div className="wp-fail-head">
+                            <span className="wp-fail-badge">
+                              <span className="wp-fail-dot" aria-hidden="true" />
+                              生成失败
+                            </span>
+                            <span className="wp-fail-refund">已退积分</span>
+                          </div>
+                          <div className="wp-fail-reason" title={errorText(item.error)}>
+                            {errorText(item.error)}
+                          </div>
+                          <div className="wp-fail-foot">
+                            <div className="wp-fail-meta">
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{modelLabel(item.model) || '未知模型'}</span>
+                              <span>{item.ratio || '1:1'}</span>
+                            </div>
+                            {!selecting ? (
+                              <button
+                                type="button"
+                                className="wp-skel-btn"
+                                style={{ width: '100%', justifyContent: 'center', height: 28, fontSize: 11.5 }}
+                                onClick={() => reuseIntoWorkspace({
+                                  imageUrl: item.referenceUrls?.[0] ?? null,
+                                  prompt: item.prompt || '',
+                                  model: item.model || '',
+                                  ratio: item.ratio || '',
+                                  quality: item.quality || '',
+                                }, 'original')}
+                              >
+                                填入参数重试
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
                       ) : (
                         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, textAlign: 'center', fontSize: 12, color: 'var(--text-muted, #999)', background: 'var(--overlay-6)' }}>
-                          {item.status === 'failed' ? errorText(item.error) : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
+                          {item.status === 'processing' ? '生成中…' : '暂无结果文件'}
                         </div>
                       )}
                       {isVideo ? (
