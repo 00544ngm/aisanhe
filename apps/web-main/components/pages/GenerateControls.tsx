@@ -1,6 +1,7 @@
 'use client';
 
 import { showToast } from '@/components/app/Toast';
+import { consumeMediaHandoff } from '@/lib/media-handoff';
 import * as React from 'react';
 import { buildInputs, pickModel, type CatalogModel } from './GenerateFlow';
 
@@ -21,15 +22,121 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
     const initial = pickModel(models, activeTab(), want);
     if (!initial) return;
 
+    const tabKind = () => {
+      const tab = activeTab();
+      return /音频|audio/i.test(tab) ? 'audio' : /图片|图像|image/i.test(tab) ? 'image' : 'video';
+    };
+    const prefsKey = () => `wangpai.generate.prefs.${tabKind()}`;
+
     const state: ControlState = { modelId: initial.id, inputs: {}, count: 1 };
     const resetInputs = (model: CatalogModel) => {
       const { prompt: _prompt, ...inputs } = buildInputs(model, '');
       state.inputs = inputs;
     };
     resetInputs(initial);
+
+    // 恢复上次记住的模型 / 比例 / 画质 / 数量（仅在未指定 tool/intent 且模型仍在当前 tab 下时生效）
+    if (!want) {
+      try {
+        const raw = localStorage.getItem(prefsKey());
+        if (raw) {
+          const saved = JSON.parse(raw) as Partial<ControlState>;
+          const tabModels = models.filter((model) => {
+            const manual = (model as { category?: string | null }).category;
+            if (manual === 'hidden') return false;
+            if (manual) return manual === tabKind();
+            const caps = (model.capabilities || []).join(' ').toLowerCase();
+            const mk = /audio|music|voice|speech|tts/.test(caps) ? 'audio' : /video/.test(caps) ? 'video' : 'image';
+            return mk === tabKind();
+          });
+          const hit = saved.modelId ? tabModels.find((m) => m.id === saved.modelId) : null;
+          if (hit) {
+            state.modelId = hit.id;
+            resetInputs(hit);
+          }
+          if (saved.inputs && typeof saved.inputs === 'object') {
+            for (const [k, v] of Object.entries(saved.inputs)) {
+              if (k in state.inputs && v !== undefined && v !== null && v !== '') {
+                state.inputs[k] = v;
+              }
+            }
+          }
+          if (typeof saved.count === 'number' && saved.count >= 1 && saved.count <= 4) {
+            state.count = Math.round(saved.count);
+          }
+        }
+      } catch {
+        /* 隐私模式或旧格式忽略 */
+      }
+    }
     window.__generateControls = state;
 
-    const emit = () => document.dispatchEvent(new Event('generate:controls-change'));
+    const emit = () => {
+      try {
+        localStorage.setItem(prefsKey(), JSON.stringify({
+          modelId: state.modelId,
+          inputs: state.inputs,
+          count: state.count,
+        }));
+      } catch { /* ignore */ }
+      document.dispatchEvent(new Event('generate:controls-change'));
+    };
+
+    // 接收跨模块流转素材（例如从图像生成页点「图生视频」跳过来的参考图）
+    const handoffKind = tabKind();
+    if (handoffKind === 'video' || handoffKind === 'image') {
+      const handoff = consumeMediaHandoff(handoffKind);
+      if (handoff?.url) {
+        window.setTimeout(() => {
+          const w = window as unknown as { __referenceInputs?: Record<string, string>; __referenceUrls?: string[] };
+          w.__referenceInputs = w.__referenceInputs || {};
+          w.__referenceInputs.image_url = handoff.url;
+          w.__referenceUrls = w.__referenceUrls || [];
+          if (!w.__referenceUrls.includes(handoff.url)) w.__referenceUrls.push(handoff.url);
+
+          const tile = document.querySelector<HTMLElement>('[data-ref-slot-kind^="image_url"]');
+          const host = tile?.querySelector<HTMLElement>('label');
+          if (host) {
+            host.querySelectorAll('[data-ref-thumb]').forEach((n) => n.remove());
+            const icon = host.querySelector('svg');
+            if (icon) (icon as SVGElement).style.display = 'none';
+            host.style.position = 'relative';
+            const wrap = document.createElement('div');
+            wrap.dataset.refThumb = handoff.url;
+            wrap.style.cssText = 'position:absolute;inset:0;border-radius:8px;overflow:hidden;background:#f3f4f6';
+            const img = document.createElement('img');
+            img.src = handoff.url;
+            img.alt = '参考图';
+            img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+            wrap.appendChild(img);
+            const x = document.createElement('button');
+            x.type = 'button';
+            x.textContent = '×';
+            x.style.cssText = 'position:absolute!important;top:3px!important;right:3px!important;width:16px!important;height:16px!important;min-height:0!important;border:none!important;border-radius:50%!important;background:rgba(17,17,17,.6)!important;color:#fff!important;font-size:11px!important;line-height:16px!important;padding:0!important;cursor:pointer!important;display:flex!important;align-items:center!important;justify-content:center!important';
+            x.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              wrap.remove();
+              if (icon) (icon as SVGElement).style.display = '';
+              if (w.__referenceInputs) delete w.__referenceInputs.image_url;
+              window.dispatchEvent(new CustomEvent('prompt-uploads:change', { detail: { count: 0, slots: [] } }));
+            });
+            wrap.appendChild(x);
+            host.appendChild(wrap);
+          }
+          if (handoff.prompt) {
+            const ta = document.querySelector<HTMLElement>('.generate-prompt-textarea');
+            if (ta) {
+              ta.textContent = handoff.prompt;
+              ta.classList.remove('rich-empty');
+              ta.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          }
+          window.dispatchEvent(new CustomEvent('prompt-uploads:change', { detail: { count: 1, slots: ['image_url'] } }));
+          showToast(handoffKind === 'video' ? '已自动带入参考图，可直接生成视频' : '已自动带入参考图');
+        }, 180);
+      }
+    }
     const currentModel = () => models.find((model) => model.id === state.modelId) || initial;
     const modelsForTab = () => {
       const tab = activeTab();

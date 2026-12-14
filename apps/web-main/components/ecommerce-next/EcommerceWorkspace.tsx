@@ -22,6 +22,7 @@ import {
 } from './api';
 import { Canvas } from './Canvas';
 import { buildComboPrompt, type ComboAnalysis, type ComboScale, type ComboStyle } from './comboPrompt';
+import { consumeMediaHandoff } from '@/lib/media-handoff';
 import { ExtraFields, ModelPicker, ParamsCard, PromptCard, ReferenceCard, Section, SubmitBar } from './Panels';
 import type { ExtraFieldDef } from './Panels';
 import { Dropdown } from './Dropdown';
@@ -266,6 +267,23 @@ export default function EcommerceWorkspace() {
   const [size, setSize] = React.useState('1024x1024');
   const [quality, setQuality] = React.useState('high');
   const [refs, setRefs] = React.useState<string[]>([]);
+  React.useEffect(() => {
+    const handoff = consumeMediaHandoff('ecommerce');
+    if (!handoff?.url) return;
+    let alive = true;
+    (async () => {
+      try {
+        const dataUrl = await urlToDataUrl(handoff.url).catch(() => handoff.url);
+        if (!alive) return;
+        setRefs([dataUrl]);
+        if (handoff.prompt) setPrompt(handoff.prompt);
+        setToast('已从作品带入参考图，可直接修图/生图');
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
   // 组合场景：A 主品图 + B 辅品图，支持前置视觉主体识别（防变形、自动去商标Logo）+ 沃尔玛模式预设
   const [comboA, setComboA] = React.useState<string[]>([]);
   const [comboB, setComboB] = React.useState<string[]>([]);

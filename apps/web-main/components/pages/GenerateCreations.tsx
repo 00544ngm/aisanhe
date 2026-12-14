@@ -19,6 +19,8 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { askConfirm } from '@/lib/dialog';
 import { showToast } from '@/components/app/Toast';
+import { handoffMedia } from '@/lib/media-handoff';
+import { downloadFilesAsZip } from '@/lib/zip-download';
 
 export type CreationsType = 'image' | 'video' | 'audio';
 
@@ -98,6 +100,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
   const [query, setQuery] = React.useState('');
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [downloadingZip, setDownloadingZip] = React.useState(false);
   const [preview, setPreview] = React.useState<Gen | null>(null);
   /* 媒体加载失败的卡片：视频偶发拿不到（签名过期、Range 失败、上游还在落盘），
      原来直接显示浏览器的破图图标，看起来像"生成失败"。这里兜一层，给出可点的提示。 */
@@ -354,8 +357,54 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
             ? '还没有收藏的作品。'
             : '还没有作品，先在左侧生成一张吧。';
 
+  const downloadSelectedZip = async () => {
+    if (!selected.length || downloadingZip) return;
+    const picked = items.filter((g) => selected.includes(g.id) && (g.resultUrl || g.thumbUrl));
+    if (!picked.length) {
+      showToast('所选条目没有可下载的成品文件');
+      return;
+    }
+    setDownloadingZip(true);
+    try {
+      showToast(`正在打包 ${picked.length} 个作品…`);
+      const res = await downloadFilesAsZip(
+        picked.map((g, idx) => ({
+          url: String(g.resultUrl || g.thumbUrl || ''),
+          baseName: `${idx + 1}_${(g.prompt || g.id).slice(0, 24)}`,
+        })),
+        `sanhe-${type}-${picked.length}files.zip`,
+      );
+      showToast(res.failed ? `已打包 ${res.ok} 个（${res.failed} 个跳过）` : `已打包下载 ${res.ok} 个作品`);
+    } catch {
+      showToast('打包下载失败，请稍后重试');
+    } finally {
+      setDownloadingZip(false);
+    }
+  };
+
   return (
     <div className="generate-creations-tilegrid" data-generate-creations={type} style={listView ? { gridTemplateColumns: '1fr' } : undefined}>
+      <style>{`
+        .wp-card-quick-bar{
+          position:absolute;left:6px;right:6px;bottom:6px;z-index:4;
+          display:flex;flex-wrap:wrap;gap:4px;justify-content:center;
+          padding:5px;border-radius:10px;
+          background:rgba(15,18,24,.78);backdrop-filter:blur(8px);
+          border:1px solid rgba(255,255,255,.12);
+          opacity:0;transform:translateY(4px);pointer-events:none;
+          transition:opacity .16s ease,transform .16s ease;
+        }
+        .generate-creation-card:hover .wp-card-quick-bar,
+        .generate-creation-card:focus-within .wp-card-quick-bar{
+          opacity:1;transform:translateY(0);pointer-events:auto;
+        }
+        .wp-card-quick-btn{
+          border:0;border-radius:7px;padding:4px 7px;font-size:11px;line-height:1.2;
+          background:rgba(255,255,255,.1);color:#f3f4f6;cursor:pointer;white-space:nowrap;
+          transition:background .14s ease,color .14s ease;
+        }
+        .wp-card-quick-btn:hover{background:var(--accent-pink,#ff58ae);color:#fff}
+      `}</style>
       {searchOpen ? (
         <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
           <input
@@ -512,6 +561,58 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                           </svg>
                         </a>
                       ) : null}
+                      {media && !selecting && !isAudio ? (
+                        <div className="wp-card-quick-bar" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            className="wp-card-quick-btn"
+                            title="填入原提示词和参考图"
+                            onClick={() => reuseIntoWorkspace({
+                              imageUrl: item.referenceUrls?.[0] || media,
+                              prompt: item.prompt || '',
+                              model: item.model || '',
+                              ratio: item.ratio || '',
+                              quality: item.quality || '',
+                            }, 'original')}
+                          >
+                            复用
+                          </button>
+                          <button
+                            type="button"
+                            className="wp-card-quick-btn"
+                            title="直接把这张成品设为参考图"
+                            onClick={() => reuseIntoWorkspace({
+                              imageUrl: media,
+                              prompt: item.prompt || '',
+                              model: item.model || '',
+                              ratio: item.ratio || '',
+                              quality: item.quality || '',
+                            }, 'result')}
+                          >
+                            当参考
+                          </button>
+                          {!isVideo ? (
+                            <>
+                              <button
+                                type="button"
+                                className="wp-card-quick-btn"
+                                title="带这张图一键去图生视频"
+                                onClick={() => handoffMedia('video', media, item.prompt || '')}
+                              >
+                                图生视频
+                              </button>
+                              <button
+                                type="button"
+                                className="wp-card-quick-btn"
+                                title="带这张图一键去电商工作台修图"
+                                onClick={() => handoffMedia('ecommerce', media, item.prompt || '')}
+                              >
+                                去电商
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {selecting ? (
                         <span style={{ position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: '50%', border: '1px solid #fff', background: isSelected ? 'var(--accent-pink, #ff58ae)' : 'rgba(0,0,0,.35)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
                           {isSelected ? '✓' : ''}
@@ -562,6 +663,23 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
           }}
         >
           <span>已选 {selected.length} 项</span>
+          <button
+            type="button"
+            disabled={!selected.length || downloadingZip}
+            onClick={() => void downloadSelectedZip()}
+            style={{
+              padding: '5px 12px',
+              border: '1px solid var(--accent-pink, #ff58ae)',
+              borderRadius: 7,
+              background: 'color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, transparent)',
+              color: 'var(--accent-pink, #ff58ae)',
+              fontWeight: 600,
+              cursor: selected.length && !downloadingZip ? 'pointer' : 'not-allowed',
+              opacity: selected.length ? 1 : 0.5,
+            }}
+          >
+            {downloadingZip ? '打包中…' : '打包下载 ZIP'}
+          </button>
           <button
             type="button"
             disabled={!selected.length || deleting}
