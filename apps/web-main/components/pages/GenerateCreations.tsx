@@ -22,6 +22,7 @@ import { showToast } from '@/components/app/Toast';
 import { handoffMedia } from '@/lib/media-handoff';
 import { downloadFilesAsZip } from '@/lib/zip-download';
 import { addFavRef, loadFavRefs, removeFavRef, type FavRefItem } from '@/lib/fav-refs';
+import { FeedbackModal } from '@/components/ecommerce-next/FeedbackModal';
 
 export type CreationsType = 'image' | 'video' | 'audio';
 
@@ -109,6 +110,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
   const [backingUpExpiring, setBackingUpExpiring] = React.useState(false);
   const [saveTplDraft, setSaveTplDraft] = React.useState<{ title: string; body: string; mediaType: 'image' | 'video' } | null>(null);
   const [savingTpl, setSavingTpl] = React.useState(false);
+  const [feedbackDraft, setFeedbackDraft] = React.useState<{ item: Gen; rating: 'up' | 'down' } | null>(null);
 
   React.useEffect(() => {
     setFavRefs(loadFavRefs());
@@ -848,20 +850,31 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                               <span>{item.ratio || '1:1'}</span>
                             </div>
                             {!selecting ? (
-                              <button
-                                type="button"
-                                className="wp-skel-btn"
-                                style={{ width: '100%', justifyContent: 'center', height: 28, fontSize: 11.5 }}
-                                onClick={() => reuseIntoWorkspace({
-                                  imageUrl: item.referenceUrls?.[0] ?? null,
-                                  prompt: item.prompt || '',
-                                  model: item.model || '',
-                                  ratio: item.ratio || '',
-                                  quality: item.quality || '',
-                                }, 'original')}
-                              >
-                                填入参数重试
-                              </button>
+                              <div style={{ display: 'flex', gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className="wp-skel-btn"
+                                  style={{ flex: 1, justifyContent: 'center', height: 28, fontSize: 11.5 }}
+                                  onClick={() => reuseIntoWorkspace({
+                                    imageUrl: item.referenceUrls?.[0] ?? null,
+                                    prompt: item.prompt || '',
+                                    model: item.model || '',
+                                    ratio: item.ratio || '',
+                                    quality: item.quality || '',
+                                  }, 'original')}
+                                >
+                                  填入重试
+                                </button>
+                                <button
+                                  type="button"
+                                  className="wp-skel-btn wp-skel-btn--ghost"
+                                  title="反馈这个失败任务给管理员排查"
+                                  style={{ height: 28, padding: '0 8px', fontSize: 11.5 }}
+                                  onClick={() => setFeedbackDraft({ item, rating: 'down' })}
+                                >
+                                  反馈
+                                </button>
+                              </div>
                             ) : null}
                           </div>
                         </div>
@@ -1033,6 +1046,31 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
               onDeleted={(id) => {
                 setItems((current) => current.filter((g) => g.id !== id));
                 setTotal((current) => Math.max(0, current - 1));
+              }}
+              onSaveTemplate={(promptText, mediaKind) => openSaveTemplate(promptText, mediaKind)}
+              onFeedback={(targetItem, rating) => setFeedbackDraft({ item: targetItem, rating })}
+            />,
+            document.body,
+          )
+        : null}
+
+      {feedbackDraft && typeof document !== 'undefined'
+        ? createPortal(
+            <FeedbackModal
+              tile={{
+                id: feedbackDraft.item.id,
+                url: feedbackDraft.item.resultUrl || feedbackDraft.item.thumbUrl || '',
+                prompt: feedbackDraft.item.prompt || '',
+                model: feedbackDraft.item.model || '',
+                status: feedbackDraft.item.status === 'failed' ? 'failed' : 'done',
+                error: feedbackDraft.item.error || undefined,
+                kind: String(feedbackDraft.item.type) === 'video' ? 'video' : 'image',
+              }}
+              initialRating={feedbackDraft.rating}
+              onClose={() => setFeedbackDraft(null)}
+              onSubmitted={() => {
+                setFeedbackDraft(null);
+                showToast('感谢反馈，已附带完整参数记录到后台');
               }}
             />,
             document.body,
@@ -1229,7 +1267,19 @@ function reuseIntoWorkspace(
   target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
-function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => void; onDeleted?: (id: string) => void }) {
+function PreviewLayer({
+  item,
+  onClose,
+  onDeleted,
+  onSaveTemplate,
+  onFeedback,
+}: {
+  item: Gen;
+  onClose: () => void;
+  onDeleted?: (id: string) => void;
+  onSaveTemplate?: (promptText: string, mediaKind?: string) => void;
+  onFeedback?: (item: Gen, rating: 'up' | 'down') => void;
+}) {
   const modelLabel = useModelLabel();
   const media = item.resultUrl || item.thumbUrl || '';
   const isVideo = String(item.type) === 'video' || /\.(mp4|webm|mov)$/i.test(media);
@@ -1272,6 +1322,33 @@ function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => 
     };
   }, [onClose]);
 
+  const copyPrompt = async () => {
+    if (!item.prompt) return;
+    try {
+      await navigator.clipboard.writeText(item.prompt);
+      showToast('已复制提示词');
+    } catch {
+      showToast('复制失败');
+    }
+  };
+
+  const skelBtn: React.CSSProperties = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 34,
+    padding: '0 10px',
+    borderRadius: 9,
+    fontSize: 12.5,
+    fontWeight: 500,
+    color: 'var(--text-primary)',
+    background: 'var(--bg-secondary)',
+    border: '1px solid var(--border)',
+    cursor: 'pointer',
+    textDecoration: 'none',
+  };
+
   return (
     <div
       role="dialog"
@@ -1288,122 +1365,247 @@ function PreviewLayer({ item, onClose, onDeleted }: { item: Gen; onClose: () => 
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 28,
-        background: 'rgba(8, 8, 10, 0.78)',
-        backdropFilter: 'blur(3px)',
+        padding: 24,
+        background: 'rgba(8, 8, 10, 0.72)',
+        backdropFilter: 'blur(6px)',
       }}
     >
       <div
         style={{
           display: 'flex',
-          flexDirection: 'column',
-          maxWidth: 'min(1100px, 94vw)',
-          maxHeight: '92vh',
-          border: '1px solid var(--border, #333)',
-          borderRadius: 14,
-          background: 'var(--bg-card, #181818)',
-          boxShadow: '0 24px 72px rgba(0,0,0,.55)',
+          flexDirection: 'row',
+          width: 'min(1060px, 94vw)',
+          height: 'min(760px, 88vh)',
+          border: '1px solid var(--border)',
+          borderRadius: 16,
+          background: 'var(--bg-card)',
+          color: 'var(--text-primary)',
+          boxShadow: '0 24px 72px rgba(0,0,0,.42)',
           overflow: 'hidden',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderBottom: '1px solid var(--overlay-8, rgba(255,255,255,.08))' }}>
-          <span style={{ fontSize: 12.5, color: 'var(--text-secondary, #9ca3af)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-            {modelLabel(item.model) || '作品'} · {formatTime(item.createdAt)}
-          </span>
-          <button
-            type="button"
-            onClick={() => void removeOne()}
-            disabled={removing}
-            aria-label="删除"
-            title="移入废纸篓"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: '#ff8787', background: 'transparent', border: '1px solid #8a3a3a', cursor: removing ? 'not-allowed' : 'pointer', opacity: removing ? 0.6 : 1 }}
-          >
-            {removing ? '删除中…' : '删除'}
-          </button>
-          {media && !isVideo && !isAudio ? (
-            /* 二次编辑：带着这张图去电商模块做编辑。
-               跳电商是预期行为；将来电商模块接入权限后，无权限的用户不显示这个按钮
-               （权限校验在电商侧做，这里先保持能跳）。 */
-            <button
-              type="button"
-              onClick={() => {
-                const absolute = new URL(media, window.location.origin).href;
-                try {
-                  window.sessionStorage.setItem('wangpai.ec.edit', JSON.stringify({ url: absolute, prompt: item.prompt || '' }));
-                } catch {
-                  /* 隐私模式下忽略，仍会进入电商页 */
-                }
-                onClose();
-                window.location.assign('/ecommerce');
-              }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: 'inherit', background: 'transparent', border: '1px solid var(--overlay-15, rgba(255,255,255,.15))', cursor: 'pointer' }}
-            >
-              二次编辑
-            </button>
-          ) : null}
-          {media && !isVideo && !isAudio ? (
-            <button
-              type="button"
-              onClick={() => { void reuseIntoWorkspace({ imageUrl: item.referenceUrls?.[0] ?? null, prompt: item.prompt, model: item.model, ratio: item.ratio ?? undefined, quality: item.quality ?? undefined }, 'original'); }}
-              title={item.referenceUrls?.[0] ? '把当初上传的参考图 + 原提示词填回工作台' : '这张图没有参考图，将只回填提示词与参数'}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: 'inherit', background: 'transparent', border: '1px solid var(--overlay-15, rgba(255,255,255,.15))', cursor: 'pointer' }}
-            >
-              复用原图
-            </button>
-          ) : null}
-          {media ? (
-            <button
-              type="button"
-              onClick={() => { void reuseIntoWorkspace({ imageUrl: media, prompt: item.prompt, model: item.model, ratio: item.ratio ?? undefined, quality: item.quality ?? undefined }, 'result'); }}
-              title="把这张生成结果当作新的参考图，填回工作台继续创作"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: '#fff', background: '#e2408a', border: '1px solid #e2408a', cursor: 'pointer' }}
-            >
-              用这张图
-            </button>
-          ) : null}
-          {media ? (
-            <a
-              href={media}
-              download
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, fontSize: 12, color: 'inherit', textDecoration: 'none', border: '1px solid var(--overlay-15, rgba(255,255,255,.15))' }}
-            >
-              下载
-            </a>
-          ) : null}
-          <button
-            type="button"
-            aria-label="关闭预览"
-            title="关闭"
-            onClick={onClose}
-            style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid var(--overlay-15, rgba(255,255,255,.15))', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 15, lineHeight: 1 }}
-          >
-            ×
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0b0b0c', minHeight: 220, maxHeight: '72vh', overflow: 'hidden' }}>
+        {/* 左侧主展示区：柔和主题底色留白，彻底告别两条生硬黑边 */}
+        <div
+          style={{
+            flex: '1 1 auto',
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            background: 'var(--bg-secondary)',
+            overflow: 'hidden',
+          }}
+        >
           {media ? (
             isVideo ? (
-              <video src={media} controls autoPlay loop playsInline style={{ maxWidth: '100%', maxHeight: '72vh', display: 'block' }} />
+              <video
+                src={media}
+                controls
+                autoPlay
+                loop
+                playsInline
+                style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 10, display: 'block' }}
+              />
             ) : isAudio ? (
-              <audio src={media} controls autoPlay style={{ width: 'min(560px, 80vw)', margin: 24 }} />
+              <audio src={media} controls autoPlay style={{ width: 'min(480px, 90%)' }} />
             ) : (
-              <div style={{ maxWidth: '100%', maxHeight: '72vh' }}>
-                <MediaThumb src={media} alt={item.prompt || ''} objectFit="contain" maxHeight="72vh" hoverPlay={false} />
+              <div style={{ maxWidth: '100%', maxHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <MediaThumb src={media} alt={item.prompt || ''} objectFit="contain" maxHeight="calc(min(760px, 88vh) - 40px)" hoverPlay={false} />
               </div>
             )
           ) : (
-            <div style={{ padding: 40, fontSize: 13, color: 'var(--text-muted, #999)' }}>
+            <div style={{ padding: 40, fontSize: 13, color: 'var(--text-secondary)' }}>
               {item.status === 'failed' ? errorText(item.error) : item.status === 'processing' ? '生成中…' : '暂无结果文件'}
             </div>
           )}
         </div>
 
-        {item.prompt ? (
-          <p style={{ margin: 0, padding: '12px 14px', fontSize: 12.5, lineHeight: 1.65, color: 'var(--text-secondary, #c7cbd1)', maxHeight: 120, overflow: 'auto', whiteSpace: 'pre-wrap' }}>
-            {item.prompt}
-          </p>
-        ) : null}
+        {/* 右侧信息与操作栏（严格沿用站内全主题自适应骨架语言） */}
+        <aside
+          style={{
+            width: 308,
+            flex: '0 0 308px',
+            display: 'flex',
+            flexDirection: 'column',
+            borderLeft: '1px solid var(--border)',
+            background: 'var(--bg-card)',
+            padding: 16,
+            gap: 14,
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {modelLabel(item.model) || '作品详情'}
+              </div>
+              <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                {item.ratio ? <span>{item.ratio}</span> : null}
+                {item.quality ? <span>· {item.quality}</span> : null}
+                <span>· {formatTime(item.createdAt)}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="关闭预览"
+              title="关闭 (Esc)"
+              onClick={onClose}
+              style={{
+                width: 30,
+                height: 30,
+                flexShrink: 0,
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: 16,
+                lineHeight: 1,
+              }}
+            >
+              ×
+            </button>
+          </div>
+
+          {/* 提示词区 */}
+          <div style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)' }}>
+              <span>提示词</span>
+              {item.prompt ? (
+                <button
+                  type="button"
+                  onClick={() => void copyPrompt()}
+                  style={{ border: 0, background: 'transparent', color: 'var(--text-secondary)', fontSize: 11.5, cursor: 'pointer', padding: '2px 4px' }}
+                >
+                  复制
+                </button>
+              ) : null}
+            </div>
+            <div
+              style={{
+                flex: '1 1 auto',
+                minHeight: 72,
+                overflowY: 'auto',
+                padding: '10px 12px',
+                borderRadius: 10,
+                background: 'var(--bg-secondary)',
+                border: '1px solid var(--border-subtle, var(--border))',
+                fontSize: 12.5,
+                lineHeight: 1.6,
+                color: 'var(--text-primary)',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+              }}
+            >
+              {item.prompt || '（无提示词）'}
+            </div>
+          </div>
+
+          {/* 效果反馈（👍 / 👎 溯源入后台） */}
+          {onFeedback ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 2 }}>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>效果如何？</span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" style={{ ...skelBtn, height: 28, padding: '0 10px', fontSize: 12 }} onClick={() => onFeedback(item, 'up')}>
+                  👍 好用
+                </button>
+                <button type="button" style={{ ...skelBtn, height: 28, padding: '0 10px', fontSize: 12 }} onClick={() => onFeedback(item, 'down')}>
+                  👎 反馈问题
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {/* 规整操作区 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-subtle, var(--border))' }}>
+            {media ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void reuseIntoWorkspace({ imageUrl: media, prompt: item.prompt, model: item.model, ratio: item.ratio ?? undefined, quality: item.quality ?? undefined }, 'result');
+                  onClose();
+                }}
+                style={{
+                  ...skelBtn,
+                  width: '100%',
+                  height: 36,
+                  fontWeight: 600,
+                  background: 'var(--text-primary)',
+                  color: 'var(--bg-card)',
+                  borderColor: 'var(--text-primary)',
+                }}
+              >
+                用这张图继续创作
+              </button>
+            ) : null}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              {media && !isVideo && !isAudio ? (
+                <button
+                  type="button"
+                  style={skelBtn}
+                  onClick={() => {
+                    void reuseIntoWorkspace({ imageUrl: item.referenceUrls?.[0] ?? null, prompt: item.prompt, model: item.model, ratio: item.ratio ?? undefined, quality: item.quality ?? undefined }, 'original');
+                    onClose();
+                  }}
+                >
+                  复用原图
+                </button>
+              ) : null}
+              {media && !isVideo && !isAudio ? (
+                <button
+                  type="button"
+                  style={skelBtn}
+                  onClick={() => {
+                    onClose();
+                    handoffMedia('ecommerce', media, item.prompt || '');
+                  }}
+                >
+                  去电商修图
+                </button>
+              ) : null}
+              {media && !isVideo && !isAudio ? (
+                <button
+                  type="button"
+                  style={skelBtn}
+                  onClick={() => {
+                    onClose();
+                    handoffMedia('video', media, item.prompt || '');
+                  }}
+                >
+                  图生视频
+                </button>
+              ) : null}
+              {item.prompt && onSaveTemplate ? (
+                <button
+                  type="button"
+                  style={skelBtn}
+                  onClick={() => onSaveTemplate(item.prompt || '', isVideo ? 'video' : 'image')}
+                >
+                  存为模板
+                </button>
+              ) : null}
+            </div>
+
+            <div style={{ display: 'flex', gap: 6 }}>
+              {media ? (
+                <a href={media} download style={{ ...skelBtn, flex: 1 }}>
+                  下载原图
+                </a>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void removeOne()}
+                disabled={removing}
+                title="移入废纸篓"
+                style={{ ...skelBtn, color: 'var(--text-secondary)', opacity: removing ? 0.5 : 1 }}
+              >
+                {removing ? '删除中…' : '删除'}
+              </button>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );

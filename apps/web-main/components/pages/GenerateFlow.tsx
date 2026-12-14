@@ -447,6 +447,50 @@ export function GenerateFlow({
       const text = errorText(rawText);
       const card = el.querySelector('.generate-creation-card');
 
+      const restoreFromTile = (tileEl: HTMLElement) => {
+        const origPrompt = tileEl.dataset.origPrompt || '';
+        const ta = promptEl();
+        if (origPrompt && ta) {
+          ta.textContent = origPrompt;
+          ta.classList.remove('rich-empty');
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        try {
+          const refs = JSON.parse(tileEl.dataset.origRefs || '{}') as Record<string, string>;
+          const entries = Object.entries(refs).filter(([, u]) => Boolean(u));
+          if (entries.length) {
+            window.__referenceInputs = { ...(window.__referenceInputs || {}), ...refs };
+            window.__referenceUrls = Array.from(new Set([...(window.__referenceUrls || []), ...entries.map(([, u]) => u)]));
+            window.dispatchEvent(new CustomEvent('prompt-uploads:change', {
+              detail: { count: entries.length, slots: entries.map(([k]) => k) },
+            }));
+          }
+        } catch { /* ignore */ }
+      };
+
+      const appendRetryButton = (host: HTMLElement) => {
+        if (host.querySelector('.wp-fail-retry-btn')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wp-fail-retry-btn';
+        btn.textContent = '恢复参数重试';
+        btn.style.cssText = 'position:relative;z-index:3;margin-top:8px;height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--border,rgba(255,255,255,.16));background:var(--bg-secondary,#1e2028);color:var(--text-primary,#f3f4f6);font-size:11.5px;font-weight:500;cursor:pointer;';
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          restoreFromTile(el);
+          promptEl()?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          promptEl()?.focus();
+        });
+        host.appendChild(btn);
+      };
+
+      // 失败兜底：如果输入框刚被提交清空，自动悄悄把原提示词放回去，不让用户重写
+      const curPrompt = (promptEl()?.textContent ?? '').trim();
+      if (!curPrompt && el.dataset.origPrompt) {
+        restoreFromTile(el);
+      }
+
       /* 跑到一半失败：把帘幕定在当时的位置（红色 + 斜纹），让人一眼看出
          "走到 62% 断了"，而不是整块清空只剩一行字。 */
       const badge = slot.querySelector<HTMLElement>('.generate-active-badge');
@@ -482,16 +526,22 @@ export function GenerateFlow({
           err.appendChild(hint);
           badge.appendChild(err);
         }
+        appendRetryButton(badge);
         card?.classList.remove('is-pending');
         card?.classList.add('is-failed');
         return;
       }
 
       slot.innerHTML = '';
-      slot.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;color:#ff6b6b;font-size:12.5px;line-height:1.55;word-break:break-word;';
+      slot.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px;text-align:center;color:var(--text-secondary,#9ca3af);background:var(--bg-card,#141414);font-size:12.5px;line-height:1.55;word-break:break-word;';
+      const titleEl = document.createElement('div');
+      titleEl.textContent = '生成失败 · 已退还积分';
+      titleEl.style.cssText = 'font-weight:600;color:var(--text-primary,#f3f4f6);font-size:12.5px;';
       const box = document.createElement('div');
       box.textContent = text;
+      slot.appendChild(titleEl);
       slot.appendChild(box);
+      appendRetryButton(slot);
       card?.classList.remove('is-pending');
       card?.classList.add('is-failed');
     };
@@ -600,6 +650,8 @@ export function GenerateFlow({
         for (let index = 0; index < count; index += 1) {
           const el = makeTile(prompt);
           if (!el) return;
+          el.dataset.origPrompt = prompt;
+          try { el.dataset.origRefs = JSON.stringify(window.__referenceInputs || {}); } catch { /* ignore */ }
           setPhase(el, '提交中', 0);
           const inputs = buildInputs(model, prompt);
           if (controls?.modelId === model.id) Object.assign(inputs, controls.inputs);
