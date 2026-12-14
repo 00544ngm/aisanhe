@@ -5,6 +5,7 @@ import { LanguageProvider } from '@/lib/lang';
 import { resolveSession } from '@/lib/server-data';
 import { CookieBanner } from '@/components/CookieBanner';
 import { AdminContactDockGate } from '@/components/app/AdminContactDockGate';
+import { UpdateWatcher } from '@/components/app/UpdateWatcher';
 
 export const metadata: Metadata = {
   title: 'SanHe AI - 让想象，动起来 | AI视频生成平台',
@@ -77,6 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {children}
             <CookieBanner />
             <AdminContactDockGate />
+            <UpdateWatcher />
           </AuthProvider>
         </LanguageProvider>
       </body>

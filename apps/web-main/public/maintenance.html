@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SanHe AI · 系统升级维护中</title>
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem('wangpai.theme');
+        if (s !== 'dark' && s !== 'light') {
+          s = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = s;
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --card: #141414;
+      --sub: #1c1c1e;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f5f7fa;
+      --muted: #9ca3af;
+      --accent: #ff58ae;
+    }
+    :root[data-theme="light"] {
+      --bg: #f6f6f8;
+      --card: #ffffff;
+      --sub: #f1f2f5;
+      --border: rgba(15, 15, 16, 0.1);
+      --text: #111216;
+      --muted: #6b7280;
+      --accent: #e03e94;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow: hidden;
+    }
+    .card {
+      position: relative;
+      width: min(440px, 100%);
+      padding: 36px 30px 30px;
+      border-radius: 18px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+      text-align: center;
+    }
+    .logo-wrap {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 20px;
+      display: grid;
+      place-items: center;
+    }
+    .ring {
+      position: absolute;
+      inset: -6px;
+      border-radius: 20px;
+      border: 1.5px solid color-mix(in srgb, var(--accent) 42%, transparent);
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+    .logo-box {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      background: var(--sub);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+    .logo-box img { width: 40px; height: 40px; object-fit: contain; display: block; }
+    h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; }
+    .desc { font-size: 13.5px; line-height: 1.65; color: var(--muted); margin-bottom: 22px; }
+    .track {
+      position: relative;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--sub);
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .bar {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 38%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      animation: slide 1.5s ease-in-out infinite;
+    }
+    .meta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 20px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: blink 1.4s ease-in-out infinite;
+    }
+    .btn {
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--sub);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.85; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.55; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+    @keyframes slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(310%); }
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="logo-wrap">
+      <div class="ring" aria-hidden="true"></div>
+      <div class="logo-box">
+        <img src="/logo.png" alt="SanHe AI" onerror="this.style.display='none'" />
+      </div>
+    </div>
+    <h1>SanHe AI 正在升级优化中</h1>
+    <p class="desc">我们正在为您更新功能与体验，通常在 1 分钟内完成。<br />页面会自动检测并在恢复后立即带您回来。</p>
+    <div class="track" aria-hidden="true"><div class="bar"></div></div>
+    <div class="meta">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="status">正在自动检测恢复状态 · 已等待 0s</span>
+    </div>
+    <button class="btn" type="button" onclick="checkNow()">立即检查</button>
+  </main>
+  <script>
+    var started = Date.now();
+    var statusEl = document.getElementById('status');
+    function tickText() {
+      var sec = Math.max(0, Math.round((Date.now() - started) / 1000));
+      if (statusEl) statusEl.textContent = '正在自动检测恢复状态 · 已等待 ' + sec + 's';
+    }
+    setInterval(tickText, 1000);
+
+    function checkNow() {
+      fetch('/api/build-meta?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.ok && !d.updating) {
+            if (statusEl) statusEl.textContent = '升级完成，正在返回…';
+            var back = new URLSearchParams(location.search).get('back') || '/';
+            location.replace(back.startsWith('/') ? back : '/');
+          }
+        })
+        .catch(function () {});
+    }
+    setInterval(checkNow, 4000);
+  </script>
+</body>
+</html>
