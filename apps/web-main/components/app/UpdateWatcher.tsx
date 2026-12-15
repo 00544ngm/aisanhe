@@ -30,7 +30,7 @@ export function UpdateWatcher() {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     try {
       const ctrl = new AbortController();
-      const timer = window.setTimeout(() => ctrl.abort(), 5000);
+      const timer = window.setTimeout(() => ctrl.abort(), 10000);
       const res = await fetch(`/api/build-meta?t=${Date.now()}`, {
         cache: 'no-store',
         signal: ctrl.signal,
@@ -39,6 +39,12 @@ export function UpdateWatcher() {
       if (!res.ok) {
         if (res.status === 502 || res.status === 503 || res.status === 504) {
           throw new Error(`HTTP ${res.status}`);
+        }
+        // 404 等明确响应说明服务是活着的，如果此前误入升级画面应立刻退出，不能死卡
+        failCountRef.current = 0;
+        if (updatingStartedRef.current) {
+          updatingStartedRef.current = 0;
+          setUpdating(false);
         }
         return;
       }
@@ -70,7 +76,7 @@ export function UpdateWatcher() {
       }
     } catch {
       failCountRef.current += 1;
-      if (failCountRef.current >= 2) {
+      if (failCountRef.current >= 3) {
         if (!updatingStartedRef.current) updatingStartedRef.current = Date.now();
         setUpdateMsg('系统正在升级重启中，恢复后将自动为您刷新');
         setUpdating(true);

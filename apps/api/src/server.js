@@ -375,7 +375,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Request-Id', requestId);
   runWithRequestContext({ requestId, instanceId }, () => {
     res.on('finish', () => {
-      if (req.path === '/api/health' || req.path === '/api/ready') return;
+      if (req.path === '/api/health' || req.path === '/api/ready' || req.path === '/api/build-meta') return;
       const fields = { method: req.method, path: req.path, status: res.statusCode, durationMs: Date.now() - startedAt, userId: req.user?.id };
       if (res.statusCode >= 500) log.error('http.request', fields);
       else log.info('http.request', fields);
@@ -811,6 +811,32 @@ app.use('/api/cms', createPublicCmsRouter({ q, resolveSite }));
 // ================================================================ 网页端补齐（media / templates / feedback / scene-video）
 
 // ================================================================ 开放 API /api/v1
+// 版本与升级维护态探针（全站 /api/* 由后端承接，必须挂在 requireAuth 之前）
+app.get('/api/build-meta', (_req, res) => {
+  let updating = false;
+  let message = '';
+  let buildId = 'live';
+  try {
+    if (fs.existsSync('/tmp/sanhe-updating')) {
+      updating = true;
+      message = String(fs.readFileSync('/tmp/sanhe-updating', 'utf8') || '').trim();
+    }
+  } catch { /* ignore */ }
+  try {
+    const webBuildId = path.resolve(__dirname, '../../web-main/.next-build/BUILD_ID');
+    if (fs.existsSync(webBuildId)) {
+      buildId = String(fs.readFileSync(webBuildId, 'utf8') || '').trim() || buildId;
+    }
+  } catch { /* ignore */ }
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.status(200).json({
+    ok: true,
+    buildId,
+    updating,
+    message: message || (updating ? '系统正在升级优化中，预计 1 分钟内恢复' : ''),
+  });
+});
+
 // 健康检查（P0 基础设施：up.ps1 / health.ps1 依赖）
 // 必须挂在 createExtraRouter 之前 —— 后者的 requireAuth 会拦截所有 /api/*
 app.get('/api/health', async (req, res) => {
