@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { showToast } from '@/components/app/Toast';
 import {
   downloadMediaWithFormat,
   getSavedDownloadFormat,
@@ -8,6 +9,121 @@ import {
   setSavedDownloadFormat,
   type ImageDownloadFormat,
 } from '@/lib/image-download';
+import {
+  clearDefaultDownloadDir,
+  getSavedDownloadDirName,
+  pickDefaultDownloadDir,
+  supportsDirectoryPicker,
+} from '@/lib/download-dir';
+
+/** 订阅用户设置的默认保存文件夹名（跨组件同步） */
+function useDownloadDirName(): [string, () => Promise<void>, () => Promise<void>] {
+  const [dirName, setDirName] = React.useState('');
+
+  React.useEffect(() => {
+    let alive = true;
+    void getSavedDownloadDirName().then((n) => { if (alive) setDirName(n); });
+    const sync = () => {
+      void getSavedDownloadDirName().then((n) => { if (alive) setDirName(n); });
+    };
+    window.addEventListener('wangpai:download-dir-change', sync);
+    return () => {
+      alive = false;
+      window.removeEventListener('wangpai:download-dir-change', sync);
+    };
+  }, []);
+
+  const pick = React.useCallback(async () => {
+    const picked = await pickDefaultDownloadDir();
+    if (picked) {
+      setDirName(picked);
+      showToast(`已设默认保存文件夹：${picked}`);
+    }
+  }, []);
+
+  const clear = React.useCallback(async () => {
+    await clearDefaultDownloadDir();
+    setDirName('');
+    showToast('已恢复浏览器默认下载位置');
+  }, []);
+
+  return [dirName, pick, clear];
+}
+
+function FolderFooter({
+  dirName,
+  onPick,
+  onClear,
+}: {
+  dirName: string;
+  onPick: () => void;
+  onClear: () => void;
+}) {
+  if (!supportsDirectoryPicker()) return null;
+  return (
+    <div
+      style={{
+        marginTop: 3,
+        paddingTop: 5,
+        borderTop: '1px solid var(--border-subtle, var(--border))',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+      }}
+    >
+      <button
+        type="button"
+        onClick={onPick}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          width: '100%',
+          padding: '6px 9px',
+          border: 0,
+          borderRadius: 7,
+          background: 'transparent',
+          color: 'var(--text-primary)',
+          fontSize: 11.5,
+          cursor: 'pointer',
+          textAlign: 'left',
+        }}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, opacity: 0.75 }}>
+            <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+          </svg>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {dirName ? `存至：${dirName}` : '设置默认文件夹'}
+          </span>
+        </span>
+        <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', flexShrink: 0 }}>
+          {dirName ? '更换' : '选择'}
+        </span>
+      </button>
+      {dirName ? (
+        <button
+          type="button"
+          onClick={onClear}
+          style={{
+            width: '100%',
+            padding: '4px 9px',
+            border: 0,
+            borderRadius: 6,
+            background: 'transparent',
+            color: 'var(--text-secondary)',
+            fontSize: 10.5,
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+        >
+          恢复浏览器默认下载
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 /** 订阅全局下载格式偏好（跨组件实时同步） */
 export function useDownloadFormat(): [ImageDownloadFormat, (next: ImageDownloadFormat) => void] {
@@ -39,6 +155,7 @@ export function FormatSelectPill({
   dropUp?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
+  const [dirName, pickDir, clearDir] = useDownloadDirName();
   const wrapRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
@@ -143,6 +260,11 @@ export function FormatSelectPill({
               </button>
             );
           })}
+          <FolderFooter
+            dirName={dirName}
+            onPick={() => { setOpen(false); void pickDir(); }}
+            onClear={() => { setOpen(false); void clearDir(); }}
+          />
         </div>
       ) : null}
     </div>
@@ -174,6 +296,7 @@ export function DownloadWithFormatButton({
   onDone?: (fmt: ImageDownloadFormat) => void;
 }) {
   const [fmt, setFmt] = useDownloadFormat();
+  const [dirName, pickDir, clearDir] = useDownloadDirName();
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const wrapRef = React.useRef<HTMLDivElement | null>(null);
@@ -200,8 +323,12 @@ export function DownloadWithFormatButton({
     setOpen(false);
     setFmt(targetFmt);
     try {
-      await downloadMediaWithFormat(url, baseName, targetFmt);
-      onDone?.(targetFmt);
+      const res = await downloadMediaWithFormat(url, baseName, targetFmt);
+      if (res?.savedToDir) {
+        showToast(`已保存到 ${res.savedToDir}/${res.fileName || ''}`);
+      } else {
+        onDone?.(targetFmt);
+      }
     } finally {
       setBusy(false);
     }
@@ -322,6 +449,11 @@ export function DownloadWithFormatButton({
               </button>
             );
           })}
+          <FolderFooter
+            dirName={dirName}
+            onPick={() => { setOpen(false); void pickDir(); }}
+            onClear={() => { setOpen(false); void clearDir(); }}
+          />
         </div>
       ) : null}
     </div>

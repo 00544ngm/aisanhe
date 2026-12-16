@@ -1,8 +1,11 @@
 'use client';
 
+import { writeBlobToSavedDir } from './download-dir';
+
 /**
  * 统一图片格式转换与下载工具（纯前端 Canvas 实时转码，零服务器带宽开销）。
- * 支持：原图 (original) / JPG / PNG / WEBP，并自动记住用户上次选择的下载格式。
+ * 支持：原图 (original) / JPG / PNG / WEBP，并自动记住用户上次选择的下载格式；
+ * 若用户设置了默认保存文件夹，则直接静默写入该文件夹。
  */
 
 export type ImageDownloadFormat = 'original' | 'jpg' | 'png' | 'webp';
@@ -109,34 +112,33 @@ export async function fetchConvertedBlob(
   }
 }
 
-/** 单文件转码并触发浏览器下载 */
+/** 单文件转码并保存（若已设置默认保存文件夹则直写，否则走浏览器下载） */
 export async function downloadMediaWithFormat(
   url: string,
   baseName?: string,
   format?: ImageDownloadFormat,
-): Promise<void> {
+): Promise<{ savedToDir?: string; fileName?: string }> {
   const fmt = format ?? getSavedDownloadFormat();
   const safeBase = sanitizeBaseName(baseName);
 
-  // 原图且非 dataURL：直接走原生下载最快；若需转码则拉取并用 Canvas 转换
-  if (fmt === 'original' && !url.startsWith('data:')) {
-    try {
-      const { blob, ext } = await fetchConvertedBlob(url, 'original');
-      triggerBlobDownload(blob, `${safeBase}.${ext}`);
-      return;
-    } catch {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = safeBase;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      return;
+  try {
+    const { blob, ext } = await fetchConvertedBlob(url, fmt);
+    const fileName = `${safeBase}.${ext}`;
+    const direct = await writeBlobToSavedDir(blob, fileName);
+    if (direct.written) {
+      return { savedToDir: direct.dirName, fileName: direct.fileName };
     }
+    triggerBlobDownload(blob, fileName);
+    return { fileName };
+  } catch {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = safeBase;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return { fileName: safeBase };
   }
-
-  const { blob, ext } = await fetchConvertedBlob(url, fmt);
-  triggerBlobDownload(blob, `${safeBase}.${ext}`);
 }
 
 function triggerBlobDownload(blob: Blob, filename: string): void {

@@ -1,6 +1,7 @@
 'use client';
 
 import { fetchConvertedBlob, type ImageDownloadFormat } from './image-download';
+import { writeBlobToSavedDir } from './download-dir';
 
 /**
  * 零依赖前端 ZIP 打包下载工具（标准 STORE 无压缩格式，对已压缩的 JPG/PNG/WEBP/MP4 最快、不卡主线程）。
@@ -138,6 +139,10 @@ export async function downloadFilesAsZip(
   if (!entries.length) return { ok: 0, failed };
 
   const blob = buildZip(entries);
+  const direct = await writeBlobToSavedDir(blob, zipName);
+  if (direct.written) {
+    return { ok: entries.length, failed };
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
