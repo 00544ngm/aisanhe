@@ -607,11 +607,16 @@ html[data-theme='dark'] .generate-ai-toggle.is-live {
   filter: none !important;
   border-radius: 8px !important;
   font-weight: 500 !important;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease !important;
 }
 .generate-ai-toggle:hover:not(:disabled),
-html[data-theme='dark'] .generate-ai-toggle:hover:not(:disabled) {
-  background: var(--bg-card-hover, rgba(128,128,128,.16)) !important;
-  box-shadow: none !important;
+.generate-ai-toggle.is-live:hover:not(:disabled),
+html[data-theme='dark'] .generate-ai-toggle:hover:not(:disabled),
+html[data-theme='dark'] .generate-ai-toggle.is-live:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 12%, var(--bg-secondary, #1a1a1d)) !important;
+  border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 48%, var(--border, rgba(255,255,255,.14))) !important;
+  color: color-mix(in srgb, var(--accent-pink, #ff58ae) 76%, var(--text-primary, #fff)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, transparent), 0 2px 10px color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, transparent) !important;
 }
 .generate-ai-toggle:disabled {
   opacity: 0.45 !important;

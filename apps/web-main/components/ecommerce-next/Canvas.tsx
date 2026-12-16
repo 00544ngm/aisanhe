@@ -93,6 +93,16 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
     return () => window.removeEventListener('keydown', onKey);
   }, [openTile]);
 
+  const [expandedTools, setExpandedTools] = React.useState<Set<string>>(() => new Set());
+  const toggleTileTools = (id: string) => {
+    setExpandedTools((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const expired = tiles.filter((t) => t.status === 'failed');
 
   const clampZoom = (z: number) => Math.min(3, Math.max(0.2, Number(z.toFixed(2))));
@@ -479,16 +489,16 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 )}
               </div>
               <footer className="ec-tile-foot" style={{ justifyContent: 'space-between' }} onClick={(e) => { if (selecting) e.stopPropagation(); }}>
-                <span style={{ display: 'flex', gap: 6, flex: '1 1 auto', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ display: 'flex', gap: 4, flex: '1 1 auto', justifyContent: 'space-between', alignItems: 'center' }}>
                   {tile.kind !== 'video' && tile.status !== 'pending' && tile.status !== 'failed' && onAnnotate ? (
-                    <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onAnnotate(tile)}>标注</button>
+                    <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 6px' }} onClick={() => onAnnotate(tile)}>标注</button>
                   ) : null}
                   {/* 复用拆成两个：默认只回填提示词+模型；带「+图」的连同这张结果图一起进参考位。
                       分开是因为两者结果完全不同 —— 带图会走图生图，不带图是纯文生图重来。 */}
                   <button
                     type="button"
                     className="ec-ghost"
-                    style={{ whiteSpace: 'nowrap', padding: '0 8px' }}
+                    style={{ whiteSpace: 'nowrap', padding: '0 6px' }}
                     title="把提示词和模型填回左栏，参考图保持不变"
                     onClick={() => onReuse(tile, false)}
                   >
@@ -497,7 +507,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   <button
                     type="button"
                     className="ec-ghost"
-                    style={{ whiteSpace: 'nowrap', padding: '0 6px' }}
+                    style={{ whiteSpace: 'nowrap', padding: '0 5px' }}
                     title="连同这张图一起复用（填进参考图，走图生图）"
                     onClick={() => onReuse(tile, true)}
                   >
@@ -513,14 +523,48 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                       align="right"
                     />
                   ) : (
-                    <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onDownload(tile)}>下载</button>
+                    <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 6px' }} onClick={() => onDownload(tile)}>下载</button>
                   )}
+                  {tile.status === 'done' && tile.kind !== 'video' && onQuickAction ? (
+                    <button
+                      type="button"
+                      className="ec-ghost"
+                      aria-expanded={expandedTools.has(keyOf(tile))}
+                      title={expandedTools.has(keyOf(tile)) ? '收起更多工具' : '展开更多工具（抠图/高清/去水印等）'}
+                      style={{
+                        whiteSpace: 'nowrap',
+                        padding: '0 6px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 2,
+                      }}
+                      onClick={() => toggleTileTools(keyOf(tile))}
+                    >
+                      <span>更多</span>
+                      <svg
+                        width="11"
+                        height="11"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                        style={{
+                          transform: expandedTools.has(keyOf(tile)) ? 'rotate(180deg)' : 'rotate(0deg)',
+                          transition: 'transform .16s ease',
+                        }}
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                  ) : null}
                 </span>
               </footer>
-              {/* 快捷动作条常驻显示（不再藏进「⋯」里）—— 这些都是高频操作，
-                  藏起来用户根本不知道有。只放底部已有的 标注/复用/+图/下载 之外的能力。 */}
-              {tile.status === 'done' && tile.kind !== 'video' && onQuickAction ? (
-                <div className="ec-tile-quick">
+              {/* 快捷动作条按单张卡片独立展开/收起，默认收起保持卡片整齐利落 */}
+              {tile.status === 'done' && tile.kind !== 'video' && onQuickAction && expandedTools.has(keyOf(tile)) ? (
+                <div className="ec-tile-quick" onClick={(e) => { if (selecting) e.stopPropagation(); }}>
                   <button type="button" onClick={() => onQuickAction(tile, 'cutout')}>抠图/PSD</button>
                   <button type="button" onClick={() => onQuickAction(tile, 'upscale')}>变高清</button>
                   <button type="button" onClick={() => onQuickAction(tile, 'editText')}>编辑文字</button>
