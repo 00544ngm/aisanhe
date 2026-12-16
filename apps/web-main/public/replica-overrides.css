@@ -1341,3 +1341,171 @@ html[data-theme='dark'],
 html[data-theme='light'] {
   --accent: var(--accent-pink, #ff58ae) !important;
 }
+
+/* ================================================================
+ * 统一「参考图片」动态出格样式（对齐底部对话框：缩略图 + 加号格 + 一键清空）
+ * 覆盖：电商侧栏 (.wp-ref-strip)、图像/视频生成侧栏 (.generate-reference-grid[data-dyn-ref="1"])
+ * ================================================================ */
+.wp-ref-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border-radius: 12px;
+  transition: outline-color .15s ease, background .15s ease;
+}
+.wp-ref-strip[data-drop='1'] {
+  outline: 1.5px dashed var(--text-secondary);
+  outline-offset: 4px;
+  background: var(--bg-card-hover);
+}
+.wp-ref-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 64px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  transition: transform .15s ease, border-color .15s ease;
+}
+.wp-ref-card:hover {
+  border-color: var(--text-secondary);
+  transform: translateY(-1px);
+}
+.wp-ref-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wp-ref-card__x {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: rgba(15, 18, 24, .76);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .15s ease, transform .15s ease;
+}
+.wp-ref-card__x:hover {
+  background: rgba(15, 18, 24, .95);
+  transform: scale(1.06);
+}
+.wp-ref-card-btn,
+.wp-ref-grid-clear {
+  flex: 0 0 auto;
+  width: 52px;
+  height: 64px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.wp-ref-card-btn:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--text-secondary);
+  color: var(--text-primary);
+  transform: translateY(-1px);
+}
+.wp-ref-card-btn--clear,
+.wp-ref-grid-clear {
+  background: rgba(239, 68, 68, .08);
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, .2);
+}
+html[data-theme='dark'] .wp-ref-card-btn--clear,
+html[data-theme='dark'] .wp-ref-grid-clear {
+  background: rgba(239, 68, 68, .14);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, .24);
+}
+.wp-ref-card-btn--clear:hover,
+.wp-ref-grid-clear:hover {
+  background: rgba(239, 68, 68, .16);
+  color: #dc2626;
+  border-color: rgba(239, 68, 68, .38);
+  transform: translateY(-1px);
+}
+html[data-theme='dark'] .wp-ref-card-btn--clear:hover,
+html[data-theme='dark'] .wp-ref-grid-clear:hover {
+  background: rgba(239, 68, 68, .22);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, .42);
+}
+
+/* 图像/视频生成侧栏：.generate-reference-grid 接管为动态出格条 */
+.generate-reference-grid[data-dyn-ref='1'] {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 2px 0 !important;
+  overflow: visible !important;
+}
+.generate-reference-grid[data-dyn-ref='1'] .generate-reference-slot {
+  flex: 0 0 auto !important;
+  width: 52px !important;
+  min-width: 52px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: block !important;
+}
+.generate-reference-grid[data-dyn-ref='1'] .generate-reference-slot[data-dyn-hidden='1'] {
+  display: none !important;
+}
+.generate-reference-grid[data-dyn-ref='1'] .generate-reference-media-num {
+  display: none !important;
+}
+.generate-reference-grid[data-dyn-ref='1'] .generate-reference-tile {
+  width: 52px !important;
+  height: 64px !important;
+  aspect-ratio: auto !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-secondary) !important;
+  color: var(--text-secondary) !important;
+  overflow: hidden !important;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease !important;
+}
+.generate-reference-grid[data-dyn-ref='1'] .generate-reference-tile:hover {
+  background: var(--bg-card-hover) !important;
+  border-color: var(--text-secondary) !important;
+  color: var(--text-primary) !important;
+  transform: translateY(-1px) !important;
+}
+.generate-reference-grid[data-dyn-ref='1'] .generate-reference-tile label {
+  width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+.generate-reference-grid[data-dyn-ref='1'] [data-ref-thumb] {
+  border-radius: 9px !important;
+  background: var(--bg-secondary) !important;
+}
+.generate-reference-multiselect-badge {
+  background: var(--bg-secondary) !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border) !important;
+}

@@ -118,54 +118,67 @@ function UploadZone({
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   /* 悬浮看大图：鼠标停在缩略图上时，在右侧浮出一张更大的预览 */
   const [hover, setHover] = React.useState<{ src: string; x: number; y: number } | null>(null);
-  const slots = Math.min(max, Math.max(4, images.length + (images.length < max ? 1 : 0)));
   return (
     <Section
       title={title}
       extra={
-        <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-          {images.length ? (
-            <button type="button" className="ec-ghost" style={{ fontSize: 12, padding: '2px 8px' }} onClick={onClear}>
-              清空
-            </button>
-          ) : null}
+        <span className="generate-reference-meta">
+          <span className="generate-reference-multiselect-badge">可多选</span>
           <span className="generate-reference-count">{images.length}/{max}</span>
         </span>
       }
     >
       <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 8 }}>{hint}</div>
-      <div className="generate-reference-grid">
-        {Array.from({ length: slots }).map((_, i) => {
-          const src = images[i];
-          const canAdd = i === images.length && images.length < max;
-          return (
-            <div className="generate-reference-slot" key={src ? `${i}-${src.slice(-12)}` : `slot-${i}`}>
-              {src ? (
-                <div className="generate-reference-tile">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={src}
-                    alt={`${title} ${i + 1}`}
-                    style={{ cursor: 'zoom-in' }}
-                    onMouseEnter={(e) => {
-                      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                      setHover({ src, x: r.right + 12, y: r.top });
-                    }}
-                    onMouseLeave={() => setHover(null)}
-                  />
-                  <button type="button" onClick={() => onRemove(i)} title="移除">×</button>
-                </div>
-              ) : canAdd ? (
-                <button type="button" className="generate-reference-tile" onClick={() => inputRef.current?.click()} aria-label="选择图片">
-                  ＋
-                </button>
-              ) : (
-                <div className="generate-reference-tile" style={{ opacity: 0.35, cursor: 'default' }}>—</div>
-              )}
-              <span className="generate-reference-media-num">图片 {i + 1}</span>
-            </div>
-          );
-        })}
+      <div className="wp-ref-strip">
+        {images.map((src, i) => (
+          <div className="wp-ref-card" key={`${i}-${src.slice(-16)}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt={`${title} ${i + 1}`}
+              style={{ cursor: 'zoom-in' }}
+              onMouseEnter={(e) => {
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                setHover({ src, x: r.right + 12, y: r.top });
+              }}
+              onMouseLeave={() => setHover(null)}
+            />
+            <button type="button" className="wp-ref-card__x" onClick={() => onRemove(i)} title="移除" aria-label="移除">
+              ×
+            </button>
+          </div>
+        ))}
+        {images.length < max ? (
+          <button
+            type="button"
+            className="wp-ref-card-btn"
+            onClick={() => inputRef.current?.click()}
+            title="选择图片"
+            aria-label="选择图片"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="M12 5v14" />
+            </svg>
+          </button>
+        ) : null}
+        {images.length > 0 ? (
+          <button
+            type="button"
+            className="wp-ref-card-btn wp-ref-card-btn--clear"
+            onClick={onClear}
+            title="清空全部"
+            aria-label="清空全部"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h18" />
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+              <line x1="10" x2="10" y1="11" y2="17" />
+              <line x1="14" x2="14" y1="11" y2="17" />
+            </svg>
+          </button>
+        ) : null}
       </div>
       {hover ? (
         <div

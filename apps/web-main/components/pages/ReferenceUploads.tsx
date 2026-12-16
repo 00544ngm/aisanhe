@@ -53,7 +53,7 @@ export function ReferenceUploads() {
       x.type = 'button';
       x.setAttribute('aria-label', '移除参考图');
       x.textContent = '×';
-      x.style.cssText = 'position:absolute!important;top:3px!important;right:3px!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:0!important;max-height:16px!important;box-sizing:border-box!important;border-radius:50%!important;border:none!important;background:rgba(17,17,17,.55)!important;color:#fff!important;font-size:11px!important;line-height:16px!important;padding:0!important;margin:0!important;cursor:pointer!important;display:flex!important;align-items:center!important;justify-content:center!important';
+      x.style.cssText = 'position:absolute!important;top:3px!important;right:3px!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:0!important;max-height:16px!important;box-sizing:border-box!important;border-radius:50%!important;border:none!important;background:rgba(15,18,24,.76)!important;color:#fff!important;font-size:11px!important;line-height:16px!important;padding:0!important;margin:0!important;cursor:pointer!important;display:flex!important;align-items:center!important;justify-content:center!important';
       const stop = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
       x.addEventListener('mousedown', stop);
       x.addEventListener('click', (e) => {
@@ -65,9 +65,93 @@ export function ReferenceUploads() {
           if (window.__referenceInputs![k] === url) delete window.__referenceInputs![k];
         }
         updateCount(input);
+        syncDynamicGrids();
       });
       wrap.appendChild(x);
       slot.appendChild(wrap);
+    };
+
+    const TRASH_SVG =
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
+
+    let syncingGrid = false;
+    const syncDynamicGrids = () => {
+      if (syncingGrid) return;
+      syncingGrid = true;
+      try {
+        const grids = Array.from(document.querySelectorAll<HTMLElement>('.generate-reference-grid'));
+        for (const grid of grids) {
+          if (grid.closest('.ec-page, .ec-left')) continue;
+          if (grid.getAttribute('data-dyn-ref') !== '1') grid.setAttribute('data-dyn-ref', '1');
+
+          const slots = Array.from(grid.children).filter((el): el is HTMLElement =>
+            el instanceof HTMLElement && el.classList.contains('generate-reference-slot'),
+          );
+          if (!slots.length) continue;
+
+          let filledCount = 0;
+          let shownFirstEmpty = false;
+          for (const s of slots) {
+            const hasThumb = Boolean(s.querySelector('[data-ref-thumb]'));
+            if (hasThumb) {
+              filledCount += 1;
+              if (s.hasAttribute('data-dyn-hidden')) s.removeAttribute('data-dyn-hidden');
+            } else if (!shownFirstEmpty) {
+              shownFirstEmpty = true;
+              if (s.hasAttribute('data-dyn-hidden')) s.removeAttribute('data-dyn-hidden');
+            } else {
+              if (s.getAttribute('data-dyn-hidden') !== '1') s.setAttribute('data-dyn-hidden', '1');
+            }
+          }
+
+          // 隐藏视频页参考图多余的翻页箭头（动态折行不需要左右翻页）
+          const navs = grid.closest('section')?.querySelector<HTMLElement>('.generate-reference-navs');
+          if (navs && navs.style.display !== 'none') navs.style.display = 'none';
+
+          // 有已传图时在末尾显示一键清空垃圾桶格；无图时移除
+          let clearBtn = grid.querySelector<HTMLButtonElement>(':scope > .wp-ref-grid-clear');
+          if (filledCount > 0) {
+            if (!clearBtn) {
+              clearBtn = document.createElement('button');
+              clearBtn.type = 'button';
+              clearBtn.className = 'wp-ref-grid-clear';
+              clearBtn.title = '清空全部参考图';
+              clearBtn.setAttribute('aria-label', '清空全部参考图');
+              clearBtn.innerHTML = TRASH_SVG;
+              clearBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                grid.querySelectorAll<HTMLElement>('[data-ref-thumb]').forEach((el) => {
+                  const url = el.dataset.refThumb || '';
+                  el.remove();
+                  if (url) {
+                    window.__referenceUrls = (window.__referenceUrls || []).filter((u) => u !== url);
+                    for (const k of Object.keys(window.__referenceInputs || {})) {
+                      if (window.__referenceInputs![k] === url) delete window.__referenceInputs![k];
+                    }
+                  }
+                });
+                grid.querySelectorAll<SVGElement>('.generate-reference-tile svg').forEach((svg) => {
+                  svg.style.display = '';
+                });
+                const anyInput = grid.querySelector<HTMLInputElement>('input[type="file"]');
+                if (anyInput) updateCount(anyInput);
+                try {
+                  window.dispatchEvent(new CustomEvent('prompt-uploads:change', { detail: { count: 0, slots: [] } }));
+                } catch { /* ignore */ }
+                syncDynamicGrids();
+              });
+              grid.appendChild(clearBtn);
+            } else if (grid.lastElementChild !== clearBtn) {
+              grid.appendChild(clearBtn);
+            }
+          } else if (clearBtn) {
+            clearBtn.remove();
+          }
+        }
+      } finally {
+        syncingGrid = false;
+      }
     };
 
     const updateCount = (input: HTMLInputElement) => {
@@ -166,72 +250,86 @@ export function ReferenceUploads() {
 
     let pendingUploads = 0;
 
+    const uploadToInput = async (targetInput: HTMLInputElement, file: File) => {
+      const isImage = file.type.startsWith('image/');
+      const localUrl = isImage ? URL.createObjectURL(file) : '';
+      // 先立即显示本地预览，不等网络
+      renderThumbs(targetInput, localUrl || file.name);
+      updateCount(targetInput);
+      syncDynamicGrids();
+      const thumb = targetInput.closest('label')?.querySelector('[data-ref-thumb]') as HTMLElement | null;
+      const badge = document.createElement('span');
+      badge.textContent = '上传中';
+      badge.style.cssText = 'position:absolute;left:3px;bottom:3px;padding:1px 5px;border-radius:6px;background:rgba(17,17,17,.62);color:#fff;font-size:9px;line-height:14px;pointer-events:none';
+      thumb?.appendChild(badge);
+      pendingUploads += 1;
+      try {
+        const body = await compress(file);
+        const res = await fetch(`/api/upload?purpose=reference&name=${encodeURIComponent(body.name || file.name)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body,
+        });
+        const data = (await res.json().catch(() => ({}))) as any;
+        if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+        badge.remove();
+        // 上传期间用户可能已经叉掉，别再写回全局
+        if (!thumb || !thumb.isConnected) {
+          if (localUrl) URL.revokeObjectURL(localUrl);
+          return;
+        }
+        thumb.dataset.refThumb = data.url;
+        const img = thumb.querySelector('img');
+        if (img) img.src = data.url;
+        if (localUrl) URL.revokeObjectURL(localUrl);
+        window.__referenceUrls!.push(data.url);
+        let slot = targetInput.closest('[data-ref-slot-kind]')?.getAttribute('data-ref-slot-kind');
+        if (!slot) {
+          const acc = targetInput.accept || '';
+          const kind = acc.includes('video') ? 'video_url' : acc.includes('audio') ? 'audio_url' : '';
+          if (kind) {
+            const peers = Array.from(
+              document.querySelectorAll<HTMLInputElement>(`input[type="file"][accept*="${kind === 'video_url' ? 'video' : 'audio'}"]`),
+            );
+            const idx = peers.indexOf(targetInput);
+            if (idx >= 0 && idx < 3) slot = idx === 0 ? kind : `${kind}_${idx + 1}`;
+          }
+        }
+        if (slot) window.__referenceInputs![slot] = data.url;
+      } catch (err: any) {
+        if (thumb?.isConnected) {
+          thumb.remove();
+          const icon = targetInput.closest('label')?.querySelector('svg');
+          if (icon) (icon as SVGElement).style.display = '';
+          updateCount(targetInput);
+          syncDynamicGrids();
+        }
+        if (localUrl) URL.revokeObjectURL(localUrl);
+        await notify(`参考文件上传失败：${err?.message || err}`);
+      } finally {
+        pendingUploads = Math.max(0, pendingUploads - 1);
+      }
+    };
+
     const onChange = async (input: HTMLInputElement) => {
       const files = Array.from(input.files || []);
-      if (!files.length) return;
-      for (const file of files) {
-        const isImage = file.type.startsWith('image/');
-        const localUrl = isImage ? URL.createObjectURL(file) : '';
-        // 先立即显示本地预览，不等网络
-        renderThumbs(input, localUrl || file.name);
-        updateCount(input);
-        const thumb = input.closest('label')?.querySelector('[data-ref-thumb]') as HTMLElement | null;
-        const badge = document.createElement('span');
-        badge.textContent = '上传中';
-        badge.style.cssText = 'position:absolute;left:3px;bottom:3px;padding:1px 5px;border-radius:6px;background:rgba(17,17,17,.62);color:#fff;font-size:9px;line-height:14px;pointer-events:none';
-        thumb?.appendChild(badge);
-        pendingUploads += 1;
-        try {
-          const body = await compress(file);
-          const res = await fetch(`/api/upload?purpose=reference&name=${encodeURIComponent(body.name || file.name)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/octet-stream' },
-            body,
-          });
-          const data = (await res.json().catch(() => ({}))) as any;
-          if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-          badge.remove();
-          // 上传期间用户可能已经叉掉，别再写回全局
-          if (!thumb || !thumb.isConnected) {
-            if (localUrl) URL.revokeObjectURL(localUrl);
-            continue;
-          }
-          thumb.dataset.refThumb = data.url;
-          const img = thumb.querySelector('img');
-          if (img) img.src = data.url;
-          if (localUrl) URL.revokeObjectURL(localUrl);
-          window.__referenceUrls!.push(data.url);
-          /* 槽位键：图片槽位自带 data-ref-slot-kind（image_url / image_url_2 …），
-             但视频、音频槽位没有这个属性 —— 结果上传成功的参考视频/音频永远进不了
-             window.__referenceInputs，生成时被静默丢掉（模型其实支持 video_url / audio_url）。
-             这里按 accept + 同类 input 的序号补出键名；模型只定义到第 3 个，多的不映射。 */
-          let slot = input.closest('[data-ref-slot-kind]')?.getAttribute('data-ref-slot-kind');
-          if (!slot) {
-            const acc = input.accept || '';
-            const kind = acc.includes('video') ? 'video_url' : acc.includes('audio') ? 'audio_url' : '';
-            if (kind) {
-              const peers = Array.from(
-                document.querySelectorAll<HTMLInputElement>(`input[type="file"][accept*="${kind === 'video_url' ? 'video' : 'audio'}"]`),
-              );
-              const idx = peers.indexOf(input);
-              if (idx >= 0 && idx < 3) slot = idx === 0 ? kind : `${kind}_${idx + 1}`;
-            }
-          }
-          if (slot) window.__referenceInputs![slot] = data.url;
-        } catch (err: any) {
-          if (thumb?.isConnected) {
-            thumb.remove();
-            const icon = input.closest('label')?.querySelector('svg');
-            if (icon) (icon as SVGElement).style.display = '';
-            updateCount(input);
-          }
-          if (localUrl) URL.revokeObjectURL(localUrl);
-          await notify(`参考文件上传失败：${err?.message || err}`);
-        } finally {
-          pendingUploads = Math.max(0, pendingUploads - 1);
-        }
-      }
       input.value = '';
+      if (!files.length) return;
+      const grid = input.closest('.generate-reference-grid');
+      if (grid && files.length > 1) {
+        // 多选时把文件依次分配给当前 grid 中空闲的槽位，不再互相覆盖
+        const allInputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+        const emptyInputs = allInputs.filter((inp) => !inp.closest('label')?.querySelector('[data-ref-thumb]'));
+        const targets = [
+          input,
+          ...emptyInputs.filter((inp) => inp !== input),
+        ];
+        await Promise.all(
+          files.slice(0, targets.length).map((f, idx) => uploadToInput(targets[idx], f)),
+        );
+        return;
+      }
+      await uploadToInput(input, files[0]);
     };
 
     const attach = () => {
@@ -266,6 +364,7 @@ export function ReferenceUploads() {
         }
         wired.push({ input, handler, label, labelHandler });
       }
+      syncDynamicGrids();
     };
 
     attach();
@@ -287,6 +386,7 @@ export function ReferenceUploads() {
         el.textContent = `0/${max.trim()}`;
       });
       document.querySelectorAll<HTMLElement>('.generate-reference-grid').forEach((el) => el.removeAttribute('data-disabled'));
+      syncDynamicGrids();
       // 让 PromptUploads 那边重新算一次互斥
       try { window.dispatchEvent(new CustomEvent('prompt-uploads:change', { detail: { count: 0, slots: [] } })); } catch { /* ignore */ }
     };
@@ -303,7 +403,9 @@ export function ReferenceUploads() {
        看起来像没提交干净，下次生成还会误用同一张。
        这条以前完全没有，只有切 tab 才清。 */
     const onSubmitted = () => clearAllSlots();
+    const onResetEvent = () => syncDynamicGrids();
     window.addEventListener('generate-submitted', onSubmitted);
+    window.addEventListener('reference-uploads:reset', onResetEvent);
     // 参考图还在上传时点击生成：拦一下，避免请求里没有参考图
     const guardSubmit = (event: Event) => {
       if (!pendingUploads) return;
@@ -322,6 +424,7 @@ export function ReferenceUploads() {
       document.removeEventListener('click', guardSubmit, true);
       document.removeEventListener('click', resetOnTab, true);
       window.removeEventListener('generate-submitted', onSubmitted);
+      window.removeEventListener('reference-uploads:reset', onResetEvent);
       for (const w of wired) {
         w.input.removeEventListener('change', w.handler);
         if (w.labelHandler) w.label?.removeEventListener('click', w.labelHandler);

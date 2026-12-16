@@ -549,7 +549,7 @@ export default function EcommerceWorkspace() {
     }
   };
 
-  const refMax = 4 + slotBoost;
+  const refMax = 8;
   const addRefs = async (files: FileList | null) => {
     if (!files?.length) return;
     const picked = Array.from(files).slice(0, Math.max(0, refMax - refs.length));
@@ -1474,9 +1474,11 @@ export default function EcommerceWorkspace() {
                   images={refs}
                   onAdd={addRefs}
                   onRemove={removeRef}
+                  onClear={() => {
+                    setRefs([]);
+                    setEditRect(null);
+                  }}
                   max={refMax}
-                  canAddSlot={refMax < 8}
-                  onAddSlot={() => setSlotBoost((v) => Math.min(4, v + 1))}
                 />
               )}
               {tab === 'edit' ? (

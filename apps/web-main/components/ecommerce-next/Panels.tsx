@@ -233,18 +233,28 @@ export function ReferenceCard({
   images,
   onAdd,
   onRemove,
-  max = 4,
-  canAddSlot = false,
-  onAddSlot,
+  onClear,
+  max = 8,
 }: {
   images: string[];
   onAdd: (files: FileList | null) => void;
   onRemove: (index: number) => void;
+  onClear?: () => void;
   max?: number;
   canAddSlot?: boolean;
   onAddSlot?: () => void;
 }) {
   const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const [dragging, setDragging] = React.useState(false);
+
+  const handleClear = () => {
+    if (onClear) {
+      onClear();
+      return;
+    }
+    for (let i = images.length - 1; i >= 0; i -= 1) onRemove(i);
+  };
+
   return (
     <Section
       title="参考图片"
@@ -255,38 +265,66 @@ export function ReferenceCard({
         </span>
       }
     >
-      <div className="generate-reference-grid">
-        {Array.from({ length: max }).map((_, i) => {
-          const src = images[i];
-          return (
-            <div className="generate-reference-slot" key={src ? `${i}-${src.slice(-12)}` : `slot-${i}`}>
-              {src ? (
-                <div className="generate-reference-tile">
-                  <img src={src} alt={`参考图 ${i + 1}`} />
-                  <button type="button" onClick={() => onRemove(i)} title="移除">×</button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="generate-reference-tile"
-                  onClick={() => inputRef.current?.click()}
-                  aria-label="选择图片"
-                >
-                  ＋
-                </button>
-              )}
-              <span className="generate-reference-media-num">图片 {i + 1}</span>
-            </div>
-          );
-        })}
-        {canAddSlot && onAddSlot ? (
+      <div
+        className="wp-ref-strip"
+        data-drop={dragging ? '1' : undefined}
+        onDragOver={(e) => {
+          if (!e.dataTransfer?.types?.includes('Files')) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          if (!dragging) setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          if (e.dataTransfer?.files?.length) onAdd(e.dataTransfer.files);
+        }}
+      >
+        {images.map((src, i) => (
+          <div className="wp-ref-card" key={`${i}-${src.slice(-16)}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt={`参考图 ${i + 1}`} />
+            <button
+              type="button"
+              className="wp-ref-card__x"
+              onClick={() => onRemove(i)}
+              title="移除"
+              aria-label="移除参考图"
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        {images.length < max ? (
           <button
             type="button"
-            className="generate-reference-slot generate-reference-add-slot"
-            onClick={onAddSlot}
-            title="增加一个图片位"
+            className="wp-ref-card-btn"
+            onClick={() => inputRef.current?.click()}
+            title="上传参考图片（支持多选或拖拽）"
+            aria-label="上传参考图片"
           >
-            ＋<span>加位</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="M12 5v14" />
+            </svg>
+          </button>
+        ) : null}
+        {images.length > 0 ? (
+          <button
+            type="button"
+            className="wp-ref-card-btn wp-ref-card-btn--clear"
+            onClick={handleClear}
+            title="清空全部参考图"
+            aria-label="清空全部参考图"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h18" />
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+              <line x1="10" x2="10" y1="11" y2="17" />
+              <line x1="14" x2="14" y1="11" y2="17" />
+            </svg>
           </button>
         ) : null}
       </div>
