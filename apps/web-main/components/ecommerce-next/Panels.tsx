@@ -124,9 +124,13 @@ export function PromptCard({
             type="button"
             className={`generate-ai-toggle${busy ? '' : ' is-live'}`}
             onClick={improve}
-            disabled={busy}
+            disabled={busy || !value.trim()}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
           >
-            {busy ? '✨ 扩写中…' : '✨ AI 提示词'}
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+            </svg>
+            <span>{busy ? '扩写中…' : 'AI 提示词'}</span>
           </button>
           <button type="button" className="generate-prompt-expand" aria-label="放大编辑" title="放大编辑" onClick={() => setExpanded(true)}>⤢</button>
           <span className="generate-prompt-count">{value.length}/5000</span>

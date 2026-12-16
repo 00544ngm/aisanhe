@@ -595,6 +595,29 @@ html[data-theme='dark'] .generate-side-panel .generate-media-tab.is-active{
   margin-right:4px!important;
 }
 
+/* ---------- 全站「AI 提示词」按钮统一极简自适应骨架风，去掉荧光蓝底与发光 ---------- */
+.generate-ai-toggle,
+.generate-ai-toggle.is-live,
+html[data-theme='dark'] .generate-ai-toggle,
+html[data-theme='dark'] .generate-ai-toggle.is-live {
+  background: var(--bg-secondary, #f3f4f6) !important;
+  color: var(--text-primary, #111) !important;
+  border: 1px solid var(--border, rgba(128,128,128,.22)) !important;
+  box-shadow: none !important;
+  filter: none !important;
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+}
+.generate-ai-toggle:hover:not(:disabled),
+html[data-theme='dark'] .generate-ai-toggle:hover:not(:disabled) {
+  background: var(--bg-card-hover, rgba(128,128,128,.16)) !important;
+  box-shadow: none !important;
+}
+.generate-ai-toggle:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+}
+
 /* ---------- 生成页左侧：移除「底部」布局切换按钮 ---------- */
 .generate-side-panel .generate-layout-toggle{display:none!important}
 
