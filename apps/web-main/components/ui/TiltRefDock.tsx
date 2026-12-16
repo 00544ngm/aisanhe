@@ -29,6 +29,7 @@ export function TiltRefDock({
   onHoverImage,
   onLeaveImage,
   altPrefix = '参考图',
+  enablePaste = false,
 }: {
   images: string[];
   max?: number;
@@ -38,13 +39,31 @@ export function TiltRefDock({
   onHoverImage?: (src: string, rect: DOMRect) => void;
   onLeaveImage?: () => void;
   altPrefix?: string;
+  enablePaste?: boolean;
 }) {
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const dockRef = React.useRef<HTMLDivElement | null>(null);
   const closeTimerRef = React.useRef<number | null>(null);
+  const onAddRef = React.useRef(onAdd);
+  onAddRef.current = onAdd;
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState<{ left: number; top: number } | null>(null);
   const [dragging, setDragging] = React.useState(false);
+
+  // 支持 Ctrl+V 直接粘贴图片到参考图（纯文字粘贴照常进输入框，不拦截）
+  React.useEffect(() => {
+    if (!enablePaste) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'));
+      if (!files.length) return;
+      e.preventDefault();
+      const dt = new DataTransfer();
+      for (const f of files) dt.items.add(f);
+      onAddRef.current(dt.files);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [enablePaste]);
 
   const cancelClose = () => {
     if (closeTimerRef.current !== null) {
@@ -93,6 +112,7 @@ export function TiltRefDock({
       className="wp-tilt-dock"
       data-has-items={images.length > 0 ? '1' : '0'}
       data-drop={dragging ? '1' : undefined}
+      onClick={() => inputRef.current?.click()}
       onMouseEnter={openPopover}
       onMouseLeave={scheduleClose}
       onDragOver={(e) => {
@@ -113,7 +133,10 @@ export function TiltRefDock({
         className="wp-tilt-card"
         title={images.length > 0 ? '悬停查看 / 管理参考图，点击添加' : '上传参考图片（支持多选或拖拽）'}
         aria-label="上传参考图片"
-        onClick={() => inputRef.current?.click()}
+        onClick={(e) => {
+          e.stopPropagation();
+          inputRef.current?.click();
+        }}
       >
         {latest ? (
           <>

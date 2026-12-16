@@ -1343,32 +1343,50 @@ html[data-theme='light'] {
 }
 
 /* ================================================================
- * 统一「参考图片」倾斜小卡片 + 悬停展开浮层（与底部对话框 100% 一致）
+ * 统一「参考图片」内嵌凹槽 + 倾斜小卡片 + 悬停展开浮层
  * 覆盖：电商侧栏 / 模仿套图 (.wp-tilt-dock) 与 图像/视频生成侧栏 (.generate-reference-grid[data-tilt-ref="1"])
  * ================================================================ */
 .wp-tilt-dock {
   position: relative !important;
-  display: inline-flex !important;
+  display: flex !important;
   align-items: center !important;
   gap: 12px !important;
-  min-height: 76px !important;
-  padding: 6px 10px 6px 8px !important;
+  width: 100% !important;
+  min-height: 78px !important;
+  padding: 8px 12px !important;
   border-radius: 12px !important;
-  transition: background .15s ease, outline-color .15s ease !important;
+  border: 1px dashed var(--border) !important;
+  background: rgba(0, 0, 0, .025) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .06) !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  transition: background .15s ease, border-color .15s ease !important;
+}
+html[data-theme='dark'] .wp-tilt-dock {
+  background: rgba(0, 0, 0, .28) !important;
+  border-color: var(--border) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .42) !important;
+}
+.wp-tilt-dock:hover {
+  border-color: var(--text-secondary) !important;
+  background: rgba(0, 0, 0, .04) !important;
+}
+html[data-theme='dark'] .wp-tilt-dock:hover {
+  background: rgba(0, 0, 0, .36) !important;
 }
 .wp-tilt-dock[data-drop='1'] {
-  outline: 1.5px dashed var(--text-secondary) !important;
-  outline-offset: 2px !important;
+  border-style: dashed !important;
+  border-color: var(--text-primary) !important;
   background: var(--bg-card-hover) !important;
 }
 .wp-tilt-card {
   position: relative !important;
   flex: 0 0 auto !important;
-  width: 48px !important;
-  height: 64px !important;
-  min-width: 48px !important;
-  min-height: 64px !important;
-  border-radius: 10px !important;
+  width: 46px !important;
+  height: 60px !important;
+  min-width: 46px !important;
+  min-height: 60px !important;
+  border-radius: 9px !important;
   border: 1px solid var(--border) !important;
   background: var(--bg-secondary) !important;
   color: var(--text-secondary) !important;
@@ -1379,18 +1397,19 @@ html[data-theme='light'] {
   padding: 0 !important;
   margin: 0 !important;
   overflow: visible !important;
-  transform: rotate(-8deg) !important;
-  transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease, border-color .15s ease, background .15s ease !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, .08) !important;
+  transform: rotate(-6deg) !important;
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1), border-color .15s ease, background .15s ease, color .15s ease !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08) !important;
 }
 html[data-theme='dark'] .wp-tilt-card {
   background: var(--bg-secondary) !important;
   border-color: var(--border) !important;
   color: var(--text-secondary) !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, .38) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 1px 3px rgba(0, 0, 0, .24) !important;
 }
-.wp-tilt-card:hover {
-  transform: rotate(-8deg) scale(1.06) !important;
+.wp-tilt-card:hover,
+.wp-tilt-dock:hover .wp-tilt-card {
+  transform: rotate(-6deg) scale(1.04) !important;
   background: var(--bg-card-hover) !important;
   border-color: var(--text-secondary) !important;
   color: var(--text-primary) !important;

@@ -243,6 +243,10 @@ export function ReferenceUploads() {
           if (!dock) {
             dock = document.createElement('div');
             dock.className = 'wp-tilt-dock';
+            dock.addEventListener('click', (e) => {
+              e.preventDefault();
+              triggerGridUpload(grid);
+            });
             dock.addEventListener('mouseenter', () => openPopoverForGrid(grid, dock!));
             dock.addEventListener('mouseleave', scheduleClosePopover);
             dock.addEventListener('dragover', (e) => {

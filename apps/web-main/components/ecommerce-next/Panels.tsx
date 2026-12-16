@@ -261,6 +261,7 @@ export function ReferenceCard({
         onAdd={onAdd}
         onRemove={onRemove}
         onClear={onClear}
+        enablePaste
       />
     </Section>
   );
