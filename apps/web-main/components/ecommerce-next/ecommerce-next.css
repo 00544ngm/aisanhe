@@ -1101,7 +1101,22 @@ html[data-theme='dark'] .ec-left .generate-submit-button:hover:not(:disabled) {
 }
 .ec-left .generate-submit-button:disabled,
 html[data-theme='dark'] .ec-left .generate-submit-button:disabled {
-  opacity: 0.42 !important;
+  background: var(--bg-secondary, #1c1c1e) !important;
+  color: var(--text-muted, var(--text-secondary, #777)) !important;
+  border-color: var(--border, rgba(128,128,128,.2)) !important;
+  opacity: 0.7 !important;
+  cursor: not-allowed !important;
+}
+/* 卡片底部 .ec-ghost（标注/复用/+图/下载）统一走全主题自适应骨架，深色模式不再变纯白贴纸 */
+.ec-canvas .ec-tile .ec-ghost,
+html[data-theme='dark'] .ec-canvas .ec-tile .ec-ghost {
+  background: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border) !important;
+}
+.ec-canvas .ec-tile .ec-ghost:hover,
+html[data-theme='dark'] .ec-canvas .ec-tile .ec-ghost:hover {
+  background: var(--bg-card-hover) !important;
 }
 /* 卡片质感与功能键恢复 */
 .ec-canvas .ec-tile {

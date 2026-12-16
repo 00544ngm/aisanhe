@@ -82,13 +82,13 @@ const TABS: TabDef[] = [
 ];
 
 const EMPTY_PROMPT: Record<string, string> = {
-  image: '一只白色陶瓷马克杯，浅灰背景，柔和棚拍光',
-  whitebg: '一只白色陶瓷马克杯',
-  batch: '同一款产品不同角度，保持材质与光线一致',
-  edit: '把背景换成浅木色桌面，保留产品不变',
-  optimize: '电商主图：纯白背景，产品居中，边缘干净，细节清晰',
-  imitate: '按参考图的光影与构图，替换为我的产品',
-  marketing: '夏季促销主视觉，产品居中，留出标题空间，浅色渐变背景',
+  image: '',
+  whitebg: '',
+  batch: '',
+  edit: '',
+  optimize: '',
+  imitate: '',
+  marketing: '',
   combo: '',
 };
 
@@ -1427,7 +1427,7 @@ export default function EcommerceWorkspace() {
                     </div>
                     <div className="ec-card-hint" style={{ marginTop: 0 }}>最多 10 张，单张计费</div>
                   </div>
-                  <SubmitBar label="主图优化 · 立即生成" busy={busy} onRun={runOptimize} />
+                  <SubmitBar label="主图优化 · 立即生成" busy={busy} disabled={!optRefs.length} onRun={runOptimize} />
                 </>
               ) : null}
               {presetList.length && tab !== 'image' && tab !== 'optimize' ? (
@@ -1710,6 +1710,13 @@ export default function EcommerceWorkspace() {
                         : `${current.label} · 立即生成`
                   }
                   busy={busy || infiniteRunning}
+                  disabled={
+                    tab === 'combo'
+                      ? !comboA.length || !comboB.length
+                      : tab === 'batch'
+                        ? !slots.some((s) => s.prompt.trim()) && !refs.length
+                        : !prompt.trim() && !refs.length
+                  }
                   onRun={tab === 'batch' ? runBatch : tab === 'combo' ? runCombo : runImage}
                 />
               )}
