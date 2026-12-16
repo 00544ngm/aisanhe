@@ -149,18 +149,28 @@ export function FormatSelectPill({
   );
 }
 
-/** 带格式选择菜单的单图下载按钮（用于大图预览或卡片操作行） */
+/** 带格式选择菜单的单图下载按钮（用于大图预览、电商卡片或作品卡片右上角） */
 export function DownloadWithFormatButton({
   url,
   baseName,
   className,
+  style,
   label = '下载',
+  compact = false,
+  iconOnly = false,
+  align = 'left',
+  dropUp = false,
   onDone,
 }: {
   url: string;
   baseName?: string;
   className?: string;
+  style?: React.CSSProperties;
   label?: string;
+  compact?: boolean;
+  iconOnly?: boolean;
+  align?: 'left' | 'right';
+  dropUp?: boolean;
   onDone?: (fmt: ImageDownloadFormat) => void;
 }) {
   const [fmt, setFmt] = useDownloadFormat();
@@ -197,22 +207,66 @@ export function DownloadWithFormatButton({
     }
   };
 
+  const triggerStyle: React.CSSProperties = compact
+    ? {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 3,
+        whiteSpace: 'nowrap',
+        padding: '0 8px',
+        ...style,
+      }
+    : {
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        whiteSpace: 'nowrap',
+        ...style,
+      };
+
   return (
-    <div ref={wrapRef} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+    <div
+      ref={wrapRef}
+      style={{
+        position: iconOnly ? 'static' : 'relative',
+        display: 'inline-flex',
+        alignItems: 'center',
+      }}
+      onClick={(e) => e.stopPropagation()}
+    >
       <button
         type="button"
         className={className}
         disabled={busy}
-        title="选择格式并下载"
+        aria-label={label}
+        title={`选择格式并下载（当前：${fmt === 'original' ? '原图' : fmt.toUpperCase()}）`}
+        style={iconOnly ? style : triggerStyle}
         onClick={(e) => {
+          e.preventDefault();
           e.stopPropagation();
           setOpen((v) => !v);
         }}
       >
-        <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
-        </svg>
-        {busy ? '转换中…' : label}
+        {iconOnly ? (
+          <svg xmlns="http://www.w3.org/2000/svg" width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
+          </svg>
+        ) : compact ? (
+          <>
+            <span>{busy ? '转换中' : label}</span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: 0.7 }}>
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </>
+        ) : (
+          <>
+            <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
+            </svg>
+            <span>{busy ? '转换中…' : label}</span>
+          </>
+        )}
       </button>
 
       {open ? (
@@ -221,9 +275,13 @@ export function DownloadWithFormatButton({
           onClick={(e) => e.stopPropagation()}
           style={{
             position: 'absolute',
-            left: 0,
-            top: 'calc(100% + 6px)',
-            minWidth: 176,
+            ...(align === 'right' ? { right: iconOnly ? 8 : 0 } : { left: 0 }),
+            ...(dropUp
+              ? { bottom: 'calc(100% + 6px)' }
+              : iconOnly
+                ? { top: 40 }
+                : { top: 'calc(100% + 6px)' }),
+            minWidth: 172,
             padding: 4,
             borderRadius: 10,
             background: 'var(--bg-elevated, var(--bg-card))',

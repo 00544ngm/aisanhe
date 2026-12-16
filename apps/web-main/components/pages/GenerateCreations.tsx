@@ -503,12 +503,12 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
     <div className="generate-creations-tilegrid" data-generate-creations={type} style={listView ? { gridTemplateColumns: '1fr' } : undefined}>
       <style>{`
         .wp-card-quick-bar{
-          position:absolute;left:6px;right:6px;bottom:6px;z-index:4;
+          position:absolute;left:8px;right:8px;bottom:8px;z-index:4;
           display:flex;flex-wrap:wrap;gap:4px;justify-content:center;
           padding:5px;border-radius:10px;
-          background:var(--bg-elevated, var(--bg-card));
-          border:1px solid var(--border);
-          box-shadow:0 6px 18px rgba(0,0,0,.18);
+          background:rgba(15,18,24,.72);backdrop-filter:blur(10px);
+          border:1px solid rgba(255,255,255,.14);
+          box-shadow:0 8px 20px rgba(0,0,0,.28);
           opacity:0;transform:translateY(4px);pointer-events:none;
           transition:opacity .16s ease,transform .16s ease;
         }
@@ -517,13 +517,13 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
           opacity:1;transform:translateY(0);pointer-events:auto;
         }
         .wp-card-quick-btn{
-          border:1px solid var(--border-subtle, var(--border));
+          border:1px solid rgba(255,255,255,.14);
           border-radius:7px;padding:4px 8px;font-size:11px;line-height:1.2;
-          background:var(--bg-secondary);color:var(--text-primary);
+          background:rgba(255,255,255,.1);color:#f3f4f6;
           cursor:pointer;white-space:nowrap;
-          transition:background .14s ease,border-color .14s ease;
+          transition:background .14s ease,border-color .14s ease,color .14s ease;
         }
-        .wp-card-quick-btn:hover{background:var(--bg-card-hover);border-color:var(--border)}
+        .wp-card-quick-btn:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.28);color:#fff}
         .wp-skel-bar{
           position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1000;
           display:inline-flex;align-items:center;gap:8px;
@@ -908,26 +908,24 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                         </div>
                       ) : null}
                       {media ? (
-                        <a
-                          className="generate-creation-download"
-                          href={media}
-                          download
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            if (!isVideo && !isAudio && downloadFmt !== 'original') {
-                              event.preventDefault();
-                              void downloadMediaWithFormat(media, (item.prompt || item.id).slice(0, 28), downloadFmt);
-                            }
-                          }}
-                          aria-label="下载"
-                          title={!isVideo && !isAudio ? `下载（当前格式：${downloadFmt === 'original' ? '原图' : downloadFmt.toUpperCase()}）` : '下载'}
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M12 15V3" />
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                            <path d="m7 10 5 5 5-5" />
-                          </svg>
-                        </a>
+                        !isVideo && !isAudio ? (
+                          <DownloadWithFormatButton
+                            url={media}
+                            baseName={(item.prompt || item.id).slice(0, 28)}
+                            className="generate-creation-download"
+                            iconOnly
+                            align="right"
+                            onDone={(fmt) => showToast(`已按 ${fmt === 'original' ? '原图' : fmt.toUpperCase()} 格式下载`)}
+                          />
+                        ) : (
+                          <a className="generate-creation-download" href={media} download onClick={(event) => event.stopPropagation()} aria-label="下载" title="下载">
+                            <svg xmlns="http://www.w3.org/2000/svg" width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M12 15V3" />
+                              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                              <path d="m7 10 5 5 5-5" />
+                            </svg>
+                          </a>
+                        )
                       ) : null}
                       {media && !selecting && !isAudio ? (
                         <div className="wp-card-quick-bar" onClick={(e) => e.stopPropagation()}>

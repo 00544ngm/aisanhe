@@ -1,6 +1,9 @@
 'use client';
 import { useModelLabel } from '@/lib/model-labels';
 import { askConfirm } from '@/lib/dialog';
+import { showToast } from '@/components/app/Toast';
+import { downloadMediaWithFormat, getSavedDownloadFormat } from '@/lib/image-download';
+import { DownloadWithFormatButton } from '@/components/ui/DownloadFormatMenu';
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
@@ -324,18 +327,7 @@ export function AssetsDetailDialog() {
             onClick={() => {
               const url = detail?.video || detail?.media;
               if (!url) return;
-              /* 同 AssetsActions：原来只把 title 当文件名，没有扩展名 */
-              const ext = (url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'jpg').toLowerCase();
-              const base = String(detail?.title || 'asset').replace(/[\\/:*?"<>|]/g, '_');
-              const name = /\.[a-z0-9]{2,5}$/i.test(base) ? base : `${base}.${ext}`;
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = name;
-              a.target = '_blank';
-              a.rel = 'noopener';
-              document.body.appendChild(a);
-              a.click();
-              a.remove();
+              void downloadMediaWithFormat(url, detail?.title || 'asset', detail?.video ? 'original' : getSavedDownloadFormat());
             }}
             style={{ ...btn, width: 32, padding: 0 }}
           >
@@ -452,9 +444,22 @@ export function AssetsDetailDialog() {
               <button type="button" data-detail-act="share" onClick={() => void share()} style={btn}>
                 分享
               </button>
-              <a href={detail.media} download style={{ ...btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', background: 'var(--accent,#4f8cff)', color: '#fff', border: 0 }}>
-                下载
-              </a>
+              {!detail.video ? (
+                <DownloadWithFormatButton
+                  url={detail.media}
+                  baseName={detail.title || 'asset'}
+                  label="下载"
+                  compact
+                  align="right"
+                  dropUp
+                  style={{ ...btn, background: 'var(--text-primary)', color: 'var(--bg-card)', borderColor: 'var(--text-primary)' }}
+                  onDone={(fmt) => showToast(`已按 ${fmt === 'original' ? '原图' : fmt.toUpperCase()} 格式下载`)}
+                />
+              ) : (
+                <a href={detail.media} download style={{ ...btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', background: 'var(--text-primary)', color: 'var(--bg-card)', borderColor: 'var(--text-primary)' }}>
+                  下载
+                </a>
+              )}
             </div>
           </div>
         </div>

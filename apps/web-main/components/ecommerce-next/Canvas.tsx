@@ -417,6 +417,8 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                       baseName={(tile.prompt || tile.id || 'ecommerce').slice(0, 28)}
                       className="ec-ghost"
                       label="下载"
+                      compact
+                      align="right"
                     />
                   ) : (
                     <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onDownload(tile)}>下载</button>
@@ -536,6 +538,9 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   baseName={(openTile.prompt || openTile.id || 'ecommerce').slice(0, 28)}
                   className="ec-ghost"
                   label="下载"
+                  compact
+                  align="right"
+                  dropUp
                 />
               ) : (
                 <button type="button" className="ec-ghost" onClick={() => onDownload(openTile)}>下载</button>
