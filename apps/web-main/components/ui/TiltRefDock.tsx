@@ -49,6 +49,24 @@ export function TiltRefDock({
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState<{ left: number; top: number } | null>(null);
   const [dragging, setDragging] = React.useState(false);
+  const [preview, setPreview] = React.useState<{ src: string; left: number; top: number } | null>(null);
+
+  const showPreview = (src: string, rect: DOMRect) => {
+    if (onHoverImage) {
+      onHoverImage(src, rect);
+      return;
+    }
+    const size = 240;
+    const left = Math.max(10, Math.min(rect.left, window.innerWidth - size - 12));
+    const preferTop = rect.top - size - 12;
+    const top = preferTop >= 10 ? preferTop : Math.min(window.innerHeight - size - 12, rect.bottom + 12);
+    setPreview({ src, left, top });
+  };
+
+  const hidePreview = () => {
+    setPreview(null);
+    onLeaveImage?.();
+  };
 
   // 支持 Ctrl+V 直接粘贴图片到参考图（纯文字粘贴照常进输入框，不拦截）
   React.useEffect(() => {
@@ -84,19 +102,22 @@ export function TiltRefDock({
     cancelClose();
     closeTimerRef.current = window.setTimeout(() => {
       setOpen(false);
-      onLeaveImage?.();
+      hidePreview();
     }, 130);
   };
 
   React.useEffect(() => {
-    if (!images.length) setOpen(false);
+    if (!images.length) {
+      setOpen(false);
+      setPreview(null);
+    }
   }, [images.length]);
 
   React.useEffect(() => () => cancelClose(), []);
 
   const handleClear = () => {
     setOpen(false);
-    onLeaveImage?.();
+    hidePreview();
     if (onClear) {
       onClear();
       return;
@@ -189,11 +210,9 @@ export function TiltRefDock({
                   <img
                     src={src}
                     alt={`${altPrefix} ${i + 1}`}
-                    onMouseEnter={(e) => {
-                      if (!onHoverImage) return;
-                      onHoverImage(src, (e.currentTarget as HTMLElement).getBoundingClientRect());
-                    }}
-                    onMouseLeave={() => onLeaveImage?.()}
+                    style={{ cursor: 'zoom-in' }}
+                    onMouseEnter={(e) => showPreview(src, (e.currentTarget as HTMLElement).getBoundingClientRect())}
+                    onMouseLeave={hidePreview}
                   />
                   <button
                     type="button"
@@ -203,7 +222,7 @@ export function TiltRefDock({
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      onLeaveImage?.();
+                      hidePreview();
                       onRemove(i);
                     }}
                   >
@@ -239,6 +258,18 @@ export function TiltRefDock({
               >
                 {TRASH_ICON}
               </button>
+            </div>,
+            document.body,
+          )
+        : null}
+      {preview && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className="wp-tilt-hover-preview"
+              style={{ left: preview.left, top: preview.top }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={preview.src} alt="参考图预览" />
             </div>,
             document.body,
           )

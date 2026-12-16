@@ -924,7 +924,23 @@
 .ec-canvas .ec-viewport { scrollbar-width: none; }
 .ec-canvas .ec-viewport::-webkit-scrollbar { width: 0; height: 0; }
 /* 媒体条不得越界遮挡画布 */
-.ec-left { position: relative; overflow-x: hidden; overflow-y: auto; }
+.ec-left { position: relative; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; }
+/* 内容较少的电商 tab（如主图优化、白底图、局部修改）：让主输入框自然拉长撑满空余高度，把「立即生成」稳稳顶到底部 */
+.ec-left > .generate-control-section:has(.generate-prompt-box),
+.ec-left > .generate-control-section:has(textarea[placeholder*="都市白领"]) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.ec-left > .generate-control-section:has(.generate-prompt-box) > .generate-prompt-box {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+.ec-left > .generate-control-section:has(.generate-prompt-box) .generate-prompt-textarea,
+.ec-left > .generate-control-section:has(textarea[placeholder*="都市白领"]) > .ec-textarea {
+  flex: 1 1 auto;
+}
 .ec-left .generate-media-tabs {
   position: static !important;
   margin: 0 0 10px 0 !important;
@@ -1146,8 +1162,13 @@ html[data-theme='dark'] .ec-canvas .ec-tile .ec-ghost:hover {
 }
 .ec-left .ec-bgseg button span { font-size: 12.5px; font-weight: 600; }
 .ec-left .ec-bgseg button em { font-style: normal; font-size: 10.5px; color: #a1a1aa; letter-spacing: .02em; }
-.ec-left .ec-bgseg button[data-on='true'] { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08); color: #111; }
-.ec-left .ec-bgseg button[data-on='true'] span { color: rgb(255,47,146); }
+.ec-left .ec-bgseg button[data-on='true'] {
+  background: var(--bg-elevated, var(--bg-card));
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(0,0,0,.08);
+  color: var(--text-primary);
+}
+.ec-left .ec-bgseg button[data-on='true'] span { color: var(--text-primary); }
 .ec-left .ec-switch { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: #4b5563; }
 /* 参考图四槽等宽 */
 .ec-left .generate-reference-grid { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-auto-flow: row !important; grid-auto-columns: auto !important; gap: 8px; }

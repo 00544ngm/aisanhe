@@ -26,6 +26,7 @@ import { consumeMediaHandoff } from '@/lib/media-handoff';
 import { ExtraFields, ModelPicker, ParamsCard, PromptCard, ReferenceCard, Section, SubmitBar } from './Panels';
 import type { ExtraFieldDef } from './Panels';
 import { Dropdown } from './Dropdown';
+import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { AnnotateModal } from './AnnotateModal';
 import { CutoutModal } from './CutoutModal';
 import { FeedbackModal } from './FeedbackModal';
@@ -313,11 +314,7 @@ export default function EcommerceWorkspace() {
 
   const [history, setHistory] = React.useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = React.useState(false);
-  const [slots, setSlots] = React.useState<{ id: string; prompt: string }[]>([
-    { id: 's1', prompt: '' },
-    { id: 's2', prompt: '' },
-    { id: 's3', prompt: '' },
-  ]);
+  const [batchPrompts, setBatchPrompts] = React.useState<string[]>([]);
 
   const [reverseSrc, setReverseSrc] = React.useState('');
   const [reverseOut, setReverseOut] = React.useState('');
@@ -556,17 +553,16 @@ export default function EcommerceWorkspace() {
     const encoded = await Promise.all(picked.map((f) => fileToDataUrl(f)));
     const next = [...refs, ...encoded].slice(0, refMax);
     setRefs(next);
+    setBatchPrompts((prev) => [...prev, ...encoded.map(() => '')].slice(0, refMax));
     setEditRect(null);
     setEditStrokes([]);
-    /* 出图张数**不再跟随参考图数量**。
-       之前这里是「加几张参考图就把张数改成几张」，结果把用户手选的张数覆盖掉 ——
-       想好出 2 张，一上传参考图就被改成 4 张。现在张数完全由用户自己点 ＋/－ 决定。 */
   };
 
   const removeRef = (index: number) => {
     setEditRect(null);
     setEditStrokes([]);
     setRefs((prev) => prev.filter((_, i) => i !== index));
+    setBatchPrompts((prev) => prev.filter((_, i) => i !== index));
   };
 
   const addCombo = async (files: FileList | null, which: 'A' | 'B') => {
@@ -680,37 +676,42 @@ export default function EcommerceWorkspace() {
   };
 
   const runBatch = async () => {
-    const picked = slots.filter((s) => s.prompt.trim());
-    if (!picked.length) return setError('请至少填写一个图位的提示词');
+    if (!refs.length) return setError('请先上传至少一张参考图片');
+    const items = refs.map((refUrl, i) => ({
+      refUrl,
+      prompt: (batchPrompts[i] || '').trim() || prompt.trim(),
+    }));
+    const picked = items.filter((item) => item.prompt);
+    if (!picked.length) return setError('请填写提示词或各图的单独要求');
     if (!model) return setError('请先选择模型');
     setError('');
     setBusy(true);
     const stamp = Date.now();
-    const jobs = picked.map((slot, i) => ({
-      slot,
+    const jobs = picked.map((item, i) => ({
+      item,
       i,
       pending: {
-        id: `pending-${slot.id}-${stamp}-${i}`,
+        id: `pending-batch-${stamp}-${i}`,
         url: '',
         status: 'pending' as const,
-        prompt: slot.prompt,
+        prompt: item.prompt,
         model,
       } as GenImage,
     }));
     // 先把所有图位的占位卡一次画出来，避免用户以为只生成了一张
     setTiles((prev) => [...jobs.map((j) => j.pending), ...prev]);
     await runWithLimit(
-      jobs.map(({ slot, i, pending }) => async () => {
+      jobs.map(({ item, pending }) => async () => {
         try {
           const results = await submitImage({
             module: 'batch',
             model,
-            prompt: slot.prompt,
+            prompt: item.prompt,
             negativePrompt: negative,
             ratio,
             size: size || SIZE_MAP[ratio],
             quality,
-            references: refs.length ? [refs[i % refs.length]] : [],
+            references: [item.refUrl],
           });
           setTiles((prev) => [
             ...results.map((r) => ({ ...r, kind: 'image' as const })),
@@ -1225,7 +1226,7 @@ export default function EcommerceWorkspace() {
                   {item.images?.[0] && !/\.(mp4|mov|webm)(\?|$)/i.test(item.images[0]) ? (
                     <HistoryThumb src={item.images[0]} />
                   ) : (
-                    <div style={{ width: 48, height: 48, borderRadius: 8, background: '#f5f6f8', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a5a9b3', fontSize: 11 }}>
+                    <div style={{ width: 48, height: 48, borderRadius: 8, background: 'var(--bg-secondary)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: 11 }}>
                       {item.images?.length ? '视频' : '—'}
                     </div>
                   )}
@@ -1264,32 +1265,22 @@ export default function EcommerceWorkspace() {
                   ))}
                 </div>
               </Section>
-              <Section title="上传图片">
-                <div className="ec-upload-row">
-                  {reverseSrc ? (
-                    <div className="ec-upload-preview">
-                      <img src={reverseSrc} alt="待解析" />
-                      <button type="button" onClick={() => setReverseSrc('')} title="移除" aria-label="移除">×</button>
-                    </div>
-                  ) : null}
-                  <div className="ec-upload" onClick={() => document.getElementById('ec-reverse-input')?.click()} role="button" tabIndex={0}>
-                    <span className="ec-upload-icon">＋</span>
-                    <span>
-                      <div style={{ fontSize: 13, color: '#1b1d22' }}>{reverseSrc ? '换一张' : '选择图片'}</div>
-                      <div style={{ fontSize: 12, color: '#8a8f99', marginTop: 2 }}>上传竞品图，反推出可复制的生图提示词</div>
-                    </span>
-                  </div>
-                </div>
-                <input
-                  id="ec-reverse-input"
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
+              <Section
+                title="上传图片"
+                extra={<span className="generate-reference-count">{reverseSrc ? '1/1' : '0/1'}</span>}
+              >
+                <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 8 }}>上传竞品图，反推出可复制的生图提示词</div>
+                <TiltRefDock
+                  images={reverseSrc ? [reverseSrc] : []}
+                  max={1}
+                  enablePaste
+                  altPrefix="待解析图"
+                  onAdd={async (files) => {
+                    const f = files?.[0];
                     if (f) setReverseSrc(await fileToDataUrl(f));
-                    e.currentTarget.value = '';
                   }}
+                  onRemove={() => setReverseSrc('')}
+                  onClear={() => setReverseSrc('')}
                 />
                 <div style={{ marginTop: 10 }}>
                   <SubmitBar label="分析图片，生成提示词" busy={reverseBusy} disabled={!reverseSrc} onRun={runReverse} />
@@ -1319,42 +1310,24 @@ export default function EcommerceWorkspace() {
                 <>
                   <Section
                     title="商品原图"
-                    extra={<span className="generate-reference-count">{optRefs.length}/{OPT_REF_MAX}</span>}
+                    extra={
+                      <span className="generate-reference-meta">
+                        <span className="generate-reference-multiselect-badge">可多选</span>
+                        <span className="generate-reference-count">{optRefs.length}/{OPT_REF_MAX}</span>
+                      </span>
+                    }
                   >
-                    {optRefs.length ? (
-                      <div className="ec-combo-grid">
-                        {optRefs.map((src, i) => (
-                          <div className="ec-upload-preview" key={`opt-${i}`}>
-                            <img src={src} alt={`商品原图 ${i + 1}`} />
-                            <button type="button" onClick={() => removeOptRef(i)} title="移除" aria-label="移除">×</button>
-                          </div>
-                        ))}
-                        {optRefs.length < OPT_REF_MAX ? (
-                          <div className="ec-combo-add" role="button" tabIndex={0} onClick={() => optInputRef.current?.click()}>
-                            <b>＋</b>
-                            <span>加一张</span>
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <div className="ec-upload" role="button" tabIndex={0} onClick={() => optInputRef.current?.click()}>
-                        <span className="ec-upload-icon">＋</span>
-                        <span>
-                          <div style={{ fontSize: 13 }}>上传商品原图（可多选，最多 {OPT_REF_MAX} 张）</div>
-                          <div className="ec-card-hint" style={{ marginTop: 2 }}>每张独立优化一遍；只改配色、文案与质感，产品本身保持不变</div>
-                        </span>
-                      </div>
-                    )}
-                    <input
-                      ref={optInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      hidden
-                      onChange={async (e) => {
-                        await addOptRef(e.target.files);
-                        e.currentTarget.value = '';
-                      }}
+                    <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 8 }}>
+                      每张独立优化一遍；只改配色、文案与质感，产品本身保持不变
+                    </div>
+                    <TiltRefDock
+                      images={optRefs}
+                      max={OPT_REF_MAX}
+                      enablePaste
+                      altPrefix="商品原图"
+                      onAdd={(files) => void addOptRef(files)}
+                      onRemove={removeOptRef}
+                      onClear={() => setOptRefs([])}
                     />
                     {optRefs.length > 1 ? (
                       <>
@@ -1430,6 +1403,19 @@ export default function EcommerceWorkspace() {
                   <SubmitBar label="主图优化 · 立即生成" busy={busy} disabled={!optRefs.length} onRun={runOptimize} />
                 </>
               ) : null}
+              {tab === 'optimize' || tab === 'combo' ? null : (
+                <ReferenceCard
+                  images={refs}
+                  onAdd={addRefs}
+                  onRemove={removeRef}
+                  onClear={() => {
+                    setRefs([]);
+                    setBatchPrompts([]);
+                    setEditRect(null);
+                  }}
+                  max={refMax}
+                />
+              )}
               {presetList.length && tab !== 'image' && tab !== 'optimize' ? (
                 <Section title="内置提示词">
                   <div className="ec-chips">
@@ -1469,18 +1455,6 @@ export default function EcommerceWorkspace() {
                   onChange={(k, v) => setExtraValues((prev) => ({ ...prev, [k]: v }))}
                 />
               ) : null}
-              {tab === 'optimize' || tab === 'combo' ? null : (
-                <ReferenceCard
-                  images={refs}
-                  onAdd={addRefs}
-                  onRemove={removeRef}
-                  onClear={() => {
-                    setRefs([]);
-                    setEditRect(null);
-                  }}
-                  max={refMax}
-                />
-              )}
               {tab === 'edit' ? (
                 refs[0] ? (
                   <Section title="修改区域">
@@ -1530,54 +1504,26 @@ export default function EcommerceWorkspace() {
                     title="A 图区 · 产品图"
                     extra={<span className="ec-combo-tag"><i>A</i>{comboA.length}/4</span>}
                   >
-                    <div className="ec-combo-grid">
-                      {comboA.map((src, i) => (
-                        <div className="ec-upload-preview" key={`a-${i}`}>
-                          <img src={src} alt={`A 组产品 ${i + 1}`} />
-                          <button type="button" onClick={() => removeCombo('A', i)} title="移除" aria-label="移除">×</button>
-                        </div>
-                      ))}
-                      {comboA.length < 4 ? (
-                        <div className="ec-combo-add" role="button" tabIndex={0} onClick={() => comboAInput.current?.click()}>
-                          <b>＋</b>
-                          <span>A 组产品</span>
-                        </div>
-                      ) : null}
-                    </div>
-                    <input
-                      ref={comboAInput}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      hidden
-                      onChange={(e) => { addCombo(e.target.files, 'A'); e.currentTarget.value = ''; }}
+                    <TiltRefDock
+                      images={comboA}
+                      max={4}
+                      altPrefix="A 组产品"
+                      onAdd={(files) => void addCombo(files, 'A')}
+                      onRemove={(i) => removeCombo('A', i)}
+                      onClear={() => setComboA([])}
                     />
                   </Section>
                   <Section
                     title="B 图区 · 辅品图"
                     extra={<span className="ec-combo-tag"><i>B</i>{comboB.length}/4</span>}
                   >
-                    <div className="ec-combo-grid">
-                      {comboB.map((src, i) => (
-                        <div className="ec-upload-preview" key={`b-${i}`}>
-                          <img src={src} alt={`B 组场景 ${i + 1}`} />
-                          <button type="button" onClick={() => removeCombo('B', i)} title="移除" aria-label="移除">×</button>
-                        </div>
-                      ))}
-                      {comboB.length < 4 ? (
-                        <div className="ec-combo-add" role="button" tabIndex={0} onClick={() => comboBInput.current?.click()}>
-                          <b>＋</b>
-                          <span>B 组场景</span>
-                        </div>
-                      ) : null}
-                    </div>
-                    <input
-                      ref={comboBInput}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      hidden
-                      onChange={(e) => { addCombo(e.target.files, 'B'); e.currentTarget.value = ''; }}
+                    <TiltRefDock
+                      images={comboB}
+                      max={4}
+                      altPrefix="B 组辅品"
+                      onAdd={(files) => void addCombo(files, 'B')}
+                      onRemove={(i) => removeCombo('B', i)}
+                      onClear={() => setComboB([])}
                     />
                   </Section>
                   <Section title="沃尔玛组合预设（内置提示词 · 自动去商标）">
@@ -1631,29 +1577,36 @@ export default function EcommerceWorkspace() {
                 </>
               ) : null}
               {tab === 'batch' ? (
-                <Section title={`批量图位（${slots.filter((s) => s.prompt.trim()).length}/${slots.length}）`}>
-                  {slots.map((slot, i) => (
-                    <div key={slot.id} style={{ marginBottom: 10 }}>
-                      <label className="ec-label">图 {i + 1}</label>
-                      <textarea
-                        className="ec-textarea"
-                        style={{ minHeight: 58 }}
-                        value={slot.prompt}
-                        placeholder={`图 ${i + 1} 的单独要求，例如：正面 45°、白底、无水印`}
-                        onChange={(e) =>
-                          setSlots((prev) => prev.map((s) => (s.id === slot.id ? { ...s, prompt: e.target.value } : s)))
-                        }
-                      />
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="ec-ghost"
-                    onClick={() => setSlots((prev) => [...prev, { id: `s${Date.now()}`, prompt: '' }])}
-                  >
-                    ＋ 增加图位
-                  </button>
-                </Section>
+                refs.length ? (
+                  <Section title={`各图单独要求（${refs.length} 张）`}>
+                    {refs.map((src, i) => (
+                      <div key={`batch-row-${i}-${src.slice(-12)}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 10 }}>
+                        <div style={{ position: 'relative', width: 44, height: 56, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border)', flex: '0 0 auto', background: 'var(--bg-secondary)' }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={src} alt={`图 ${i + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                          <span style={{ position: 'absolute', left: 2, bottom: 2, padding: '0 4px', borderRadius: 4, background: 'rgba(0,0,0,.72)', color: '#fff', fontSize: 9, lineHeight: '14px' }}>图{i + 1}</span>
+                        </div>
+                        <textarea
+                          className="ec-textarea"
+                          style={{ minHeight: 56, flex: 1 }}
+                          value={batchPrompts[i] || ''}
+                          placeholder={`图 ${i + 1} 的单独要求（留空则沿用上方通用提示词）`}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setBatchPrompts((prev) => {
+                              const next = [...prev];
+                              while (next.length < refs.length) next.push('');
+                              next[i] = val;
+                              return next;
+                            });
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </Section>
+                ) : (
+                  <div className="ec-card-hint">上传参考图片后，每张图会自动生成对应的单独要求输入框。</div>
+                )
               ) : null}
               {tab === 'whitebg' ? (
                 <Section title="背景">
@@ -1708,7 +1661,7 @@ export default function EcommerceWorkspace() {
                     infiniteRunning
                       ? '连续生成中…'
                       : tab === 'batch'
-                        ? `批量定向 · 生成 ${slots.filter((s) => s.prompt.trim()).length} 张`
+                        ? `批量定向 · 生成 ${refs.length} 张`
                         : `${current.label} · 立即生成`
                   }
                   busy={busy || infiniteRunning}
@@ -1716,7 +1669,7 @@ export default function EcommerceWorkspace() {
                     tab === 'combo'
                       ? !comboA.length || !comboB.length
                       : tab === 'batch'
-                        ? !slots.some((s) => s.prompt.trim()) && !refs.length
+                        ? !refs.length || (!prompt.trim() && !refs.some((_, i) => (batchPrompts[i] || '').trim()))
                         : !prompt.trim() && !refs.length
                   }
                   onRun={tab === 'batch' ? runBatch : tab === 'combo' ? runCombo : runImage}

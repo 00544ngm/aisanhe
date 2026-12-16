@@ -40,11 +40,12 @@ export function Dropdown({
     // 往上弹时用 bottom 贴住触发器：若按「top = 触发器顶 - 面板最大高度」算，
     // 选项少的时候面板实际高度远小于 maxH，中间会空出一大块，看起来像飘到了
     // 别的输入框上（实测 4 个尺寸选项时面板悬在「负向提示词」上面）。
+    const menuWidth = Math.max(r.width, 118);
     setPos({
-      left: Math.max(10, Math.min(r.left, window.innerWidth - r.width - 10)),
+      left: Math.max(10, Math.min(r.left, window.innerWidth - menuWidth - 10)),
       top: preferBelow ? Math.min(r.bottom + 6, window.innerHeight - 40) : undefined,
       bottom: preferBelow ? undefined : Math.max(10, window.innerHeight - r.top + 6),
-      width: r.width,
+      width: menuWidth,
       maxH,
     });
   }, []);

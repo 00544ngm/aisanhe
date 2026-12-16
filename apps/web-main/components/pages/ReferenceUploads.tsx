@@ -80,6 +80,34 @@ export function ReferenceUploads() {
     let activePopover: HTMLDivElement | null = null;
     let activePopoverGrid: HTMLElement | null = null;
     let closePopoverTimer: number | null = null;
+    let hoverPreviewEl: HTMLDivElement | null = null;
+
+    const hideHoverPreview = () => {
+      if (hoverPreviewEl) {
+        hoverPreviewEl.remove();
+        hoverPreviewEl = null;
+      }
+    };
+
+    const showHoverPreview = (src: string, anchor: HTMLElement) => {
+      const rect = anchor.getBoundingClientRect();
+      const size = 240;
+      const left = Math.max(10, Math.min(rect.left, window.innerWidth - size - 12));
+      const preferTop = rect.top - size - 12;
+      const top = preferTop >= 10 ? preferTop : Math.min(window.innerHeight - size - 12, rect.bottom + 12);
+      if (!hoverPreviewEl) {
+        hoverPreviewEl = document.createElement('div');
+        hoverPreviewEl.className = 'wp-tilt-hover-preview';
+        document.body.appendChild(hoverPreviewEl);
+      }
+      hoverPreviewEl.style.left = `${Math.round(left)}px`;
+      hoverPreviewEl.style.top = `${Math.round(top)}px`;
+      hoverPreviewEl.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = '参考图预览';
+      hoverPreviewEl.appendChild(img);
+    };
 
     const cancelClosePopover = () => {
       if (closePopoverTimer !== null) {
@@ -90,6 +118,7 @@ export function ReferenceUploads() {
 
     const closePopover = () => {
       cancelClosePopover();
+      hideHoverPreview();
       if (activePopover) {
         activePopover.remove();
         activePopover = null;
@@ -168,6 +197,9 @@ export function ReferenceUploads() {
         const img = document.createElement('img');
         img.src = entry.url;
         img.alt = '参考图';
+        img.style.cursor = 'zoom-in';
+        img.addEventListener('mouseenter', () => showHoverPreview(entry.url, img));
+        img.addEventListener('mouseleave', hideHoverPreview);
         item.appendChild(img);
 
         const x = document.createElement('button');

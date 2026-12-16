@@ -1608,3 +1608,27 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
   color: var(--text-secondary) !important;
   border: 1px solid var(--border) !important;
 }
+
+/* 全站参考图缩略图悬浮看大图预览 */
+.wp-tilt-hover-preview {
+  position: fixed !important;
+  width: 240px !important;
+  height: 240px !important;
+  z-index: 3200 !important;
+  pointer-events: none !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  background: var(--bg-elevated, var(--bg-card)) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .42) !important;
+  padding: 6px !important;
+  box-sizing: border-box !important;
+}
+.wp-tilt-hover-preview img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  border-radius: 8px !important;
+  display: block !important;
+  background: var(--bg-secondary) !important;
+}

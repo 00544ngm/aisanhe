@@ -438,6 +438,33 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     composerDock.hidden = true;
     document.body.appendChild(composerDock);
 
+    let composerPreviewEl: HTMLDivElement | null = null;
+    const hideComposerPreview = () => {
+      if (composerPreviewEl) {
+        composerPreviewEl.remove();
+        composerPreviewEl = null;
+      }
+    };
+    const showComposerPreview = (src: string, anchor: HTMLElement) => {
+      const rect = anchor.getBoundingClientRect();
+      const size = 240;
+      const left = Math.max(10, Math.min(rect.left, window.innerWidth - size - 12));
+      const preferTop = rect.top - size - 12;
+      const top = preferTop >= 10 ? preferTop : Math.min(window.innerHeight - size - 12, rect.bottom + 12);
+      if (!composerPreviewEl) {
+        composerPreviewEl = document.createElement('div');
+        composerPreviewEl.className = 'wp-tilt-hover-preview';
+        document.body.appendChild(composerPreviewEl);
+      }
+      composerPreviewEl.style.left = `${Math.round(left)}px`;
+      composerPreviewEl.style.top = `${Math.round(top)}px`;
+      composerPreviewEl.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = '参考图预览';
+      composerPreviewEl.appendChild(img);
+    };
+
     const PLUS_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
     const TRASH_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
 
@@ -553,6 +580,9 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
             const img = document.createElement('img');
             img.src = en.preview;
             img.alt = '参考图';
+            img.style.cursor = 'zoom-in';
+            img.addEventListener('mouseenter', () => showComposerPreview(en.preview, img));
+            img.addEventListener('mouseleave', hideComposerPreview);
             th.appendChild(img);
           }
           const x = document.createElement('button');
@@ -781,6 +811,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       window.removeEventListener('generate-submitted', onSubmitted);
       document.removeEventListener('click', onGenerateClick, true);
       bar.remove();
+      hideComposerPreview();
       composerDock.remove();
       if (paddedBox) { paddedBox.style.paddingTop = ''; paddedBox = null; }
       fileInput.remove();
