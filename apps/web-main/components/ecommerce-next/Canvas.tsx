@@ -27,6 +27,22 @@ type Template = { id: string; label: string; prompt: string; model: string; at: 
 
 const keyOf = (t: GenImage) => t.id || t.url;
 
+function formatShortModel(model?: string): string {
+  if (!model) return '';
+  const cleaned = model
+    .split(/\s*[·•–—]\s*|\s+-\s+/)
+    .filter((part) => {
+      const p = part.trim();
+      if (!p) return false;
+      if (/^(?:\d+(?:\.\d+)?[kKpP]|hd|uhd|fhd|sd|标清|高清|超清)$/i.test(p)) return false;
+      if (/^(?:文生|图生|多图生|文生图|图生图|文生\/多图生|文生\/图生|多图|生图)$/i.test(p)) return false;
+      return true;
+    })
+    .join(' · ')
+    .trim();
+  return cleaned || model;
+}
+
 export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onFeedback, feedbackMap, onQuickAction }: Props) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const stageRef = React.useRef<HTMLDivElement | null>(null);
@@ -386,7 +402,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                     ? tile.kind === 'video' ? '视频生成中' : '生成中'
                     : tile.status === 'failed'
                     ? '生成失败'
-                    : tile.model || (tile.kind === 'video' ? '生成视频' : '生成图片')}
+                    : formatShortModel(tile.model) || (tile.kind === 'video' ? '生成视频' : '生成图片')}
                 </span>
                 <span style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                   {tile.status !== 'pending' && onFeedback ? (
