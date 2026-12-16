@@ -237,6 +237,8 @@ export function ReferenceCard({
   onClear,
   max = 8,
   title = '参考图片',
+  keepRefs,
+  onToggleKeepRefs,
 }: {
   images: string[];
   onAdd: (files: FileList | null) => void;
@@ -244,6 +246,8 @@ export function ReferenceCard({
   onClear?: () => void;
   max?: number;
   title?: string;
+  keepRefs?: boolean;
+  onToggleKeepRefs?: () => void;
   canAddSlot?: boolean;
   onAddSlot?: () => void;
 }) {
@@ -251,7 +255,19 @@ export function ReferenceCard({
     <Section
       title={title}
       extra={
-        <span className="generate-reference-meta">
+        <span className="generate-reference-meta" style={{ gap: 6 }}>
+          {onToggleKeepRefs ? (
+            <button
+              type="button"
+              className="wp-keep-refs-pill"
+              data-on={keepRefs ? '1' : '0'}
+              onClick={onToggleKeepRefs}
+              title="开启后，刷新页面或生成后保留已上传的参考图"
+            >
+              <i aria-hidden="true" />
+              <span>刷新保留</span>
+            </button>
+          ) : null}
           {max > 1 ? <span className="generate-reference-multiselect-badge">可多选</span> : null}
           <span className="generate-reference-count">{images.length}/{max}</span>
         </span>
@@ -291,6 +307,9 @@ export function ParamsCard({
   onQuality,
   modelArgs,
   ratioOptions,
+  count,
+  onCount,
+  maxCount = 10,
 }: {
   ratio: string;
   onRatio: (v: string) => void;
@@ -298,76 +317,61 @@ export function ParamsCard({
   onSize: (v: string) => void;
   quality: string;
   onQuality: (v: string) => void;
-  /** 当前模型支持的参数名（来自 /api/generate/models）。不支持的就隐藏对应控件，
-   *  避免用户选了半天、结果参数根本没传给上游。接口没返回时默认全显示。 */
   modelArgs?: string[];
-  /** 当前模型的 aspect_ratio 可选值（选项级映射）。
-   *  传了就用它过滤比例下拉；没传（接口没返回 / 模型没声明 options）→ 显示全部。 */
   ratioOptions?: string[];
+  count?: number;
+  onCount?: (n: number) => void;
+  maxCount?: number;
 }) {
   const args = Array.isArray(modelArgs) && modelArgs.length ? modelArgs : null;
   const showRatio = !args || args.includes('aspect_ratio');
   const showSize = !args || args.includes('resolution') || args.includes('size');
   const showQuality = !args || args.includes('quality');
-  const cols = [showRatio, showSize].filter(Boolean).length;
 
-  /* 选项级过滤：模型只声明了 1:1/4:3/3:4 时，下拉里只出现这三项。
-     过滤后为空则回落到全部，避免接口字段缺失导致下拉空掉。 */
   const allowedRatios = React.useMemo(() => {
     const list = Array.isArray(ratioOptions) ? ratioOptions.filter((r) => RATIOS.includes(r)) : [];
     return list.length ? list : RATIOS;
   }, [ratioOptions]);
 
+  if (!showRatio && !showSize && !showQuality && count === undefined) return null;
+
   return (
-    <Section title="参数">
-      {cols > 0 ? (
-        <div className="generate-quick-controls" style={cols === 1 ? { gridTemplateColumns: '1fr' } : undefined}>
-          {showRatio ? (
-            <div>
-              <label className="ec-label">比例</label>
-              <Dropdown triggerClassName="mp-trigger"
-                value={ratio}
-                ariaLabel="比例"
-                options={allowedRatios.map((r) => ({ value: r, label: r }))}
-                onChange={onRatio}
-              />
-            </div>
-          ) : null}
-          {showSize ? (
-            <div>
-              <label className="ec-label">尺寸</label>
-              <Dropdown triggerClassName="mp-trigger"
-                value={size}
-                ariaLabel="尺寸"
-                options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
-                onChange={onSize}
-              />
-            </div>
-          ) : null}
+    <div className="ec-compact-params-row">
+      {count !== undefined && onCount ? (
+        <div className="generate-count-stepper" role="group" aria-label="生成数量">
+          <button type="button" onClick={() => onCount(Math.max(1, count - 1))} disabled={count <= 1} aria-label="减少">−</button>
+          <span>{count}</span>
+          <button type="button" onClick={() => onCount(Math.min(maxCount, count + 1))} disabled={count >= maxCount} aria-label="增加">＋</button>
         </div>
       ) : null}
-      {!showSize && cols > 0 ? (
-        <div className="ec-card-hint" style={{ marginTop: 4 }}>当前模型不提供分辨率档位。</div>
+      {showRatio ? (
+        <Dropdown
+          triggerClassName="ec-compact-pill-dd"
+          value={ratio}
+          ariaLabel="比例"
+          options={allowedRatios.map((r) => ({ value: r, label: r }))}
+          onChange={onRatio}
+        />
+      ) : null}
+      {showSize ? (
+        <Dropdown
+          triggerClassName="ec-compact-pill-dd"
+          value={size}
+          ariaLabel="清晰度"
+          options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
+          onChange={onSize}
+        />
       ) : null}
       {showQuality ? (
-        <>
-          <label className="ec-label">质量</label>
-          <div className="ec-chips">
-            {QUALITIES.map((q) => (
-              <button
-                key={q}
-                type="button"
-                className="ec-chip"
-                data-active={quality === q}
-                onClick={() => onQuality(q)}
-              >
-                {q === 'high' ? '高清' : q === 'medium' ? '标准' : '快速'}
-              </button>
-            ))}
-          </div>
-        </>
+        <Dropdown
+          triggerClassName="ec-compact-pill-dd"
+          value={quality}
+          ariaLabel="质量"
+          options={QUALITIES.map((q) => ({ value: q, label: q === 'high' ? '高清' : q === 'medium' ? '标准' : '快速' }))}
+          onChange={onQuality}
+        />
       ) : null}
-    </Section>
+    </div>
   );
 }
 

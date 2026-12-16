@@ -258,7 +258,24 @@ export function ReferenceUploads() {
       activePopover.appendChild(clrBtn);
     };
 
+    const KEEP_REFS_KEY = 'wangpai.keepRefs.generate';
+    const SAVED_REFS_KEY = 'wangpai.savedRefs.generate';
+    const isKeepRefsOn = () => {
+      try { return window.localStorage.getItem(KEEP_REFS_KEY) === '1'; } catch { return false; }
+    };
+    const persistCurrentRefs = () => {
+      try {
+        if (!isKeepRefsOn()) {
+          window.localStorage.removeItem(SAVED_REFS_KEY);
+          return;
+        }
+        const urls = Object.values(window.__referenceInputs || {}).filter((u) => typeof u === 'string' && /^https?:|^\/|^data:/.test(u));
+        window.localStorage.setItem(SAVED_REFS_KEY, JSON.stringify(urls.slice(0, 8)));
+      } catch { /* ignore */ }
+    };
+
     let syncingGrid = false;
+    let restoredOnce = false;
     const syncDynamicGrids = () => {
       if (syncingGrid) return;
       syncingGrid = true;
@@ -268,8 +285,54 @@ export function ReferenceUploads() {
           if (grid.closest('.ec-page, .ec-left')) continue;
           if (grid.getAttribute('data-tilt-ref') !== '1') grid.setAttribute('data-tilt-ref', '1');
 
-          const navs = grid.closest('section')?.querySelector<HTMLElement>('.generate-reference-navs');
+          const section = grid.closest('section');
+          const navs = section?.querySelector<HTMLElement>('.generate-reference-navs');
           if (navs && navs.style.display !== 'none') navs.style.display = 'none';
+
+          // 在「参考图片」标题旁注入「刷新保留」小开关
+          const metaRow = section?.querySelector<HTMLElement>('.generate-reference-meta');
+          if (metaRow && !metaRow.querySelector('.wp-keep-refs-pill')) {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'wp-keep-refs-pill';
+            pill.dataset.on = isKeepRefsOn() ? '1' : '0';
+            pill.title = '开启后，生成或刷新页面时保留已上传的参考图';
+            pill.innerHTML = '<i aria-hidden="true"></i><span>刷新保留</span>';
+            pill.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const next = !isKeepRefsOn();
+              try { window.localStorage.setItem(KEEP_REFS_KEY, next ? '1' : '0'); } catch { /* ignore */ }
+              document.querySelectorAll<HTMLElement>('.wp-keep-refs-pill').forEach((el) => {
+                if (!el.closest('.ec-page, .ec-left')) el.dataset.on = next ? '1' : '0';
+              });
+              persistCurrentRefs();
+            });
+            metaRow.prepend(pill);
+          }
+
+          // 首次挂载时若开启了「刷新保留」，自动恢复上次保留的参考图
+          if (!restoredOnce && isKeepRefsOn() && !grid.querySelector('[data-ref-thumb]')) {
+            restoredOnce = true;
+            try {
+              const raw = window.localStorage.getItem(SAVED_REFS_KEY);
+              const saved = raw ? JSON.parse(raw) : [];
+              if (Array.isArray(saved) && saved.length) {
+                const inputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+                saved.slice(0, inputs.length).forEach((url: unknown, idx: number) => {
+                  if (typeof url !== 'string' || !url) return;
+                  const inp = inputs[idx];
+                  if (!inp) return;
+                  renderThumbs(inp, url);
+                  const slot = inp.closest('[data-ref-slot-kind]')?.getAttribute('data-ref-slot-kind')
+                    || (idx === 0 ? 'image_url' : `image_url_${idx + 1}`);
+                  window.__referenceInputs![slot] = url;
+                  window.__referenceUrls!.push(url);
+                  updateCount(inp);
+                });
+              }
+            } catch { /* ignore */ }
+          }
 
           let dock = grid.querySelector<HTMLElement>(':scope > .wp-tilt-dock');
           if (!dock) {
@@ -500,6 +563,7 @@ export function ReferenceUploads() {
           }
         }
         if (slot) window.__referenceInputs![slot] = data.url;
+        persistCurrentRefs();
       } catch (err: any) {
         if (thumb?.isConnected) {
           thumb.remove();
@@ -606,7 +670,13 @@ export function ReferenceUploads() {
        用户反馈：点生成后提示词空了，但左侧「参考图片」格子里的图还留着 ——
        看起来像没提交干净，下次生成还会误用同一张。
        这条以前完全没有，只有切 tab 才清。 */
-    const onSubmitted = () => clearAllSlots();
+    const onSubmitted = () => {
+      if (isKeepRefsOn()) {
+        persistCurrentRefs();
+        return;
+      }
+      clearAllSlots();
+    };
     const onResetEvent = () => syncDynamicGrids();
     window.addEventListener('generate-submitted', onSubmitted);
     window.addEventListener('reference-uploads:reset', onResetEvent);

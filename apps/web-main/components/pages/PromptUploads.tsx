@@ -380,28 +380,28 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       render();
     };
 
-    const clearAll = () => {
-      for (const it of items) {
-        if (window.__referenceInputs) delete window.__referenceInputs[it.slot];
-      }
-      items.length = 0;
-      render();
+    const clearAll = (respectKeep = false) => {
+      const keep = respectKeep && (() => {
+        try { return window.localStorage.getItem('wangpai.keepRefs.generate') === '1'; } catch { return false; }
+      })();
+      if (!keep) {
+        for (const it of items) {
+          if (window.__referenceInputs) delete window.__referenceInputs[it.slot];
+        }
+        items.length = 0;
+        render();
 
-      /* 左侧「参考图片」槽位也要清 —— 用户实际用的是那边的 4 个格子，
-         提交后提示词空了、格子里的图还留着，看起来就像没清干净。
-         这里照 ReferenceUploads 的 resetOnTab 做法：移除缩略图节点、
-         把被隐藏的 + 图标恢复、计数归零。 */
-      document.querySelectorAll('[data-ref-thumb]').forEach((n) => n.remove());
-      document.querySelectorAll<SVGElement>('.generate-reference-tile svg, .generate-reference-slot svg, .generate-reference-media-grid svg')
-        .forEach((svg) => { svg.style.display = ''; });
-      document.querySelectorAll<HTMLElement>('.generate-reference-count').forEach((el) => {
-        const max = /\/\s*(\d+)\s*$/.exec(el.textContent || '')?.[1] || '4';
-        el.textContent = `0/${max}`;
-      });
-      const grid = document.querySelector('.generate-reference-grid');
-      if (grid) grid.removeAttribute('data-disabled');
-      // 左侧的自定义事件监听也让它重新算一遍计数
-      window.dispatchEvent(new CustomEvent('reference-uploads:reset'));
+        document.querySelectorAll('[data-ref-thumb]').forEach((n) => n.remove());
+        document.querySelectorAll<SVGElement>('.generate-reference-tile svg, .generate-reference-slot svg, .generate-reference-media-grid svg')
+          .forEach((svg) => { svg.style.display = ''; });
+        document.querySelectorAll<HTMLElement>('.generate-reference-count').forEach((el) => {
+          const max = /\/\s*(\d+)\s*$/.exec(el.textContent || '')?.[1] || '4';
+          el.textContent = `0/${max}`;
+        });
+        const grid = document.querySelector('.generate-reference-grid');
+        if (grid) grid.removeAttribute('data-disabled');
+        window.dispatchEvent(new CustomEvent('reference-uploads:reset'));
+      }
 
       const ta = document.querySelector(`.generate-prompt-textarea`) as HTMLElement | null;
       if (ta) {
@@ -776,15 +776,10 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
     const grid = document.querySelector('.generate-reference-grid');
     if (grid) gridMo.observe(grid, { childList: true, subtree: true });
 
-    // 提交成功后清空
-    const onSubmitted = () => clearAll();
+    // 提交成功后清空（若开启「刷新保留」则仅清空提示词，保留参考图）
+    const onSubmitted = () => clearAll(true);
     window.addEventListener('generate-submitted', onSubmitted);
 
-    /* 双保险：除了等 GenerateFlow 派发 generate-submitted，再直接盯「生成」按钮。
-       实测用户反馈「提示词清空了但缩略图还在」—— 说明事件在某些路径下没派发到。
-       绑 document 的捕获阶段，而不是 querySelector('.generate-submit-row')：
-       那个容器在 effect 执行时可能还没渲染（拿到 null 就白绑了），
-       而且底部布局时它会被搬进 #wp-bottom-dock，元素身份会变。 */
     const onGenerateClick = (e: Event) => {
       const el = e.target as HTMLElement | null;
       if (!el) return;
@@ -792,8 +787,7 @@ export function PromptUploads({ block = 'prompt' }: { block?: string }) {
       if (!btn || btn.disabled) return;
       if (!btn.closest('.generate-submit-row')) return;
       if (!/生成/.test(String(btn.textContent || ''))) return;
-      // 等这一拍 DOM 更新完再清，避免和按钮自身的 disabled 变化打架
-      window.setTimeout(() => clearAll(), 0);
+      window.setTimeout(() => clearAll(true), 0);
     };
     document.addEventListener('click', onGenerateClick, true);
 

@@ -1667,3 +1667,56 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
   color: var(--text-primary) !important;
   border-color: var(--text-secondary) !important;
 }
+
+/* 全站「刷新保留」极简小开关（参考图片标题旁） */
+.wp-keep-refs-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 20px !important;
+  padding: 0 7px 0 5px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-secondary) !important;
+  color: var(--text-secondary) !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  transition: background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+.wp-keep-refs-pill i {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: var(--text-muted, #8a8d94) !important;
+  opacity: .55 !important;
+  transition: background .15s ease, opacity .15s ease, box-shadow .15s ease !important;
+}
+.wp-keep-refs-pill:hover {
+  border-color: var(--text-secondary) !important;
+  color: var(--text-primary) !important;
+}
+.wp-keep-refs-pill[data-on='1'] {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 12%, var(--bg-secondary)) !important;
+  border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 48%, var(--border)) !important;
+  color: color-mix(in srgb, var(--accent-pink, #ff58ae) 76%, var(--text-primary)) !important;
+}
+.wp-keep-refs-pill[data-on='1'] i {
+  background: var(--accent-pink, #ff58ae) !important;
+  opacity: 1 !important;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent-pink, #ff58ae) 65%, transparent) !important;
+}
+
+/* 图像生成卡片悬浮快捷条：强制单行不换行、不遮挡大图 */
+.wp-card-quick-bar {
+  flex-wrap: nowrap !important;
+  overflow: visible !important;
+  padding: 5px 6px !important;
+  gap: 4px !important;
+}
+.wp-card-quick-btn {
+  white-space: nowrap !important;
+}

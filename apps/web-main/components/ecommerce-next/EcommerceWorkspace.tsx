@@ -315,6 +315,44 @@ export default function EcommerceWorkspace() {
   const [history, setHistory] = React.useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = React.useState(false);
   const [batchPrompts, setBatchPrompts] = React.useState<string[]>([]);
+  const [keepRefs, setKeepRefs] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    try {
+      const on = window.localStorage.getItem('wangpai.keepRefs.ecommerce') === '1';
+      setKeepRefs(on);
+      if (on) {
+        const raw = window.sessionStorage.getItem('wangpai.savedRefs.ecommerce');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) {
+            setRefs(parsed.filter((u): u is string => typeof u === 'string').slice(0, 8));
+          }
+        }
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  React.useEffect(() => {
+    try {
+      if (keepRefs) {
+        window.sessionStorage.setItem('wangpai.savedRefs.ecommerce', JSON.stringify(refs));
+      } else {
+        window.sessionStorage.removeItem('wangpai.savedRefs.ecommerce');
+      }
+    } catch { /* ignore */ }
+  }, [keepRefs, refs]);
+
+  const toggleKeepRefs = () => {
+    setKeepRefs((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('wangpai.keepRefs.ecommerce', next ? '1' : '0');
+        if (!next) window.sessionStorage.removeItem('wangpai.savedRefs.ecommerce');
+      } catch { /* ignore */ }
+      return next;
+    });
+  };
 
   const [reverseSrc, setReverseSrc] = React.useState('');
   const [reverseOut, setReverseOut] = React.useState('');
@@ -1361,47 +1399,36 @@ export default function EcommerceWorkspace() {
                       placeholder="填写后模板会改为「保留该品牌名」"
                     />
                   </Section>
-                  <Section title="参数">
-                    <div className="generate-quick-controls">
-                      <div>
-                        <label className="ec-label">比例</label>
-                        <Dropdown
-                          triggerClassName="mp-trigger"
-                          value={optRatio}
-                          ariaLabel="比例"
-                          options={(() => {
-                            const opts = modelSpecs[model]?.options?.aspect_ratio;
-                            const filtered = Array.isArray(opts) ? opts.filter((r) => ALL_RATIOS.includes(r)) : [];
-                            return (filtered.length ? filtered : ALL_RATIOS).map((r) => ({ value: r, label: r }));
-                          })()}
-                          onChange={setOptRatio}
-                        />
-                      </div>
-                      <div>
-                        <label className="ec-label">清晰度</label>
-                        <Dropdown
-                          triggerClassName="mp-trigger"
-                          value={optSize}
-                          ariaLabel="清晰度"
-                          options={OPT_SIZES}
-                          onChange={setOptSize}
-                        />
-                      </div>
-                    </div>
-                  </Section>
                   <Section title="提示词">
                     <details className="ec-prompt-details">
                       <summary>查看实际提示词（{optPromptPreview.length} 字，模板 {IMAGE_OPTIMIZATION_TEMPLATE_LENGTH} 字）</summary>
                       <pre>{optPromptPreview}</pre>
                     </details>
                   </Section>
-                  <div className="ec-native-row">
+                  <div className="ec-compact-params-row">
                     <div className="generate-count-stepper" role="group" aria-label="生成数量">
                       <button type="button" onClick={() => setOptCount((n) => Math.max(1, n - 1))} disabled={optCount <= 1} aria-label="减少">−</button>
                       <span>{optCount}</span>
                       <button type="button" onClick={() => setOptCount((n) => Math.min(10, n + 1))} disabled={optCount >= 10} aria-label="增加">＋</button>
                     </div>
-                    <div className="ec-card-hint" style={{ marginTop: 0 }}>最多 10 张，单张计费</div>
+                    <Dropdown
+                      triggerClassName="ec-compact-pill-dd"
+                      value={optRatio}
+                      ariaLabel="比例"
+                      options={(() => {
+                        const opts = modelSpecs[model]?.options?.aspect_ratio;
+                        const filtered = Array.isArray(opts) ? opts.filter((r) => ALL_RATIOS.includes(r)) : [];
+                        return (filtered.length ? filtered : ALL_RATIOS).map((r) => ({ value: r, label: r }));
+                      })()}
+                      onChange={setOptRatio}
+                    />
+                    <Dropdown
+                      triggerClassName="ec-compact-pill-dd"
+                      value={optSize}
+                      ariaLabel="清晰度"
+                      options={OPT_SIZES}
+                      onChange={setOptSize}
+                    />
                   </div>
                   <SubmitBar label="主图优化 · 立即生成" busy={busy} disabled={!optRefs.length} onRun={runOptimize} />
                 </>
@@ -1410,6 +1437,8 @@ export default function EcommerceWorkspace() {
                 <ReferenceCard
                   title={tab === 'edit' ? '待修改原图' : '参考图片'}
                   images={tab === 'edit' ? refs.slice(0, 1) : refs}
+                  keepRefs={keepRefs}
+                  onToggleKeepRefs={toggleKeepRefs}
                   onAdd={addRefs}
                   onRemove={removeRef}
                   onClear={() => {
@@ -1631,25 +1660,21 @@ export default function EcommerceWorkspace() {
                 </Section>
               ) : null}
               {tab === 'optimize' ? null : (
-                <>
-              <ParamsCard
-                ratio={ratio}
-                onRatio={(v) => { setRatio(v); setSize(SIZE_MAP[v] || '1024x1024'); }}
-                size={size}
-                onSize={setSize}
-                quality={quality}
-                onQuality={setQuality}
-                modelArgs={modelArgs[model] || []}
-            ratioOptions={modelSpecs[model]?.options?.aspect_ratio}
-              />
-              {tab === 'batch' ? null : (
-                <div className="ec-native-row">
-                  <div className="generate-count-stepper" role="group" aria-label="生成数量">
-                    <button type="button" onClick={() => setImageCount((n) => Math.max(1, n - 1))} disabled={imageCount <= 1} aria-label="减少">−</button>
-                    <span>{imageCount}</span>
-                    <button type="button" onClick={() => setImageCount((n) => Math.min(MAX_IMAGE_COUNT, n + 1))} disabled={imageCount >= MAX_IMAGE_COUNT} aria-label="增加">＋</button>
-                  </div>
-                  {tab === 'combo' ? null : (
+                <div className="ec-footer-dock">
+                  <ParamsCard
+                    ratio={ratio}
+                    onRatio={(v) => { setRatio(v); setSize(SIZE_MAP[v] || '1024x1024'); }}
+                    size={size}
+                    onSize={setSize}
+                    quality={quality}
+                    onQuality={setQuality}
+                    modelArgs={modelArgs[model] || []}
+                    ratioOptions={modelSpecs[model]?.options?.aspect_ratio}
+                    count={tab === 'batch' ? undefined : imageCount}
+                    onCount={tab === 'batch' ? undefined : setImageCount}
+                    maxCount={MAX_IMAGE_COUNT}
+                  />
+                  {tab === 'batch' || tab === 'combo' ? null : (
                     <div className="rapid-seg" role="group" aria-label="生成方式">
                       <button type="button" aria-pressed={runMode === 'single'} onClick={() => { stopInfiniteRef.current = true; setRunMode('single'); }}>单次</button>
                       <button type="button" className="rapid-seg-inf" aria-pressed={runMode === 'infinite'} onClick={() => setRunMode('infinite')}>
@@ -1657,33 +1682,29 @@ export default function EcommerceWorkspace() {
                       </button>
                     </div>
                   )}
+                  <SubmitBar
+                    label={
+                      infiniteRunning
+                        ? '连续生成中…'
+                        : tab === 'batch'
+                          ? `批量定向 · 生成 ${refs.length} 张`
+                          : `${current.label} · 立即生成`
+                    }
+                    busy={busy || infiniteRunning}
+                    disabled={
+                      tab === 'combo'
+                        ? !comboA.length || !comboB.length
+                        : tab === 'batch'
+                          ? !refs.length || !refs.some((_, i) => (batchPrompts[i] || '').trim())
+                          : tab === 'whitebg'
+                            ? !refs.length
+                            : tab === 'edit'
+                              ? !refs.length || !prompt.trim()
+                              : !prompt.trim() && !refs.length
+                    }
+                    onRun={tab === 'batch' ? runBatch : tab === 'combo' ? runCombo : runImage}
+                  />
                 </div>
-              )}
-                </>
-              )}
-              {tab === 'optimize' ? null : (
-                <SubmitBar
-                  label={
-                    infiniteRunning
-                      ? '连续生成中…'
-                      : tab === 'batch'
-                        ? `批量定向 · 生成 ${refs.length} 张`
-                        : `${current.label} · 立即生成`
-                  }
-                  busy={busy || infiniteRunning}
-                  disabled={
-                    tab === 'combo'
-                      ? !comboA.length || !comboB.length
-                      : tab === 'batch'
-                        ? !refs.length || !refs.some((_, i) => (batchPrompts[i] || '').trim())
-                        : tab === 'whitebg'
-                          ? !refs.length
-                          : tab === 'edit'
-                            ? !refs.length || !prompt.trim()
-                            : !prompt.trim() && !refs.length
-                  }
-                  onRun={tab === 'batch' ? runBatch : tab === 'combo' ? runCombo : runImage}
-                />
               )}
               {infiniteRunning ? (
                 <button type="button" className="ec-ghost" style={{ width: '100%', marginTop: 8 }} onClick={stopInfinite}>

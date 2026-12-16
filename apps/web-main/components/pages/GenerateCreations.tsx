@@ -172,6 +172,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
     if (had) void load();
   }, [tab, load]);
 
+  const [openMoreCardId, setOpenMoreCardId] = React.useState<string | null>(null);
   const expiredItems = React.useMemo(() => items.filter(isExpired), [items]);
   const counts = React.useMemo(
     () => ({ works: total, templates: templates.length, expired: expiredItems.length }),
@@ -958,42 +959,79 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                             当参考
                           </button>
                           {!isVideo ? (
-                            <>
-                              <button
-                                type="button"
-                                className="wp-card-quick-btn"
-                                title="带这张图一键去图生视频"
-                                onClick={() => handoffMedia('video', media, item.prompt || '')}
-                              >
-                                图生视频
-                              </button>
-                              <button
-                                type="button"
-                                className="wp-card-quick-btn"
-                                title="带这张图一键去电商工作台修图"
-                                onClick={() => handoffMedia('ecommerce', media, item.prompt || '')}
-                              >
-                                去电商
-                              </button>
-                              <button
-                                type="button"
-                                className="wp-card-quick-btn"
-                                title="收藏到常用底图，下次一键复用"
-                                onClick={() => pinToFavRefs(media, (item.prompt || '').slice(0, 16) || '常用底图')}
-                              >
-                                收底图
-                              </button>
-                            </>
-                          ) : null}
-                          {item.prompt ? (
                             <button
                               type="button"
                               className="wp-card-quick-btn"
-                              title="把这条提示词存为我的模板"
-                              onClick={() => openSaveTemplate(item.prompt || '', isVideo ? 'video' : 'image')}
+                              title="带这张图一键去图生视频"
+                              onClick={() => handoffMedia('video', media, item.prompt || '')}
                             >
-                              存模板
+                              图生视频
                             </button>
+                          ) : null}
+                          {(!isVideo || item.prompt) ? (
+                            <div style={{ position: 'relative' }}>
+                              <button
+                                type="button"
+                                className="wp-card-quick-btn"
+                                title="更多操作"
+                                aria-expanded={openMoreCardId === item.id}
+                                onClick={() => setOpenMoreCardId((cur) => (cur === item.id ? null : item.id))}
+                                style={{ padding: '3px 7px' }}
+                              >
+                                ⋯
+                              </button>
+                              {openMoreCardId === item.id ? (
+                                <div
+                                  style={{
+                                    position: 'absolute',
+                                    right: 0,
+                                    bottom: 'calc(100% + 6px)',
+                                    zIndex: 40,
+                                    minWidth: 108,
+                                    padding: 4,
+                                    borderRadius: 10,
+                                    background: 'rgba(18, 19, 23, .92)',
+                                    backdropFilter: 'blur(12px)',
+                                    border: '1px solid rgba(255, 255, 255, .14)',
+                                    boxShadow: '0 10px 28px rgba(0, 0, 0, .45)',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 2,
+                                  }}
+                                >
+                                  {!isVideo ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        className="wp-card-quick-btn"
+                                        style={{ width: '100%', textAlign: 'left', padding: '5px 8px', background: 'transparent', border: 0 }}
+                                        onClick={() => { setOpenMoreCardId(null); handoffMedia('ecommerce', media, item.prompt || ''); }}
+                                      >
+                                        去电商修图
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="wp-card-quick-btn"
+                                        style={{ width: '100%', textAlign: 'left', padding: '5px 8px', background: 'transparent', border: 0 }}
+                                        onClick={() => { setOpenMoreCardId(null); pinToFavRefs(media, (item.prompt || '').slice(0, 16) || '常用底图'); }}
+                                      >
+                                        收藏底图
+                                      </button>
+                                    </>
+                                  ) : null}
+                                  {item.prompt ? (
+                                    <button
+                                      type="button"
+                                      className="wp-card-quick-btn"
+                                      style={{ width: '100%', textAlign: 'left', padding: '5px 8px', background: 'transparent', border: 0 }}
+                                      onClick={() => { setOpenMoreCardId(null); openSaveTemplate(item.prompt || '', isVideo ? 'video' : 'image'); }}
+                                    >
+                                      存为模板
+                                    </button>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                            </div>
                           ) : null}
                         </div>
                       ) : null}
