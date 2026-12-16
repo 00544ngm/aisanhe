@@ -131,12 +131,6 @@ export function TiltRefDock({
         )}
       </button>
 
-      {images.length > 0 ? (
-        <span className="wp-tilt-hint">悬停管理 · 点击加图</span>
-      ) : (
-        <span className="wp-tilt-hint">点击或拖入图片</span>
-      )}
-
       <input
         ref={inputRef}
         type="file"

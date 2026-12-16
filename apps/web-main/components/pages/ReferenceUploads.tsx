@@ -311,11 +311,6 @@ export function ReferenceUploads() {
             }
             dock.appendChild(card);
 
-            const hint = document.createElement('span');
-            hint.className = 'wp-tilt-hint';
-            hint.textContent = entries.length > 0 ? '悬停管理 · 点击加图' : '点击或拖入图片';
-            dock.appendChild(hint);
-
             if (activePopoverGrid === grid) {
               if (entries.length > 0) openPopoverForGrid(grid, dock);
               else closePopover();

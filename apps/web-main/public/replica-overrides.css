@@ -1369,9 +1369,9 @@ html[data-theme='light'] {
   min-width: 48px !important;
   min-height: 64px !important;
   border-radius: 10px !important;
-  border: 1px solid var(--border-subtle, rgba(0, 0, 0, .1)) !important;
-  background: var(--bg-secondary, #f2f3f5) !important;
-  color: var(--text-secondary, #555) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-secondary) !important;
+  color: var(--text-secondary) !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1380,18 +1380,20 @@ html[data-theme='light'] {
   margin: 0 !important;
   overflow: visible !important;
   transform: rotate(-8deg) !important;
-  transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease, border-color .15s ease !important;
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease, border-color .15s ease, background .15s ease !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, .08) !important;
 }
 html[data-theme='dark'] .wp-tilt-card {
-  background: #222630 !important;
-  border-color: rgba(255, 255, 255, .12) !important;
-  color: #cbd5e1 !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, .35) !important;
+  background: var(--bg-secondary) !important;
+  border-color: var(--border) !important;
+  color: var(--text-secondary) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .38) !important;
 }
 .wp-tilt-card:hover {
   transform: rotate(-8deg) scale(1.06) !important;
-  border-color: var(--text-secondary, #94a3b8) !important;
+  background: var(--bg-card-hover) !important;
+  border-color: var(--text-secondary) !important;
+  color: var(--text-primary) !important;
 }
 .wp-tilt-card__media {
   width: 100% !important;
@@ -1413,10 +1415,10 @@ html[data-theme='dark'] .wp-tilt-card {
   width: 20px !important;
   height: 20px !important;
   border-radius: 50% !important;
-  background: var(--bg-elevated, #fff) !important;
-  color: var(--text-primary, #111) !important;
-  border: 1px solid var(--border, rgba(0, 0, 0, .14)) !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .18) !important;
+  background: var(--bg-elevated, var(--bg-card)) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .2) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1427,9 +1429,9 @@ html[data-theme='dark'] .wp-tilt-card {
   pointer-events: none !important;
 }
 html[data-theme='dark'] .wp-tilt-card__plus {
-  background: #2c3240 !important;
-  color: #fff !important;
-  border-color: rgba(255, 255, 255, .2) !important;
+  background: var(--bg-elevated, var(--bg-card)) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
 }
 .wp-tilt-card__count {
   position: absolute !important;
@@ -1439,8 +1441,8 @@ html[data-theme='dark'] .wp-tilt-card__plus {
   height: 18px !important;
   padding: 0 4px !important;
   border-radius: 999px !important;
-  background: var(--text-primary, #111) !important;
-  color: var(--bg-card, #fff) !important;
+  background: var(--text-primary) !important;
+  color: var(--bg-card) !important;
   font-size: 10px !important;
   font-weight: 700 !important;
   display: flex !important;
@@ -1449,13 +1451,6 @@ html[data-theme='dark'] .wp-tilt-card__plus {
   transform: rotate(8deg) !important;
   pointer-events: none !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .26) !important;
-}
-.wp-tilt-hint {
-  font-size: 11.5px !important;
-  color: var(--text-muted, #8a8d94) !important;
-  user-select: none !important;
-  pointer-events: none !important;
-  line-height: 1.4 !important;
 }
 
 /* 悬停展开的圆角浮层（挂在 body 上 fixed 定位，绝不被侧栏 overflow 裁切） */
@@ -1467,9 +1462,9 @@ html[data-theme='dark'] .wp-tilt-card__plus {
   gap: 8px !important;
   padding: 8px !important;
   border-radius: 14px !important;
-  background: var(--bg-elevated, #fff) !important;
-  border: 1px solid var(--border, rgba(0, 0, 0, .1)) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .18), 0 2px 8px rgba(0, 0, 0, .08) !important;
+  background: var(--bg-elevated, var(--bg-card)) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .2), 0 2px 8px rgba(0, 0, 0, .08) !important;
   z-index: 1200 !important;
   width: max-content !important;
   max-width: min(460px, calc(100vw - 32px)) !important;
@@ -1480,9 +1475,9 @@ html[data-theme='dark'] .wp-tilt-card__plus {
   display: none !important;
 }
 html[data-theme='dark'] .wp-tilt-popover {
-  background: #1b1f28 !important;
-  border-color: rgba(255, 255, 255, .14) !important;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, .55) !important;
+  background: var(--bg-elevated, var(--bg-card)) !important;
+  border-color: var(--border) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .6) !important;
 }
 .wp-tilt-pop-thumb {
   position: relative !important;
@@ -1491,8 +1486,8 @@ html[data-theme='dark'] .wp-tilt-popover {
   height: 64px !important;
   border-radius: 10px !important;
   overflow: hidden !important;
-  border: 1px solid var(--border-subtle, rgba(0, 0, 0, .1)) !important;
-  background: var(--bg-secondary, #11161f) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-secondary) !important;
   transform: rotate(-5deg) !important;
   transition: transform .15s ease !important;
 }
@@ -1536,9 +1531,9 @@ html[data-theme='dark'] .wp-tilt-popover {
   min-width: 48px !important;
   min-height: 64px !important;
   border-radius: 10px !important;
-  border: 1px solid var(--border-subtle, rgba(0, 0, 0, .1)) !important;
-  background: var(--bg-secondary, #f3f4f6) !important;
-  color: var(--text-secondary, #555) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-secondary) !important;
+  color: var(--text-secondary) !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1548,13 +1543,14 @@ html[data-theme='dark'] .wp-tilt-popover {
   transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease !important;
 }
 html[data-theme='dark'] .wp-tilt-pop-btn {
-  background: #262b36 !important;
-  border-color: rgba(255, 255, 255, .1) !important;
-  color: #cbd5e1 !important;
+  background: var(--bg-secondary) !important;
+  border-color: var(--border) !important;
+  color: var(--text-secondary) !important;
 }
 .wp-tilt-pop-btn:hover {
-  border-color: var(--text-secondary, #94a3b8) !important;
-  color: var(--text-primary, #fff) !important;
+  background: var(--bg-card-hover) !important;
+  border-color: var(--text-secondary) !important;
+  color: var(--text-primary) !important;
   transform: translateY(-1px) !important;
 }
 .wp-tilt-pop-btn--clear {
