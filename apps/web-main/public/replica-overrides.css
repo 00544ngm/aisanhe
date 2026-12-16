@@ -1635,6 +1635,7 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
 
 /* 全站双栏详情弹窗（电商 / 图像生成 / 我的项目）：精致收窄留出四周呼吸边距 */
 .explore-detail-shell {
+  position: relative !important;
   width: min(1020px, 86vw) !important;
   max-width: min(1020px, 86vw) !important;
   height: min(720px, 82vh) !important;
@@ -1642,4 +1643,27 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
   border-radius: 16px !important;
   border: 1px solid var(--border) !important;
   box-shadow: 0 24px 64px rgba(0, 0, 0, .52) !important;
+}
+.explore-detail-shell > .explore-detail-close {
+  position: absolute !important;
+  top: 14px !important;
+  right: 14px !important;
+  z-index: 20 !important;
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  background: var(--bg-secondary) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-secondary) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  transition: background .15s ease, color .15s ease, border-color .15s ease !important;
+}
+.explore-detail-shell > .explore-detail-close:hover {
+  background: var(--bg-card-hover) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--text-secondary) !important;
 }
