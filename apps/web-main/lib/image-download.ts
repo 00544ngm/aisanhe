@@ -69,15 +69,63 @@ function extFromBlob(url: string, contentType: string): string {
   return 'jpg';
 }
 
+async function fetchRawBlob(url: string): Promise<{ blob: Blob; contentType: string }> {
+  if (url.startsWith('data:') || url.startsWith('blob:')) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    return { blob, contentType: blob.type || res.headers.get('content-type') || '' };
+  }
+
+  let isSameOrigin = url.startsWith('/');
+  if (!isSameOrigin && typeof window !== 'undefined') {
+    try {
+      isSameOrigin = new URL(url, window.location.href).origin === window.location.origin;
+    } catch {
+      isSameOrigin = false;
+    }
+  }
+
+  // 1) 同源带 cookie 拉取；跨域外链绝不带 credentials: 'include'（否则 ACAO: * 会直接被 CORS 拦掉）
+  try {
+    const res = await fetch(url, {
+      credentials: isSameOrigin ? 'include' : 'omit',
+      mode: isSameOrigin ? 'same-origin' : 'cors',
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      return { blob, contentType: blob.type || res.headers.get('content-type') || '' };
+    }
+  } catch {
+    // 跨域无 ACAO 头时走下方同源后端代理
+  }
+
+  // 2) 跨域图片兜底：走同源后端 /api/image-to-base64 拉取，彻底绕开浏览器 CORS 拦截
+  if (/^https?:\/\//i.test(url) && isImageUrl(url)) {
+    const proxyRes = await fetch('/api/image-to-base64', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ url }),
+    });
+    const data = (await proxyRes.json().catch(() => ({}))) as { ok?: boolean; dataUrl?: string; error?: string };
+    if (proxyRes.ok && data?.dataUrl) {
+      const dec = await fetch(data.dataUrl);
+      const blob = await dec.blob();
+      return { blob, contentType: blob.type || '' };
+    }
+    throw new Error(data?.error || `代理拉取失败 (HTTP ${proxyRes.status})`);
+  }
+
+  throw new Error('拉取媒体文件失败');
+}
+
 /** 把单个媒体 URL 拉取并按需转换为目标图片格式的 Blob 与扩展名 */
 export async function fetchConvertedBlob(
   url: string,
   format: ImageDownloadFormat = 'original',
 ): Promise<{ blob: Blob; ext: string }> {
-  const res = await fetch(url, { credentials: url.startsWith('data:') ? 'omit' : 'include' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const rawBlob = await res.blob();
-  const contentType = rawBlob.type || res.headers.get('content-type') || '';
+  const { blob: rawBlob, contentType } = await fetchRawBlob(url);
 
   // 非图片（视频/音频）或选了原图 → 直接原样返回
   if (format === 'original' || !isImageUrl(url) || (contentType && !contentType.startsWith('image/'))) {
@@ -121,24 +169,14 @@ export async function downloadMediaWithFormat(
   const fmt = format ?? getSavedDownloadFormat();
   const safeBase = sanitizeBaseName(baseName);
 
-  try {
-    const { blob, ext } = await fetchConvertedBlob(url, fmt);
-    const fileName = `${safeBase}.${ext}`;
-    const direct = await writeBlobToSavedDir(blob, fileName);
-    if (direct.written) {
-      return { savedToDir: direct.dirName, fileName: direct.fileName };
-    }
-    triggerBlobDownload(blob, fileName);
-    return { fileName };
-  } catch {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = safeBase;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    return { fileName: safeBase };
+  const { blob, ext } = await fetchConvertedBlob(url, fmt);
+  const fileName = `${safeBase}.${ext}`;
+  const direct = await writeBlobToSavedDir(blob, fileName);
+  if (direct.written) {
+    return { savedToDir: direct.dirName, fileName: direct.fileName };
   }
+  triggerBlobDownload(blob, fileName);
+  return { fileName };
 }
 
 function triggerBlobDownload(blob: Blob, filename: string): void {

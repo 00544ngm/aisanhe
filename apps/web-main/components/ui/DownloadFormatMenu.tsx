@@ -329,6 +329,8 @@ export function DownloadWithFormatButton({
       } else {
         onDone?.(targetFmt);
       }
+    } catch (e: unknown) {
+      showToast(`下载失败：${e instanceof Error ? e.message : '请稍后重试'}`);
     } finally {
       setBusy(false);
     }
