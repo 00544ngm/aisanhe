@@ -892,11 +892,21 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                           ▶ 视频
                         </span>
                       ) : null}
-                      <div className="generate-creation-taskid">
-                        <button type="button" title="点击复制任务ID(反馈问题时提供给客服)" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%', cursor: 'pointer', padding: '3px 6px', borderRadius: 6, fontSize: 10, lineHeight: 1.3, border: 'none', background: 'rgba(0, 0, 0, 0.45)', color: '#fff', backdropFilter: 'blur(6px)' }}>
-                          <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', whiteSpace: 'nowrap' }}>{item.id}</span>
-                        </button>
-                      </div>
+                      {item.status === 'failed' ? (
+                        <div className="generate-creation-taskid">
+                          <button
+                            type="button"
+                            title="点击复制任务ID(反馈问题时提供给客服)"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void navigator.clipboard?.writeText(item.id).then(() => showToast('已复制任务 ID')).catch(() => {});
+                            }}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%', cursor: 'pointer', padding: '3px 6px', borderRadius: 6, fontSize: 10, lineHeight: 1.3, border: 'none', background: 'rgba(0, 0, 0, 0.45)', color: '#fff', backdropFilter: 'blur(6px)' }}
+                          >
+                            <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', whiteSpace: 'nowrap' }}>{item.id}</span>
+                          </button>
+                        </div>
+                      ) : null}
                       {media ? (
                         <a
                           className="generate-creation-download"
@@ -1429,7 +1439,19 @@ function PreviewLayer({
             </div>
             <div className="explore-detail-author-copy">
               <strong>{modelLabel(item.model) || '作品详情'}</strong>
-              <span>{formatTime(item.createdAt)}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span>{formatTime(item.createdAt)}</span>
+                <button
+                  type="button"
+                  title="点击复制任务 ID"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(item.id).then(() => showToast('已复制任务 ID')).catch(() => {});
+                  }}
+                  style={{ border: 0, padding: 0, background: 'transparent', color: 'inherit', fontSize: 11, opacity: 0.65, cursor: 'pointer', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                >
+                  #{item.id.slice(0, 8)}
+                </button>
+              </span>
             </div>
           </div>
 
