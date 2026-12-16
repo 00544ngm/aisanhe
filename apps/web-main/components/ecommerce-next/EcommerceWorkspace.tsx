@@ -59,7 +59,7 @@ function HistoryThumb({ src }: { src: string }) {
   const [failed, setFailed] = React.useState(false);
   if (failed) {
     return (
-      <div style={{ width: 48, height: 48, borderRadius: 8, background: '#f5f6f8', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a5a9b3', fontSize: 11 }}>
+      <div style={{ width: 48, height: 48, borderRadius: 8, background: 'var(--bg-secondary)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: 11 }}>
         失效
       </div>
     );
@@ -97,7 +97,7 @@ const EMPTY_PROMPT: Record<string, string> = {
 const OPT_REF_MAX = 5;
 
 /** 必须传参考图的模块：不支持参考图的纯文生模型（如灵境）在这些模块里自动置灰且不作为默认选中 */
-const REF_REQUIRED_TABS = new Set<TabKey>(['whitebg', 'edit', 'optimize', 'imitate', 'combo']);
+const REF_REQUIRED_TABS = new Set<TabKey>(['whitebg', 'batch', 'edit', 'optimize', 'imitate', 'combo']);
 const ALL_RATIOS = ['1:1', '3:4', '2:3', '4:3', '3:2', '9:16', '16:9', '21:9'];
 const OPT_SIZES = [
   { value: '1024x1024', label: '1K（1024×1024）' },
@@ -546,14 +546,17 @@ export default function EcommerceWorkspace() {
     }
   };
 
-  const refMax = 8;
+  const refMax = tab === 'edit' ? 1 : 8;
   const addRefs = async (files: FileList | null) => {
     if (!files?.length) return;
-    const picked = Array.from(files).slice(0, Math.max(0, refMax - refs.length));
+    const limit = tab === 'edit' ? 1 : 8;
+    const base = tab === 'edit' ? [] : refs;
+    const picked = Array.from(files).slice(0, Math.max(0, limit - base.length));
+    if (!picked.length) return;
     const encoded = await Promise.all(picked.map((f) => fileToDataUrl(f)));
-    const next = [...refs, ...encoded].slice(0, refMax);
+    const next = [...base, ...encoded].slice(0, limit);
     setRefs(next);
-    setBatchPrompts((prev) => [...prev, ...encoded.map(() => '')].slice(0, refMax));
+    setBatchPrompts((prev) => (tab === 'edit' ? [] : [...prev, ...encoded.map(() => '')].slice(0, limit)));
     setEditRect(null);
     setEditStrokes([]);
   };
@@ -1405,18 +1408,42 @@ export default function EcommerceWorkspace() {
               ) : null}
               {tab === 'optimize' || tab === 'combo' ? null : (
                 <ReferenceCard
-                  images={refs}
+                  title={tab === 'edit' ? '待修改原图' : '参考图片'}
+                  images={tab === 'edit' ? refs.slice(0, 1) : refs}
                   onAdd={addRefs}
                   onRemove={removeRef}
                   onClear={() => {
                     setRefs([]);
                     setBatchPrompts([]);
                     setEditRect(null);
+                    setEditStrokes([]);
                   }}
                   max={refMax}
                 />
               )}
-              {presetList.length && tab !== 'image' && tab !== 'optimize' ? (
+              {tab === 'edit' ? (
+                refs[0] ? (
+                  <Section title="修改区域">
+                    <LocalEditSelector
+                      src={refs[0]}
+                      mode={editMode}
+                      onModeChange={setEditMode}
+                      rect={editRect}
+                      onChange={setEditRect}
+                      strokes={editStrokes}
+                      onStrokesChange={setEditStrokes}
+                    />
+                    <div className="ec-card-hint">
+                      {editMode === 'brush'
+                        ? '用彩色笔圈出要修改的位置，在下方提示词描述「把圈出的地方改成什么」即可。'
+                        : '在下方提示词只描述框内要改成什么；框外画面会原样保留。'}
+                    </div>
+                  </Section>
+                ) : (
+                  <div className="ec-card-hint">先上传 1 张要修改的原图，再在图上圈画或框选修改区域。</div>
+                )
+              ) : null}
+              {presetList.length && tab !== 'image' && tab !== 'optimize' && tab !== 'batch' && tab !== 'combo' ? (
                 <Section title="内置提示词">
                   <div className="ec-chips">
                     {presetList.map((p) => (
@@ -1427,7 +1454,7 @@ export default function EcommerceWorkspace() {
                   </div>
                 </Section>
               ) : null}
-              {tab === 'optimize' ? null : (
+              {tab === 'optimize' || tab === 'batch' || tab === 'combo' ? null : (
                 <PromptCard
                   value={prompt}
                   onChange={setPrompt}
@@ -1435,6 +1462,7 @@ export default function EcommerceWorkspace() {
                   showNegative={tab === 'image' || tab === 'marketing'}
                   negative={negative}
                   onNegative={setNegative}
+                  placeholder={tab === 'edit' ? '描述要把圈画/框选区域改成什么效果' : tab === 'whitebg' ? '选填：补充光影、阴影或细节要求' : undefined}
                 />
               )}
               {tab === 'marketing' ? (
@@ -1454,32 +1482,6 @@ export default function EcommerceWorkspace() {
                   values={extraValues}
                   onChange={(k, v) => setExtraValues((prev) => ({ ...prev, [k]: v }))}
                 />
-              ) : null}
-              {tab === 'edit' ? (
-                refs[0] ? (
-                  <Section title="修改区域">
-                    {/* 不要传 disabled={busy}：框选只改本地矩形、不发任何请求，
-                        生成过程中禁用纯属自缚 —— 之前 busy 一挂就是几分钟
-                        （ArtCat 返回占位图会重试 3 次、轮询上限 4 分钟），
-                        用户想先框好区域再生成，结果鼠标一直是禁止符号。 */}
-                    <LocalEditSelector
-                      src={refs[0]}
-                      mode={editMode}
-                      onModeChange={setEditMode}
-                      rect={editRect}
-                      onChange={setEditRect}
-                      strokes={editStrokes}
-                      onStrokesChange={setEditStrokes}
-                    />
-                    <div className="ec-card-hint">
-                      {editMode === 'brush'
-                        ? '用彩色笔圈出要修改的位置，提示词描述「把圈出的地方改成什么」即可。'
-                        : '提示词只描述框内要改成什么；框外画面会原样保留。'}
-                    </div>
-                  </Section>
-                ) : (
-                  <div className="ec-card-hint">先上传一张要修改的图片，再在图上框选区域。</div>
-                )
               ) : null}
               {tab === 'image' ? (
                 <Section title="主体锁定">
@@ -1590,7 +1592,7 @@ export default function EcommerceWorkspace() {
                           className="ec-textarea"
                           style={{ minHeight: 56, flex: 1 }}
                           value={batchPrompts[i] || ''}
-                          placeholder={`图 ${i + 1} 的单独要求（留空则沿用上方通用提示词）`}
+                          placeholder={`输入图 ${i + 1} 的单独要求，例如：正面 45°、白底、无水印`}
                           onChange={(e) => {
                             const val = e.target.value;
                             setBatchPrompts((prev) => {
@@ -1640,19 +1642,23 @@ export default function EcommerceWorkspace() {
                 modelArgs={modelArgs[model] || []}
             ratioOptions={modelSpecs[model]?.options?.aspect_ratio}
               />
-              <div className="ec-native-row">
-                <div className="generate-count-stepper" role="group" aria-label="生成数量">
-                  <button type="button" onClick={() => setImageCount((n) => Math.max(1, n - 1))} disabled={imageCount <= 1} aria-label="减少">−</button>
-                  <span>{imageCount}</span>
-                  <button type="button" onClick={() => setImageCount((n) => Math.min(MAX_IMAGE_COUNT, n + 1))} disabled={imageCount >= MAX_IMAGE_COUNT} aria-label="增加">＋</button>
+              {tab === 'batch' ? null : (
+                <div className="ec-native-row">
+                  <div className="generate-count-stepper" role="group" aria-label="生成数量">
+                    <button type="button" onClick={() => setImageCount((n) => Math.max(1, n - 1))} disabled={imageCount <= 1} aria-label="减少">−</button>
+                    <span>{imageCount}</span>
+                    <button type="button" onClick={() => setImageCount((n) => Math.min(MAX_IMAGE_COUNT, n + 1))} disabled={imageCount >= MAX_IMAGE_COUNT} aria-label="增加">＋</button>
+                  </div>
+                  {tab === 'combo' ? null : (
+                    <div className="rapid-seg" role="group" aria-label="生成方式">
+                      <button type="button" aria-pressed={runMode === 'single'} onClick={() => { stopInfiniteRef.current = true; setRunMode('single'); }}>单次</button>
+                      <button type="button" className="rapid-seg-inf" aria-pressed={runMode === 'infinite'} onClick={() => setRunMode('infinite')}>
+                        <span className="rapid-seg-label">∞ 无限</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div className="rapid-seg" role="group" aria-label="生成方式">
-                  <button type="button" aria-pressed={runMode === 'single'} onClick={() => { stopInfiniteRef.current = true; setRunMode('single'); }}>单次</button>
-                  <button type="button" className="rapid-seg-inf" aria-pressed={runMode === 'infinite'} onClick={() => setRunMode('infinite')}>
-                    <span className="rapid-seg-label">∞ 无限</span>
-                  </button>
-                </div>
-              </div>
+              )}
                 </>
               )}
               {tab === 'optimize' ? null : (
@@ -1669,8 +1675,12 @@ export default function EcommerceWorkspace() {
                     tab === 'combo'
                       ? !comboA.length || !comboB.length
                       : tab === 'batch'
-                        ? !refs.length || (!prompt.trim() && !refs.some((_, i) => (batchPrompts[i] || '').trim()))
-                        : !prompt.trim() && !refs.length
+                        ? !refs.length || !refs.some((_, i) => (batchPrompts[i] || '').trim())
+                        : tab === 'whitebg'
+                          ? !refs.length
+                          : tab === 'edit'
+                            ? !refs.length || !prompt.trim()
+                            : !prompt.trim() && !refs.length
                   }
                   onRun={tab === 'batch' ? runBatch : tab === 'combo' ? runCombo : runImage}
                 />

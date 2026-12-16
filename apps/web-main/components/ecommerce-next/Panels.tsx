@@ -236,18 +236,20 @@ export function ReferenceCard({
   onRemove,
   onClear,
   max = 8,
+  title = '参考图片',
 }: {
   images: string[];
   onAdd: (files: FileList | null) => void;
   onRemove: (index: number) => void;
   onClear?: () => void;
   max?: number;
+  title?: string;
   canAddSlot?: boolean;
   onAddSlot?: () => void;
 }) {
   return (
     <Section
-      title="参考图片"
+      title={title}
       extra={
         <span className="generate-reference-meta">
           {max > 1 ? <span className="generate-reference-multiselect-badge">可多选</span> : null}
