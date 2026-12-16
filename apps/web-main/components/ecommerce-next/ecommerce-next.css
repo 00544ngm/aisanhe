@@ -1055,6 +1055,37 @@
 .ec-minimap-view { transition: left .12s ease, top .12s ease, width .12s ease, height .12s ease; }
 .ec-stage[data-list='true'] { display: flex; flex-direction: column; gap: 14px; }
 .ec-stage[data-list='true'] .ec-tile { width: min(520px, 100%); }
+/* 电商右侧改为标准响应式多列网格（去掉反人类的缩放/抓手/小地图） */
+.ec-canvas .ec-viewport-grid {
+  position: relative !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 18px 20px 36px !important;
+  cursor: default !important;
+}
+.ec-canvas .ec-stage-grid {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)) !important;
+  gap: 16px !important;
+  align-items: start !important;
+  width: 100% !important;
+  padding: 0 !important;
+}
+.ec-canvas .ec-stage-grid[data-list='true'] {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+}
+.ec-canvas .ec-stage-grid .ec-tile {
+  width: 100% !important;
+  margin: 0 !important;
+}
+.ec-canvas .ec-stage-grid[data-list='true'] .ec-tile {
+  width: min(540px, 100%) !important;
+}
 /* 卡片质感与功能键恢复 */
 .ec-canvas .ec-tile {
   background: #fff;

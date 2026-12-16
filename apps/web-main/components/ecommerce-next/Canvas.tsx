@@ -123,8 +123,8 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
       setZoom(nextZoom);
       setPan(nextPan);
     };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    void onWheel;
+    return undefined;
   }, []);
 
   const fit = React.useCallback(() => {
@@ -256,41 +256,13 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
           </button>
         </div>
       </div>
-      <div className="ec-toolbar">
-        <span className="ec-toolbar-title">画布{tiles.length ? `（${tiles.length}）` : ''}</span>
-        <div className="ec-toolbar-right">
-          <div className="ec-zoom-group">
-            <button type="button" onClick={() => setZoom((z) => clampZoom(z * 0.9))} title="缩小">−</button>
-            <span className="ec-zoom">{Math.round(zoom * 100)}%</span>
-            <button type="button" onClick={() => setZoom((z) => clampZoom(z * 1.1))} title="放大">＋</button>
-          </div>
-          <button type="button" className="ec-seg-btn" onClick={fit}>适应</button>
-          <button
-            type="button"
-            className="ec-seg-btn"
-            data-on={panMode}
-            onClick={() => setPanMode((v) => !v)}
-            aria-pressed={panMode}
-            title="拖拽平移"
-          >
-            抓手
-          </button>
-        </div>
-      </div>
       {libTab === 'works' ? (
       <div
         ref={viewportRef}
-        className="ec-viewport"
-        data-pan={effectivePan}
-        data-panning={panning}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onAuxClick={(e) => { if (e.button === 1) e.preventDefault(); }}
+        className="ec-viewport ec-viewport-grid"
       >
         {!visible.length ? (
-          <div className="ec-lib" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+          <div className="ec-lib" style={{ pointerEvents: 'none' }}>
             <div className="ec-lib-empty">
               {!tiles.length
                 ? '还没有作品 — 左侧生成后，图片会出现在这里。'
@@ -300,7 +272,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
             </div>
           </div>
         ) : null}
-        <div ref={stageRef} className="ec-stage" data-list={listMode} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
+        <div ref={stageRef} className="ec-stage ec-stage-grid" data-list={listMode}>
           {visible.map((tile) => (
             <article className="ec-tile" key={keyOf(tile)}>
               <header className="ec-tile-head">
@@ -497,14 +469,6 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
           )}
         </div>
       )}
-      <button type="button" className="ec-minimap" onClick={fit} title="小地图 · 点击适配">
-        <span className="ec-minimap-grid">
-          {tiles.slice(0, 12).map((t) => (
-            <i key={keyOf(t)} data-kind={t.kind || 'image'} data-status={t.status} />
-          ))}
-        </span>
-        <span className="ec-minimap-view" style={{ left: mm.x, top: mm.y, width: mm.w, height: mm.h }} />
-      </button>
 
       {/* 点图看大图：点背景或 × 关闭，Esc 也能关 */}
       {openTile ? (
