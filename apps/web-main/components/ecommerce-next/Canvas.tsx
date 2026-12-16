@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { GenImage } from './api';
+import { DownloadWithFormatButton } from '@/components/ui/DownloadFormatMenu';
 
 type Props = {
   tiles: GenImage[];
@@ -410,7 +411,16 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   >
                     +图
                   </button>
-                  <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onDownload(tile)}>下载</button>
+                  {tile.kind !== 'video' && tile.url ? (
+                    <DownloadWithFormatButton
+                      url={tile.url}
+                      baseName={(tile.prompt || tile.id || 'ecommerce').slice(0, 28)}
+                      className="ec-ghost"
+                      label="下载"
+                    />
+                  ) : (
+                    <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onDownload(tile)}>下载</button>
+                  )}
                 </span>
               </footer>
               {/* 快捷动作条常驻显示（不再藏进「⋯」里）—— 这些都是高频操作，
@@ -520,7 +530,16 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
               <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.8 }}>
                 {openTile.model || ''}{openTile.prompt ? ` · ${openTile.prompt.slice(0, 90)}` : ''}
               </span>
-              <button type="button" className="ec-ghost" onClick={() => onDownload(openTile)}>下载</button>
+              {openTile.kind !== 'video' && openTile.url ? (
+                <DownloadWithFormatButton
+                  url={openTile.url}
+                  baseName={(openTile.prompt || openTile.id || 'ecommerce').slice(0, 28)}
+                  className="ec-ghost"
+                  label="下载"
+                />
+              ) : (
+                <button type="button" className="ec-ghost" onClick={() => onDownload(openTile)}>下载</button>
+              )}
               <button type="button" className="ec-ghost" onClick={() => setOpenTile(null)}>关闭</button>
             </div>
           </div>

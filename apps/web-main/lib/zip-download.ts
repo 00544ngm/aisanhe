@@ -1,5 +1,7 @@
 'use client';
 
+import { fetchConvertedBlob, type ImageDownloadFormat } from './image-download';
+
 /**
  * 零依赖前端 ZIP 打包下载工具（标准 STORE 无压缩格式，对已压缩的 JPG/PNG/WEBP/MP4 最快、不卡主线程）。
  */
@@ -105,6 +107,7 @@ function guessExt(url: string, contentType: string): string {
 export async function downloadFilesAsZip(
   files: Array<{ url: string; baseName?: string }>,
   zipName = `sanhe-works-${new Date().toISOString().slice(0, 10)}.zip`,
+  format: ImageDownloadFormat = 'original',
 ): Promise<{ ok: number; failed: number }> {
   const entries: Array<{ name: string; data: Uint8Array }> = [];
   let failed = 0;
@@ -114,10 +117,8 @@ export async function downloadFilesAsZip(
     const f = files[i];
     if (!f?.url) { failed++; continue; }
     try {
-      const res = await fetch(f.url, { credentials: 'include' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const buf = new Uint8Array(await res.arrayBuffer());
-      const ext = guessExt(f.url, res.headers.get('content-type') || '');
+      const { blob, ext } = await fetchConvertedBlob(f.url, format);
+      const buf = new Uint8Array(await blob.arrayBuffer());
       const rawBase = (f.baseName || `work-${i + 1}`)
         .replace(/[\\/:*?"<>|\r\n]+/g, '_')
         .trim()

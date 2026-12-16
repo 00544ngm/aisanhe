@@ -1,0 +1,151 @@
+'use client';
+
+/**
+ * 统一图片格式转换与下载工具（纯前端 Canvas 实时转码，零服务器带宽开销）。
+ * 支持：原图 (original) / JPG / PNG / WEBP，并自动记住用户上次选择的下载格式。
+ */
+
+export type ImageDownloadFormat = 'original' | 'jpg' | 'png' | 'webp';
+
+export const IMAGE_FORMAT_OPTIONS: Array<{ value: ImageDownloadFormat; label: string; hint: string }> = [
+  { value: 'original', label: '原图', hint: '保持原始格式' },
+  { value: 'jpg', label: 'JPG', hint: '白底防黑边 · 体积小' },
+  { value: 'png', label: 'PNG', hint: '无损清晰 · 保留透明' },
+  { value: 'webp', label: 'WEBP', hint: '高压缩 · 网页轻量' },
+];
+
+const PREF_KEY = 'wangpai.download.format.v1';
+
+export function getSavedDownloadFormat(): ImageDownloadFormat {
+  if (typeof window === 'undefined') return 'original';
+  try {
+    const v = window.localStorage.getItem(PREF_KEY);
+    if (v === 'original' || v === 'jpg' || v === 'png' || v === 'webp') return v;
+  } catch { /* ignore */ }
+  return 'original';
+}
+
+export function setSavedDownloadFormat(fmt: ImageDownloadFormat): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PREF_KEY, fmt);
+  } catch { /* ignore */ }
+  try {
+    window.dispatchEvent(new CustomEvent('wangpai:download-format-change', { detail: { format: fmt } }));
+  } catch { /* ignore */ }
+}
+
+export function isImageUrl(url: string): boolean {
+  if (!url) return false;
+  if (/^data:image\//i.test(url)) return true;
+  if (/\.(mp4|webm|mov|mkv|mp3|wav|ogg|m4a|aac|flac)(\?|$)/i.test(url)) return false;
+  return true;
+}
+
+function sanitizeBaseName(name?: string, fallback = 'sanhe-image'): string {
+  return (name || fallback)
+    .replace(/[\\/:*?"<>|\r\n]+/g, '_')
+    .replace(/\.(png|jpe?g|webp|gif|avif|mp4|webm|mov|mp3|wav)$/i, '')
+    .trim()
+    .slice(0, 48) || fallback;
+}
+
+function mimeFor(fmt: Exclude<ImageDownloadFormat, 'original'>): string {
+  if (fmt === 'jpg') return 'image/jpeg';
+  if (fmt === 'png') return 'image/png';
+  return 'image/webp';
+}
+
+function extFromBlob(url: string, contentType: string): string {
+  if (/mp4/i.test(contentType) || /\.mp4(\?|$)/i.test(url)) return 'mp4';
+  if (/webm/i.test(contentType) || /\.webm(\?|$)/i.test(url)) return 'webm';
+  if (/mpeg|mp3/i.test(contentType) || /\.mp3(\?|$)/i.test(url)) return 'mp3';
+  if (/wav/i.test(contentType) || /\.wav(\?|$)/i.test(url)) return 'wav';
+  if (/png/i.test(contentType) || /\.png(\?|$)/i.test(url)) return 'png';
+  if (/webp/i.test(contentType) || /\.webp(\?|$)/i.test(url)) return 'webp';
+  return 'jpg';
+}
+
+/** 把单个媒体 URL 拉取并按需转换为目标图片格式的 Blob 与扩展名 */
+export async function fetchConvertedBlob(
+  url: string,
+  format: ImageDownloadFormat = 'original',
+): Promise<{ blob: Blob; ext: string }> {
+  const res = await fetch(url, { credentials: url.startsWith('data:') ? 'omit' : 'include' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const rawBlob = await res.blob();
+  const contentType = rawBlob.type || res.headers.get('content-type') || '';
+
+  // 非图片（视频/音频）或选了原图 → 直接原样返回
+  if (format === 'original' || !isImageUrl(url) || (contentType && !contentType.startsWith('image/'))) {
+    return { blob: rawBlob, ext: extFromBlob(url, contentType) };
+  }
+
+  let bitmap: ImageBitmap | null = null;
+  try {
+    bitmap = await createImageBitmap(rawBlob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { blob: rawBlob, ext: extFromBlob(url, contentType) };
+
+    // 转 JPG 时自动铺白底，防止透明通道变黑
+    if (format === 'jpg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.drawImage(bitmap, 0, 0);
+
+    const mime = mimeFor(format);
+    const quality = format === 'png' ? undefined : 0.94;
+    const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
+    if (!out) return { blob: rawBlob, ext: extFromBlob(url, contentType) };
+    return { blob: out, ext: format };
+  } catch {
+    return { blob: rawBlob, ext: extFromBlob(url, contentType) };
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
+/** 单文件转码并触发浏览器下载 */
+export async function downloadMediaWithFormat(
+  url: string,
+  baseName?: string,
+  format?: ImageDownloadFormat,
+): Promise<void> {
+  const fmt = format ?? getSavedDownloadFormat();
+  const safeBase = sanitizeBaseName(baseName);
+
+  // 原图且非 dataURL：直接走原生下载最快；若需转码则拉取并用 Canvas 转换
+  if (fmt === 'original' && !url.startsWith('data:')) {
+    try {
+      const { blob, ext } = await fetchConvertedBlob(url, 'original');
+      triggerBlobDownload(blob, `${safeBase}.${ext}`);
+      return;
+    } catch {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = safeBase;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
+  }
+
+  const { blob, ext } = await fetchConvertedBlob(url, fmt);
+  triggerBlobDownload(blob, `${safeBase}.${ext}`);
+}
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objectUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+}

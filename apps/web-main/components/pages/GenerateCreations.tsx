@@ -23,6 +23,8 @@ import { handoffMedia } from '@/lib/media-handoff';
 import { downloadFilesAsZip } from '@/lib/zip-download';
 import { addFavRef, loadFavRefs, removeFavRef, type FavRefItem } from '@/lib/fav-refs';
 import { FeedbackModal } from '@/components/ecommerce-next/FeedbackModal';
+import { downloadMediaWithFormat } from '@/lib/image-download';
+import { DownloadWithFormatButton, FormatSelectPill, useDownloadFormat } from '@/components/ui/DownloadFormatMenu';
 
 export type CreationsType = 'image' | 'video' | 'audio';
 
@@ -111,6 +113,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
   const [saveTplDraft, setSaveTplDraft] = React.useState<{ title: string; body: string; mediaType: 'image' | 'video' } | null>(null);
   const [savingTpl, setSavingTpl] = React.useState(false);
   const [feedbackDraft, setFeedbackDraft] = React.useState<{ item: Gen; rating: 'up' | 'down' } | null>(null);
+  const [downloadFmt, setDownloadFmt] = useDownloadFormat();
 
   React.useEffect(() => {
     setFavRefs(loadFavRefs());
@@ -389,6 +392,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
           baseName: `${idx + 1}_${(g.prompt || g.id).slice(0, 24)}`,
         })),
         `sanhe-${type}-${picked.length}files.zip`,
+        type === 'image' ? downloadFmt : 'original',
       );
       showToast(res.failed ? `已打包 ${res.ok} 个（${res.failed} 个跳过）` : `已打包下载 ${res.ok} 个作品`);
     } catch {
@@ -894,7 +898,20 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
                         </button>
                       </div>
                       {media ? (
-                        <a className="generate-creation-download" href={media} download onClick={(event) => event.stopPropagation()} aria-label="下载" title="下载">
+                        <a
+                          className="generate-creation-download"
+                          href={media}
+                          download
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (!isVideo && !isAudio && downloadFmt !== 'original') {
+                              event.preventDefault();
+                              void downloadMediaWithFormat(media, (item.prompt || item.id).slice(0, 28), downloadFmt);
+                            }
+                          }}
+                          aria-label="下载"
+                          title={!isVideo && !isAudio ? `下载（当前格式：${downloadFmt === 'original' ? '原图' : downloadFmt.toUpperCase()}）` : '下载'}
+                        >
                           <svg xmlns="http://www.w3.org/2000/svg" width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <path d="M12 15V3" />
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -1008,6 +1025,9 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
             已选 <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selected.length}</strong> 项
           </span>
           <span className="wp-skel-divider" aria-hidden="true" />
+          {type === 'image' ? (
+            <FormatSelectPill format={downloadFmt} onChange={setDownloadFmt} dropUp />
+          ) : null}
           <button
             type="button"
             className="wp-skel-btn"
@@ -1417,12 +1437,21 @@ function PreviewLayer({
             {/* 细线图标轻操作行（无系统 emoji、无多余问卷文案） */}
             <div className="explore-detail-engagement" style={{ flexWrap: 'wrap', gap: 12 }}>
               {media ? (
-                <a className="explore-detail-plain-action" href={media} download style={{ textDecoration: 'none' }}>
-                  <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
-                  </svg>
-                  下载
-                </a>
+                !isVideo && !isAudio ? (
+                  <DownloadWithFormatButton
+                    url={media}
+                    baseName={(item.prompt || item.id).slice(0, 28)}
+                    className="explore-detail-plain-action"
+                    onDone={(fmt) => showToast(`已按 ${fmt === 'original' ? '原图' : fmt.toUpperCase()} 格式下载`)}
+                  />
+                ) : (
+                  <a className="explore-detail-plain-action" href={media} download style={{ textDecoration: 'none' }}>
+                    <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
+                    </svg>
+                    下载
+                  </a>
+                )
               ) : null}
               {item.prompt && onSaveTemplate ? (
                 <button

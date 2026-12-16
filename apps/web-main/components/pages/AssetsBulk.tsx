@@ -1,5 +1,8 @@
 'use client';
 import { askConfirm, notify } from '@/lib/dialog';
+import { downloadFilesAsZip } from '@/lib/zip-download';
+import { downloadMediaWithFormat } from '@/lib/image-download';
+import { FormatSelectPill, useDownloadFormat } from '@/components/ui/DownloadFormatMenu';
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
@@ -25,6 +28,8 @@ export function AssetsBulk() {
   const [active, setActive] = React.useState(false);
   const [selected, setSelected] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
+  const [downloading, setDownloading] = React.useState(false);
+  const [downloadFmt, setDownloadFmt] = useDownloadFormat();
   const activeRef = React.useRef(false);
 
   const cards = () =>
@@ -113,18 +118,28 @@ export function AssetsBulk() {
     setSelected((prev) => (prev.length === ids.length ? [] : ids));
   };
 
-  const downloadAll = () => {
-    const media = selected
-      .map((id) => document.querySelector<HTMLElement>(`[data-asset-card="${id}"] img`)?.getAttribute('src'))
-      .filter(Boolean) as string[];
-    if (!media.length) return;
-    for (const src of media.slice(0, 20)) {
-      const a = document.createElement('a');
-      a.href = src;
-      a.download = src.split('/').pop() || 'asset';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+  const downloadAll = async () => {
+    if (downloading) return;
+    const files = selected
+      .map((id, idx) => {
+        const card = document.querySelector<HTMLElement>(`[data-asset-card="${id}"]`);
+        const src = card?.querySelector<HTMLElement>('[data-asset-media]')?.getAttribute('data-asset-media')
+          || card?.querySelector('img')?.getAttribute('src')
+          || '';
+        const title = card?.querySelector<HTMLElement>('[data-asset-title]')?.getAttribute('data-asset-title') || `asset-${idx + 1}`;
+        return src ? { url: src, baseName: title } : null;
+      })
+      .filter(Boolean) as Array<{ url: string; baseName: string }>;
+    if (!files.length) return;
+    setDownloading(true);
+    try {
+      if (files.length === 1) {
+        await downloadMediaWithFormat(files[0].url, files[0].baseName, downloadFmt);
+      } else {
+        await downloadFilesAsZip(files.slice(0, 30), `sanhe-assets-${files.length}.zip`, downloadFmt);
+      }
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -179,13 +194,14 @@ export function AssetsBulk() {
       >
         {allSelected ? '取消全选' : `全选（${visible}）`}
       </button>
+      <FormatSelectPill format={downloadFmt} onChange={setDownloadFmt} dropUp />
       <button
         type="button"
-        onClick={downloadAll}
-        disabled={!selected.length}
-        style={{ height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', cursor: selected.length ? 'pointer' : 'not-allowed', opacity: selected.length ? 1 : 0.42, fontSize: 12, fontWeight: 500 }}
+        onClick={() => void downloadAll()}
+        disabled={!selected.length || downloading}
+        style={{ height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', cursor: selected.length && !downloading ? 'pointer' : 'not-allowed', opacity: selected.length && !downloading ? 1 : 0.42, fontSize: 12, fontWeight: 500 }}
       >
-        下载
+        {downloading ? '处理中…' : selected.length > 1 ? '打包下载' : '下载'}
       </button>
       <button
         type="button"
