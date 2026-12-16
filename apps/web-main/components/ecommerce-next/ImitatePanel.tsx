@@ -18,6 +18,7 @@
 import * as React from 'react';
 import { Section } from './Panels';
 import { Dropdown } from './Dropdown';
+import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { submitImage, fileToDataUrl, type ModelOption } from './api';
 import {
   IMITATION_SYSTEM_PROMPT,
@@ -115,7 +116,6 @@ function UploadZone({
   onRemove: (index: number) => void;
   onClear: () => void;
 }) {
-  const inputRef = React.useRef<HTMLInputElement | null>(null);
   /* 悬浮看大图：鼠标停在缩略图上时，在右侧浮出一张更大的预览 */
   const [hover, setHover] = React.useState<{ src: string; x: number; y: number } | null>(null);
   return (
@@ -129,57 +129,16 @@ function UploadZone({
       }
     >
       <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 8 }}>{hint}</div>
-      <div className="wp-ref-strip">
-        {images.map((src, i) => (
-          <div className="wp-ref-card" key={`${i}-${src.slice(-16)}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={src}
-              alt={`${title} ${i + 1}`}
-              style={{ cursor: 'zoom-in' }}
-              onMouseEnter={(e) => {
-                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                setHover({ src, x: r.right + 12, y: r.top });
-              }}
-              onMouseLeave={() => setHover(null)}
-            />
-            <button type="button" className="wp-ref-card__x" onClick={() => onRemove(i)} title="移除" aria-label="移除">
-              ×
-            </button>
-          </div>
-        ))}
-        {images.length < max ? (
-          <button
-            type="button"
-            className="wp-ref-card-btn"
-            onClick={() => inputRef.current?.click()}
-            title="选择图片"
-            aria-label="选择图片"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 12h14" />
-              <path d="M12 5v14" />
-            </svg>
-          </button>
-        ) : null}
-        {images.length > 0 ? (
-          <button
-            type="button"
-            className="wp-ref-card-btn wp-ref-card-btn--clear"
-            onClick={onClear}
-            title="清空全部"
-            aria-label="清空全部"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 6h18" />
-              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-              <line x1="10" x2="10" y1="11" y2="17" />
-              <line x1="14" x2="14" y1="11" y2="17" />
-            </svg>
-          </button>
-        ) : null}
-      </div>
+      <TiltRefDock
+        images={images}
+        max={max}
+        onAdd={onAdd}
+        onRemove={onRemove}
+        onClear={onClear}
+        altPrefix={title}
+        onHoverImage={(src, r) => setHover({ src, x: r.right + 12, y: r.top })}
+        onLeaveImage={() => setHover(null)}
+      />
       {hover ? (
         <div
           style={{
@@ -200,17 +159,6 @@ function UploadZone({
           <img src={hover.src} alt="预览" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         </div>
       ) : null}
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        multiple={max > 1}
-        hidden
-        onChange={(e) => {
-          onAdd(e.target.files);
-          e.currentTarget.value = '';
-        }}
-      />
     </Section>
   );
 }

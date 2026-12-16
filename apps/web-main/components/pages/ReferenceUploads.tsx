@@ -71,8 +71,160 @@ export function ReferenceUploads() {
       slot.appendChild(wrap);
     };
 
+    const PLUS_SVG =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
     const TRASH_SVG =
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
+      '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
+
+    // 侧栏斜卡片悬停展开浮层（挂在 body 上 fixed 定位，绝不被侧栏 overflow 裁切）
+    let activePopover: HTMLDivElement | null = null;
+    let activePopoverGrid: HTMLElement | null = null;
+    let closePopoverTimer: number | null = null;
+
+    const cancelClosePopover = () => {
+      if (closePopoverTimer !== null) {
+        window.clearTimeout(closePopoverTimer);
+        closePopoverTimer = null;
+      }
+    };
+
+    const closePopover = () => {
+      cancelClosePopover();
+      if (activePopover) {
+        activePopover.remove();
+        activePopover = null;
+        activePopoverGrid = null;
+      }
+    };
+
+    const scheduleClosePopover = () => {
+      cancelClosePopover();
+      closePopoverTimer = window.setTimeout(() => closePopover(), 130);
+    };
+
+    const triggerGridUpload = (grid: HTMLElement) => {
+      const inputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+      const empty = inputs.find((inp) => !inp.closest('label')?.querySelector('[data-ref-thumb]'));
+      (empty || inputs[0])?.click();
+    };
+
+    const clearGrid = (grid: HTMLElement) => {
+      grid.querySelectorAll<HTMLElement>('[data-ref-thumb]').forEach((el) => {
+        const url = el.dataset.refThumb || '';
+        el.remove();
+        if (url) {
+          window.__referenceUrls = (window.__referenceUrls || []).filter((u) => u !== url);
+          for (const k of Object.keys(window.__referenceInputs || {})) {
+            if (window.__referenceInputs![k] === url) delete window.__referenceInputs![k];
+          }
+        }
+      });
+      grid.querySelectorAll<SVGElement>('.generate-reference-tile svg').forEach((svg) => {
+        svg.style.display = '';
+      });
+      const anyInput = grid.querySelector<HTMLInputElement>('input[type="file"]');
+      if (anyInput) updateCount(anyInput);
+      closePopover();
+      try {
+        window.dispatchEvent(new CustomEvent('prompt-uploads:change', { detail: { count: 0, slots: [] } }));
+      } catch { /* ignore */ }
+      syncDynamicGrids();
+    };
+
+    const collectGridThumbs = (grid: HTMLElement) => {
+      const thumbs = Array.from(grid.querySelectorAll<HTMLElement>('[data-ref-thumb]'));
+      return thumbs.map((el) => {
+        const img = el.querySelector<HTMLImageElement>('img');
+        const url = img?.src || el.dataset.refThumb || '';
+        const input = el.closest('label')?.querySelector<HTMLInputElement>('input[type="file"]') || null;
+        return { el, url, input };
+      }).filter((t) => Boolean(t.url));
+    };
+
+    const openPopoverForGrid = (grid: HTMLElement, dock: HTMLElement) => {
+      cancelClosePopover();
+      const entries = collectGridThumbs(grid);
+      if (!entries.length) {
+        closePopover();
+        return;
+      }
+      const r = dock.getBoundingClientRect();
+      if (!activePopover) {
+        activePopover = document.createElement('div');
+        activePopover.className = 'wp-tilt-popover';
+        activePopover.addEventListener('mouseenter', cancelClosePopover);
+        activePopover.addEventListener('mouseleave', scheduleClosePopover);
+        document.body.appendChild(activePopover);
+      }
+      activePopoverGrid = grid;
+      activePopover.style.left = `${Math.max(8, Math.round(r.left - 6))}px`;
+      activePopover.style.top = `${Math.round(r.top + r.height / 2)}px`;
+      while (activePopover.firstChild) activePopover.removeChild(activePopover.firstChild);
+
+      const allInputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+      for (const entry of entries) {
+        const item = document.createElement('div');
+        item.className = 'wp-tilt-pop-thumb';
+        const img = document.createElement('img');
+        img.src = entry.url;
+        img.alt = '参考图';
+        item.appendChild(img);
+
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'wp-tilt-pop-x';
+        x.textContent = '×';
+        x.title = '移除';
+        x.setAttribute('aria-label', '移除参考图');
+        x.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const rawUrl = entry.el.dataset.refThumb || entry.url;
+          const slotEl = entry.el.parentElement;
+          entry.el.remove();
+          const icon = slotEl?.querySelector('svg');
+          if (icon) (icon as SVGElement).style.display = '';
+          window.__referenceUrls = (window.__referenceUrls || []).filter((u) => u !== rawUrl);
+          for (const k of Object.keys(window.__referenceInputs || {})) {
+            if (window.__referenceInputs![k] === rawUrl) delete window.__referenceInputs![k];
+          }
+          if (entry.input) updateCount(entry.input);
+          syncDynamicGrids();
+          if (collectGridThumbs(grid).length > 0) openPopoverForGrid(grid, dock);
+          else closePopover();
+        });
+        item.appendChild(x);
+        activePopover.appendChild(item);
+      }
+
+      if (entries.length < allInputs.length) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'wp-tilt-pop-btn';
+        addBtn.title = '继续添加参考图';
+        addBtn.setAttribute('aria-label', '继续添加参考图');
+        addBtn.innerHTML = PLUS_SVG;
+        addBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          triggerGridUpload(grid);
+        });
+        activePopover.appendChild(addBtn);
+      }
+
+      const clrBtn = document.createElement('button');
+      clrBtn.type = 'button';
+      clrBtn.className = 'wp-tilt-pop-btn wp-tilt-pop-btn--clear';
+      clrBtn.title = '清空全部参考图';
+      clrBtn.setAttribute('aria-label', '清空全部参考图');
+      clrBtn.innerHTML = TRASH_SVG;
+      clrBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        clearGrid(grid);
+      });
+      activePopover.appendChild(clrBtn);
+    };
 
     let syncingGrid = false;
     const syncDynamicGrids = () => {
@@ -82,71 +234,92 @@ export function ReferenceUploads() {
         const grids = Array.from(document.querySelectorAll<HTMLElement>('.generate-reference-grid'));
         for (const grid of grids) {
           if (grid.closest('.ec-page, .ec-left')) continue;
-          if (grid.getAttribute('data-dyn-ref') !== '1') grid.setAttribute('data-dyn-ref', '1');
+          if (grid.getAttribute('data-tilt-ref') !== '1') grid.setAttribute('data-tilt-ref', '1');
 
-          const slots = Array.from(grid.children).filter((el): el is HTMLElement =>
-            el instanceof HTMLElement && el.classList.contains('generate-reference-slot'),
-          );
-          if (!slots.length) continue;
-
-          let filledCount = 0;
-          let shownFirstEmpty = false;
-          for (const s of slots) {
-            const hasThumb = Boolean(s.querySelector('[data-ref-thumb]'));
-            if (hasThumb) {
-              filledCount += 1;
-              if (s.hasAttribute('data-dyn-hidden')) s.removeAttribute('data-dyn-hidden');
-            } else if (!shownFirstEmpty) {
-              shownFirstEmpty = true;
-              if (s.hasAttribute('data-dyn-hidden')) s.removeAttribute('data-dyn-hidden');
-            } else {
-              if (s.getAttribute('data-dyn-hidden') !== '1') s.setAttribute('data-dyn-hidden', '1');
-            }
-          }
-
-          // 隐藏视频页参考图多余的翻页箭头（动态折行不需要左右翻页）
           const navs = grid.closest('section')?.querySelector<HTMLElement>('.generate-reference-navs');
           if (navs && navs.style.display !== 'none') navs.style.display = 'none';
 
-          // 有已传图时在末尾显示一键清空垃圾桶格；无图时移除
-          let clearBtn = grid.querySelector<HTMLButtonElement>(':scope > .wp-ref-grid-clear');
-          if (filledCount > 0) {
-            if (!clearBtn) {
-              clearBtn = document.createElement('button');
-              clearBtn.type = 'button';
-              clearBtn.className = 'wp-ref-grid-clear';
-              clearBtn.title = '清空全部参考图';
-              clearBtn.setAttribute('aria-label', '清空全部参考图');
-              clearBtn.innerHTML = TRASH_SVG;
-              clearBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                grid.querySelectorAll<HTMLElement>('[data-ref-thumb]').forEach((el) => {
-                  const url = el.dataset.refThumb || '';
-                  el.remove();
-                  if (url) {
-                    window.__referenceUrls = (window.__referenceUrls || []).filter((u) => u !== url);
-                    for (const k of Object.keys(window.__referenceInputs || {})) {
-                      if (window.__referenceInputs![k] === url) delete window.__referenceInputs![k];
-                    }
-                  }
-                });
-                grid.querySelectorAll<SVGElement>('.generate-reference-tile svg').forEach((svg) => {
-                  svg.style.display = '';
-                });
-                const anyInput = grid.querySelector<HTMLInputElement>('input[type="file"]');
-                if (anyInput) updateCount(anyInput);
-                try {
-                  window.dispatchEvent(new CustomEvent('prompt-uploads:change', { detail: { count: 0, slots: [] } }));
-                } catch { /* ignore */ }
-                syncDynamicGrids();
-              });
-              grid.appendChild(clearBtn);
-            } else if (grid.lastElementChild !== clearBtn) {
-              grid.appendChild(clearBtn);
+          let dock = grid.querySelector<HTMLElement>(':scope > .wp-tilt-dock');
+          if (!dock) {
+            dock = document.createElement('div');
+            dock.className = 'wp-tilt-dock';
+            dock.addEventListener('mouseenter', () => openPopoverForGrid(grid, dock!));
+            dock.addEventListener('mouseleave', scheduleClosePopover);
+            dock.addEventListener('dragover', (e) => {
+              if (!e.dataTransfer?.types?.includes('Files')) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'copy';
+              dock!.setAttribute('data-drop', '1');
+            });
+            dock.addEventListener('dragleave', () => dock!.removeAttribute('data-drop'));
+            dock.addEventListener('drop', (e) => {
+              e.preventDefault();
+              dock!.removeAttribute('data-drop');
+              const dropped = Array.from(e.dataTransfer?.files || []);
+              if (!dropped.length) return;
+              const allInputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+              const emptyInputs = allInputs.filter((inp) => !inp.closest('label')?.querySelector('[data-ref-thumb]'));
+              const targets = emptyInputs.length ? emptyInputs : allInputs;
+              void Promise.all(dropped.slice(0, targets.length).map((f, idx) => uploadToInput(targets[idx], f)));
+            });
+            grid.appendChild(dock);
+          }
+
+          const entries = collectGridThumbs(grid);
+          const sig = entries.map((e) => e.url).join('|');
+          if (dock.dataset.sig !== sig) {
+            dock.dataset.sig = sig;
+            dock.dataset.hasItems = entries.length > 0 ? '1' : '0';
+            while (dock.firstChild) dock.removeChild(dock.firstChild);
+
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'wp-tilt-card';
+            card.title = entries.length > 0 ? '悬停查看 / 管理参考图，点击添加' : '上传参考图片（支持多选或拖拽）';
+            card.setAttribute('aria-label', '上传参考图片');
+            card.addEventListener('click', (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              triggerGridUpload(grid);
+            });
+
+            if (entries.length > 0) {
+              const latest = entries[entries.length - 1];
+              const media = document.createElement('span');
+              media.className = 'wp-tilt-card__media';
+              const img = document.createElement('img');
+              img.src = latest.url;
+              img.alt = '参考图';
+              media.appendChild(img);
+              card.appendChild(media);
+
+              const plusBadge = document.createElement('span');
+              plusBadge.className = 'wp-tilt-card__plus';
+              plusBadge.setAttribute('aria-hidden', 'true');
+              plusBadge.textContent = '+';
+              card.appendChild(plusBadge);
+
+              if (entries.length > 1) {
+                const cnt = document.createElement('span');
+                cnt.className = 'wp-tilt-card__count';
+                cnt.setAttribute('aria-hidden', 'true');
+                cnt.textContent = String(entries.length);
+                card.appendChild(cnt);
+              }
+            } else {
+              card.innerHTML = PLUS_SVG;
             }
-          } else if (clearBtn) {
-            clearBtn.remove();
+            dock.appendChild(card);
+
+            const hint = document.createElement('span');
+            hint.className = 'wp-tilt-hint';
+            hint.textContent = entries.length > 0 ? '悬停管理 · 点击加图' : '点击或拖入图片';
+            dock.appendChild(hint);
+
+            if (activePopoverGrid === grid) {
+              if (entries.length > 0) openPopoverForGrid(grid, dock);
+              else closePopover();
+            }
           }
         }
       } finally {
@@ -420,6 +593,7 @@ export function ReferenceUploads() {
     document.addEventListener('click', resetOnTab, true);
 
     return () => {
+      closePopover();
       mo.disconnect();
       document.removeEventListener('click', guardSubmit, true);
       document.removeEventListener('click', resetOnTab, true);
