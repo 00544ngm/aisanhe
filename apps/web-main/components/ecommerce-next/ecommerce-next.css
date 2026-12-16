@@ -1086,6 +1086,23 @@
 .ec-canvas .ec-stage-grid[data-list='true'] .ec-tile {
   width: min(540px, 100%) !important;
 }
+/* 电商左侧「立即生成」按钮统一走全主题自适应骨架高对比风格，去掉刺眼芭比粉 */
+.ec-left .generate-submit-button,
+html[data-theme='dark'] .ec-left .generate-submit-button {
+  background: var(--text-primary, #111) !important;
+  color: var(--bg-card, #fff) !important;
+  border: 1px solid var(--text-primary, #111) !important;
+  box-shadow: none !important;
+}
+.ec-left .generate-submit-button:hover:not(:disabled),
+html[data-theme='dark'] .ec-left .generate-submit-button:hover:not(:disabled) {
+  opacity: 0.9 !important;
+  filter: none !important;
+}
+.ec-left .generate-submit-button:disabled,
+html[data-theme='dark'] .ec-left .generate-submit-button:disabled {
+  opacity: 0.42 !important;
+}
 /* 卡片质感与功能键恢复 */
 .ec-canvas .ec-tile {
   background: #fff;

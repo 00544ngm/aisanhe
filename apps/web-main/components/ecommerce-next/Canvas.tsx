@@ -2,7 +2,9 @@
 
 import React from 'react';
 import type { GenImage } from './api';
-import { DownloadWithFormatButton } from '@/components/ui/DownloadFormatMenu';
+import { DownloadWithFormatButton, FormatSelectPill, useDownloadFormat } from '@/components/ui/DownloadFormatMenu';
+import { downloadFilesAsZip } from '@/lib/zip-download';
+import { downloadMediaWithFormat } from '@/lib/image-download';
 
 type Props = {
   tiles: GenImage[];
@@ -42,6 +44,12 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
   const [filter, setFilter] = React.useState<'all' | 'done' | 'failed'>('all');
   const [onlyFav, setOnlyFav] = React.useState(false);
   const [listMode, setListMode] = React.useState(false);
+  const [selecting, setSelecting] = React.useState(false);
+  const [selectedKeys, setSelectedKeys] = React.useState<string[]>([]);
+  const [batchDownloading, setBatchDownloading] = React.useState(false);
+  const [downloadFmt, setDownloadFmt] = useDownloadFormat();
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState('');
   const [libTab, setLibTab] = React.useState<'works' | 'templates' | 'expired'>('works');
   const [templates, setTemplates] = React.useState<Template[]>([]);
   const [favs, setFavs] = React.useState<Record<string, boolean>>({});
@@ -158,10 +166,42 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
 
   const visible = tiles.filter((t) => {
     if (onlyFav && !favs[keyOf(t)]) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const hay = `${t.prompt || ''} ${t.model || ''} ${t.id || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     if (filter === 'all') return true;
     if (filter === 'done') return t.status === 'done';
     return t.status === 'failed';
   });
+
+  const toggleSelectKey = (k: string) => {
+    setSelectedKeys((prev) => (prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]));
+  };
+
+  const downloadSelectedBatch = async () => {
+    if (!selectedKeys.length || batchDownloading) return;
+    const picked = visible.filter((t) => selectedKeys.includes(keyOf(t)) && t.url);
+    if (!picked.length) return;
+    setBatchDownloading(true);
+    try {
+      if (picked.length === 1) {
+        await downloadMediaWithFormat(picked[0].url, (picked[0].prompt || picked[0].id || 'ecommerce').slice(0, 28), downloadFmt);
+      } else {
+        await downloadFilesAsZip(
+          picked.map((t, idx) => ({
+            url: t.url,
+            baseName: `${idx + 1}_${(t.prompt || t.id || 'ecommerce').slice(0, 24)}`,
+          })),
+          `sanhe-ecommerce-${picked.length}.zip`,
+          downloadFmt,
+        );
+      }
+    } finally {
+      setBatchDownloading(false);
+    }
+  };
 
   const effectivePan = panMode || spacePan;
 
@@ -225,6 +265,26 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
           ))}
         </div>
         <div className="generate-toolbar-actions">
+          {searchOpen ? (
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索提示词或模型…"
+              autoFocus
+              style={{
+                height: 28,
+                width: 150,
+                padding: '0 8px',
+                borderRadius: 7,
+                border: '1px solid var(--border)',
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-primary)',
+                fontSize: 12,
+                outline: 'none',
+              }}
+            />
+          ) : null}
           <button
             type="button"
             className={`generate-toolbar-seg${filter !== 'all' ? ' is-active' : ''}`}
@@ -235,13 +295,27 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
           </button>
           <button
             type="button"
+            className={`generate-toolbar-seg${selecting ? ' is-active' : ''}`}
+            aria-pressed={selecting}
+            onClick={() => {
+              setSelecting((v) => {
+                if (v) setSelectedKeys([]);
+                return !v;
+              });
+            }}
+            title="多选作品（批量打包下载或移出）"
+          >
+            {selecting ? '完成' : '选择'}
+          </button>
+          <button
+            type="button"
             className="generate-toolbar-fav"
             data-on={onlyFav}
             aria-pressed={onlyFav}
             onClick={() => setOnlyFav((v) => !v)}
             aria-label="只看收藏"
             title="只看收藏"
-            style={onlyFav ? { color: '#ff2f92' } : undefined}
+            style={onlyFav ? { color: 'var(--accent-pink, #ff58ae)' } : undefined}
           >
             {onlyFav ? '♥' : '♡'}
           </button>
@@ -253,6 +327,22 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
             title={listMode ? '切换宫格视图' : '切换列表视图'}
           >
             {listMode ? '☰' : '▦'}
+          </button>
+          <button
+            type="button"
+            className={`generate-toolbar-seg${searchOpen ? ' is-active' : ''}`}
+            aria-label="搜索作品"
+            title="搜索作品"
+            onClick={() => {
+              setSearchOpen((v) => {
+                if (v) setSearchQuery('');
+                return !v;
+              });
+            }}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+            </svg>
           </button>
         </div>
       </div>
@@ -273,15 +363,30 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
           </div>
         ) : null}
         <div ref={stageRef} className="ec-stage ec-stage-grid" data-list={listMode}>
-          {visible.map((tile) => (
-            <article className="ec-tile" key={keyOf(tile)}>
+          {visible.map((tile) => {
+            const k = keyOf(tile);
+            const isSel = selectedKeys.includes(k);
+            return (
+            <article
+              className="ec-tile"
+              key={k}
+              onClick={selecting ? () => toggleSelectKey(k) : undefined}
+              style={selecting ? {
+                cursor: 'pointer',
+                outline: isSel ? '2px solid var(--text-primary)' : undefined,
+                outlineOffset: isSel ? 2 : undefined,
+              } : undefined}
+            >
               <header className="ec-tile-head">
-                <span>
+                <span
+                  title={tile.model || ''}
+                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 auto' }}
+                >
                   {tile.status === 'pending'
                     ? tile.kind === 'video' ? '视频生成中' : '生成中'
                     : tile.status === 'failed'
                     ? '生成失败'
-                    : tile.kind === 'video' ? '生成视频' : '生成图片'}
+                    : tile.model || (tile.kind === 'video' ? '生成视频' : '生成图片')}
                 </span>
                 <span style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                   {tile.status !== 'pending' && onFeedback ? (
@@ -357,9 +462,8 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   />
                 )}
               </div>
-              <footer className="ec-tile-foot">
-                <span className="ec-badge" title={tile.model}>{tile.model || '模型'}</span>
-                <span style={{ display: 'flex', gap: 6, flex: '0 0 auto' }}>
+              <footer className="ec-tile-foot" style={{ justifyContent: 'space-between' }} onClick={(e) => { if (selecting) e.stopPropagation(); }}>
+                <span style={{ display: 'flex', gap: 6, flex: '1 1 auto', justifyContent: 'space-between', alignItems: 'center' }}>
                   {tile.kind !== 'video' && tile.status !== 'pending' && tile.status !== 'failed' && onAnnotate ? (
                     <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => onAnnotate(tile)}>标注</button>
                   ) : null}
@@ -410,7 +514,8 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 </div>
               ) : null}
             </article>
-          ))}
+            );
+          })}
         </div>
       </div>
       ) : libTab === 'templates' ? (
@@ -469,6 +574,71 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
           )}
         </div>
       )}
+
+      {/* 多选底部自适应骨架操作条 */}
+      {selecting ? (
+        <div
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: 22,
+            transform: 'translateX(-50%)',
+            zIndex: 1000,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 10px 8px 14px',
+            borderRadius: 12,
+            background: 'var(--bg-elevated, var(--bg-card))',
+            border: '1px solid var(--border)',
+            color: 'var(--text-primary)',
+            boxShadow: '0 12px 32px rgba(0,0,0,.24)',
+            fontSize: 12.5,
+          }}
+        >
+          <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+            已选 <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selectedKeys.length}</strong> 项
+          </span>
+          <span style={{ width: 1, height: 16, background: 'var(--border)' }} aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => {
+              const all = visible.map(keyOf);
+              setSelectedKeys((prev) => (prev.length === all.length ? [] : all));
+            }}
+            style={{ height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}
+          >
+            {selectedKeys.length === visible.length && visible.length > 0 ? '取消全选' : `全选(${visible.length})`}
+          </button>
+          <FormatSelectPill format={downloadFmt} onChange={setDownloadFmt} dropUp />
+          <button
+            type="button"
+            disabled={!selectedKeys.length || batchDownloading}
+            onClick={() => void downloadSelectedBatch()}
+            style={{ height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 500, cursor: selectedKeys.length ? 'pointer' : 'not-allowed', opacity: selectedKeys.length ? 1 : 0.42 }}
+          >
+            {batchDownloading ? '打包中…' : selectedKeys.length > 1 ? '打包下载' : '下载'}
+          </button>
+          <button
+            type="button"
+            disabled={!selectedKeys.length}
+            onClick={() => {
+              for (const k of selectedKeys) onRemove(k);
+              setSelectedKeys([]);
+            }}
+            style={{ height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 500, cursor: selectedKeys.length ? 'pointer' : 'not-allowed', opacity: selectedKeys.length ? 1 : 0.42 }}
+          >
+            移出
+          </button>
+          <button
+            type="button"
+            onClick={() => { setSelecting(false); setSelectedKeys([]); }}
+            style={{ height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid transparent', background: 'transparent', color: 'var(--text-secondary)', fontSize: 12, cursor: 'pointer' }}
+          >
+            取消
+          </button>
+        </div>
+      ) : null}
 
       {/* 点图看大图：点背景或 × 关闭，Esc 也能关 */}
       {openTile ? (

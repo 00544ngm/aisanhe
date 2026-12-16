@@ -147,23 +147,76 @@ export function PromptCard({
       {expanded ? (
         <div
           role="dialog"
+          aria-modal="true"
           aria-label="放大编辑提示词"
           onClick={() => setExpanded(false)}
-          style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
+          style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(8,8,10,.64)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
         >
-          <div onClick={(e) => e.stopPropagation()} style={{ width: 'min(760px,92vw)', background: '#fff', borderRadius: 14, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, color: '#111' }}>
-            <strong style={{ fontSize: 14 }}>放大编辑提示词</strong>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(760px,92vw)',
+              background: 'var(--bg-elevated, var(--bg-card))',
+              border: '1px solid var(--border)',
+              borderRadius: 14,
+              padding: 18,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              color: 'var(--text-primary)',
+              boxShadow: '0 24px 64px rgba(0,0,0,.38)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <strong style={{ fontSize: 14.5 }}>放大编辑提示词</strong>
+              <button
+                type="button"
+                aria-label="关闭"
+                onClick={() => setExpanded(false)}
+                style={{ width: 28, height: 28, borderRadius: 8, border: 0, background: 'transparent', color: 'var(--text-secondary)', fontSize: 18, lineHeight: 1, cursor: 'pointer' }}
+              >
+                ×
+              </button>
+            </div>
             <textarea
               autoFocus
               rows={12}
               value={value}
               onChange={(e) => onChange(e.target.value)}
               placeholder={placeholder}
-              style={{ width: '100%', resize: 'vertical', fontSize: 14, lineHeight: 1.7, padding: 12, borderRadius: 10, border: '1px solid rgba(0,0,0,.15)', fontFamily: 'inherit' }}
+              style={{
+                width: '100%',
+                resize: 'vertical',
+                fontSize: 14,
+                lineHeight: 1.7,
+                padding: 12,
+                borderRadius: 10,
+                border: '1px solid var(--border)',
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-primary)',
+                fontFamily: 'inherit',
+                outline: 'none',
+              }}
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, alignItems: 'center' }}>
-              <span style={{ flex: 1, fontSize: 12, color: '#8d8d8d' }}>{value.length} 字符</span>
-              <button type="button" onClick={() => setExpanded(false)} style={{ height: 34, padding: '0 16px', borderRadius: 9, border: 0, background: '#ec4899', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>完成</button>
+              <span style={{ flex: 1, fontSize: 12, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{value.length} 字符</span>
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                style={{
+                  height: 34,
+                  padding: '0 16px',
+                  borderRadius: 9,
+                  border: '1px solid var(--text-primary)',
+                  background: 'var(--text-primary)',
+                  color: 'var(--bg-card)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                完成
+              </button>
             </div>
           </div>
         </div>
