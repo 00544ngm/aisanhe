@@ -60,26 +60,38 @@ export function ToastHost() {
           role="status"
           aria-live="polite"
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: 10,
-            padding: '14px 24px',
+            gap: 9,
+            padding: '10px 18px',
             borderRadius: 12,
-            background: 'var(--bg-elevated)',
-            border: '2px solid var(--text-primary)',
+            background: 'color-mix(in srgb, var(--accent-pink, #ff58ae) 10%, var(--bg-elevated, var(--bg-card)))',
+            border: '1px solid color-mix(in srgb, var(--accent-pink, #ff58ae) 44%, var(--border))',
             color: 'var(--text-primary)',
-            fontSize: 14,
-            fontWeight: 600,
+            fontSize: 13,
+            fontWeight: 500,
             lineHeight: 1.4,
-            boxShadow: 'rgba(0, 0, 0, 0.28) 0px 18px 48px',
+            boxShadow:
+              '0 10px 30px rgba(0, 0, 0, 0.34), 0 0 0 1px color-mix(in srgb, var(--accent-pink, #ff58ae) 14%, transparent), 0 2px 14px color-mix(in srgb, var(--accent-pink, #ff58ae) 18%, transparent)',
             animation: '0.28s cubic-bezier(0.16, 1, 0.3, 1) 0s 1 normal none running slideInDownFade',
-            minWidth: 240,
+            minWidth: 160,
             maxWidth: 520,
-            textAlign: 'center',
+            textAlign: 'left',
             pointerEvents: 'auto',
-            backdropFilter: 'blur(6px)',
+            backdropFilter: 'blur(12px)',
           }}
         >
+          <span
+            aria-hidden="true"
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: '50%',
+              flexShrink: 0,
+              background: 'var(--accent-pink, #ff58ae)',
+              boxShadow: '0 0 8px color-mix(in srgb, var(--accent-pink, #ff58ae) 65%, transparent)',
+            }}
+          />
           <span style={{ flex: '1 1 0%' }}>{toast.text}</span>
         </div>
       ))}
