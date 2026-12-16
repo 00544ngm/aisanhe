@@ -218,17 +218,17 @@
 .ec-primary {
   width: 100%;
   height: 46px;
-  border: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #ff2f92, #ff5aa9);
-  color: #fff;
+  border: 1px solid var(--text-primary, #111);
+  border-radius: 12px;
+  background: var(--text-primary, #111);
+  color: var(--bg-card, #fff);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: filter 0.15s, opacity 0.15s;
+  transition: opacity 0.15s ease;
 }
-.ec-primary:hover { filter: brightness(1.03); }
-.ec-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+.ec-primary:hover { opacity: 0.9; }
+.ec-primary:disabled { opacity: 0.45; cursor: not-allowed; }
 .ec-ghost {
   height: 34px;
   padding: 0 12px;
@@ -778,10 +778,10 @@
 }
 .ec-primary {
   border-radius: 10px;
-  height: 44px;
+  height: 42px;
   font-size: 13.5px;
   letter-spacing: 0.2px;
-  box-shadow: 0 6px 16px rgba(255, 47, 146, 0.22);
+  box-shadow: none;
 }
 .ec-tabs {
   padding: 2px 0 8px;

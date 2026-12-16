@@ -4,6 +4,7 @@ import { MediaThumb } from '@/components/pages/MediaThumb';
 import * as React from 'react';
 import { showToast } from '@/components/app/Toast';
 import { askConfirm } from '@/lib/dialog';
+import { DownloadWithFormatButton } from '@/components/ui/DownloadFormatMenu';
 
 type Gen = {
   id: string;
@@ -149,73 +150,100 @@ export function HistoryWorksGrid({ works }: { works: Gen[] }) {
       {active ? (
         <div
           role="dialog"
+          aria-modal="true"
           aria-label="作品预览"
-          onClick={() => setActive(null)}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(0,0,0,.62)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
+          className="explore-detail-backdrop"
+          style={{ opacity: 1, zIndex: 3000 }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActive(null);
           }}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: 'min(880px, 94vw)', maxHeight: '90vh', background: '#fff', borderRadius: 16,
-              overflow: 'hidden', display: 'flex', flexDirection: 'column',
-              boxShadow: '0 24px 64px rgba(0,0,0,.35)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid rgba(0,0,0,.07)' }}>
-              <strong style={{ fontSize: 14, color: 'var(--text-primary, #111)' }}>作品预览</strong>
-              <button
-                type="button"
-                onClick={() => setActive(null)}
-                aria-label="关闭"
-                style={{ width: 28, height: 28, borderRadius: 8, border: 0, background: 'transparent', cursor: 'pointer', fontSize: 18, lineHeight: '28px', color: '#6b7280' }}
-              >
-                ×
-              </button>
-            </div>
-            <div style={{ background: '#f4f5f7', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 240, maxHeight: '62vh', overflow: 'hidden' }}>
-              {/(\.mp4|\.mov|\.webm)/i.test(active.resultUrl || '') || String(active.outputType || '').includes('video') ? (
-                <video src={active.resultUrl ?? undefined} controls autoPlay style={{ maxWidth: '100%', maxHeight: '62vh' }} />
-              ) : (
-                <MediaThumb src={active.resultUrl || active.thumbUrl} alt={active.prompt || active.id} objectFit="contain" maxHeight="62vh" hoverPlay={false} />
-              )}
-            </div>
-            <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span style={{ flex: 1, minWidth: 160, fontSize: 12, color: 'var(--text-secondary, #6b7280)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {active.prompt || active.model || active.id}
-              </span>
-              <button
-                type="button"
-                onClick={() => void removeActive()}
-                disabled={removing}
-                aria-label="删除"
-                title="移入废纸篓"
-                style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid #8a3a3a', background: 'transparent', color: '#c62828', fontSize: 12, cursor: removing ? 'not-allowed' : 'pointer', opacity: removing ? 0.6 : 1 }}
-              >
-                {removing ? '删除中…' : '删除'}
-              </button>
-              {active.resultUrl ? (
-                <>
-                  <a
-                    href={active.resultUrl}
-                    download
-                    style={{ height: 32, padding: '0 14px', borderRadius: 8, background: '#ff2f92', color: '#fff', fontSize: 12, lineHeight: '32px', textDecoration: 'none' }}
+          <button type="button" className="explore-detail-close" aria-label="关闭" onClick={() => setActive(null)}>
+            <svg xmlns="http://www.w3.org/2000/svg" width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+            </svg>
+          </button>
+
+          <div className="explore-detail-shell" style={{ opacity: 1, transform: 'none' }} onClick={(e) => e.stopPropagation()}>
+            <section className="explore-detail-stage">
+              <div className="explore-detail-media-frame">
+                {/(\.mp4|\.mov|\.webm)/i.test(active.resultUrl || '') || String(active.outputType || '').includes('video') ? (
+                  <video className="explore-detail-media" src={active.resultUrl ?? undefined} controls autoPlay loop playsInline />
+                ) : (
+                  <img className="explore-detail-media" src={active.resultUrl || active.thumbUrl || ''} alt={active.prompt || active.id} />
+                )}
+              </div>
+            </section>
+
+            <aside className="explore-detail-panel">
+              <div className="explore-detail-author">
+                <div className="explore-detail-avatar">
+                  <img alt="" loading="lazy" src="/logo.png" />
+                </div>
+                <div className="explore-detail-author-copy">
+                  <strong>{active.model || '作品详情'}</strong>
+                  <span>{fmtTime(active.createdAt)}</span>
+                </div>
+              </div>
+
+              <div className="explore-detail-panel-scroll">
+                <div className="explore-detail-engagement" style={{ gap: 12 }}>
+                  {active.resultUrl ? (
+                    /(\.mp4|\.mov|\.webm)/i.test(active.resultUrl) || String(active.outputType || '').includes('video') ? (
+                      <a className="explore-detail-plain-action" href={active.resultUrl} download style={{ textDecoration: 'none' }}>
+                        <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
+                        </svg>
+                        下载
+                      </a>
+                    ) : (
+                      <DownloadWithFormatButton
+                        url={active.resultUrl}
+                        baseName={(active.prompt || active.id).slice(0, 28)}
+                        className="explore-detail-plain-action"
+                        onDone={(fmt) => showToast(`已按 ${fmt === 'original' ? '原图' : fmt.toUpperCase()} 格式下载`)}
+                      />
+                    )
+                  ) : null}
+                  {active.resultUrl ? (
+                    <a
+                      className="explore-detail-plain-action"
+                      href={active.resultUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                      </svg>
+                      原图
+                    </a>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="explore-detail-plain-action"
+                    onClick={() => void removeActive()}
+                    disabled={removing}
+                    aria-label="删除"
+                    title="移入废纸篓"
+                    style={{ marginLeft: 'auto', opacity: removing ? 0.5 : 0.72 }}
                   >
-                    下载
-                  </a>
-                  <a
-                    href={active.resultUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid rgba(0,0,0,.14)', color: 'var(--text-primary, #111)', fontSize: 12, lineHeight: '30px', textDecoration: 'none' }}
-                  >
-                    打开原图
-                  </a>
-                </>
-              ) : null}
-            </div>
+                    <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                    </svg>
+                  </button>
+                </div>
+
+                {active.prompt ? (
+                  <section className="explore-detail-section">
+                    <h3>提示词</h3>
+                    <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.65, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                      {active.prompt}
+                    </p>
+                  </section>
+                ) : null}
+              </div>
+            </aside>
           </div>
         </div>
       ) : null}
