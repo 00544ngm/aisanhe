@@ -84,6 +84,14 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
     try { localStorage.setItem(TPL_KEY, JSON.stringify(next)); } catch { /* ignore */ }
   };
 
+  const [previewZoom, setPreviewZoom] = React.useState(1);
+  const [copiedPrompt, setCopiedPrompt] = React.useState(false);
+
+  React.useEffect(() => {
+    setPreviewZoom(1);
+    setCopiedPrompt(false);
+  }, [openTile]);
+
   React.useEffect(() => {
     if (!openTile) return;
     const onKey = (e: KeyboardEvent) => {
@@ -700,47 +708,222 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
         </div>
       ) : null}
 
-      {/* 点图看大图：点背景或 × 关闭，Esc 也能关 */}
+      {/* 点图看大图：与全站统一的原生双栏详情弹窗（.explore-detail-*） */}
       {openTile ? (
         <div
           role="dialog"
-          aria-label="查看大图"
-          onClick={() => setOpenTile(null)}
-          onKeyDown={(e) => { if (e.key === 'Escape') setOpenTile(null); }}
-          tabIndex={-1}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 3000,
-            background: 'rgba(0,0,0,.78)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: 32,
+          aria-modal="true"
+          aria-label="作品预览"
+          className="explore-detail-backdrop"
+          style={{ opacity: 1, zIndex: 3000 }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setOpenTile(null);
           }}
         >
-          <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: '92vw', maxHeight: '92vh' }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={openTile.url}
-              alt={openTile.prompt || '生成结果'}
-              style={{ maxWidth: '92vw', maxHeight: '80vh', objectFit: 'contain', borderRadius: 8, background: '#111' }}
-            />
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', color: '#e9e9ef', fontSize: 12.5 }}>
-              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: 0.8 }}>
-                {openTile.model || ''}{openTile.prompt ? ` · ${openTile.prompt.slice(0, 90)}` : ''}
-              </span>
-              {openTile.kind !== 'video' && openTile.url ? (
-                <DownloadWithFormatButton
-                  url={openTile.url}
-                  baseName={(openTile.prompt || openTile.id || 'ecommerce').slice(0, 28)}
-                  className="ec-ghost"
-                  label="下载"
-                  compact
-                  align="right"
-                  dropUp
-                />
-              ) : (
-                <button type="button" className="ec-ghost" onClick={() => onDownload(openTile)}>下载</button>
-              )}
-              <button type="button" className="ec-ghost" onClick={() => setOpenTile(null)}>关闭</button>
-            </div>
+          <button
+            type="button"
+            className="explore-detail-close"
+            aria-label="关闭"
+            onClick={() => setOpenTile(null)}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+
+          <div className="explore-detail-shell" style={{ opacity: 1, transform: 'none' }} onClick={(e) => e.stopPropagation()}>
+            <section
+              className="explore-detail-stage"
+              style={{ position: 'relative' }}
+              onWheel={(e) => {
+                if (openTile.kind === 'video') return;
+                e.preventDefault();
+                setPreviewZoom((z) => Math.max(0.5, Math.min(2.5, Number((z + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2)))));
+              }}
+            >
+              <div className="explore-detail-media-frame" style={{ overflow: 'hidden' }}>
+                {openTile.kind === 'video' ? (
+                  <video className="explore-detail-media" src={openTile.url} controls autoPlay loop playsInline />
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    className="explore-detail-media"
+                    src={openTile.url}
+                    alt={openTile.prompt || '生成结果'}
+                    style={{
+                      transform: `scale(${previewZoom})`,
+                      transition: 'transform .14s ease',
+                    }}
+                  />
+                )}
+              </div>
+              {openTile.kind !== 'video' ? (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: '50%',
+                    bottom: 14,
+                    transform: 'translateX(-50%)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    background: 'rgba(15, 18, 24, .72)',
+                    backdropFilter: 'blur(10px)',
+                    border: '1px solid rgba(255, 255, 255, .14)',
+                    color: '#fff',
+                    fontSize: 12,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+                    style={{ border: 0, background: 'transparent', color: '#fff', cursor: 'pointer', padding: '0 4px', fontSize: 14 }}
+                    aria-label="缩小"
+                  >
+                    −
+                  </button>
+                  <span style={{ minWidth: 42, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                    {Math.round(previewZoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+                    style={{ border: 0, background: 'transparent', color: '#fff', cursor: 'pointer', padding: '0 4px', fontSize: 14 }}
+                    aria-label="放大"
+                  >
+                    +
+                  </button>
+                  {previewZoom !== 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewZoom(1)}
+                      style={{ border: 0, background: 'rgba(255,255,255,.14)', color: '#fff', cursor: 'pointer', padding: '1px 7px', borderRadius: 999, fontSize: 11 }}
+                    >
+                      重置
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </section>
+
+            <aside className="explore-detail-panel">
+              <div className="explore-detail-author">
+                <div className="explore-detail-avatar">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img alt="" loading="lazy" src="/logo.png" />
+                </div>
+                <div className="explore-detail-author-copy">
+                  <strong>{formatShortModel(openTile.model) || '作品详情'}</strong>
+                  <span>{openTile.model && openTile.model !== formatShortModel(openTile.model) ? openTile.model : '电商生成作品'}</span>
+                </div>
+              </div>
+
+              <div className="explore-detail-panel-scroll">
+                <div className="explore-detail-engagement" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  {openTile.kind !== 'video' && openTile.url ? (
+                    <DownloadWithFormatButton
+                      url={openTile.url}
+                      baseName={(openTile.prompt || openTile.id || 'ecommerce').slice(0, 28)}
+                      className="explore-detail-plain-action"
+                      label="下载"
+                      align="left"
+                    />
+                  ) : (
+                    <button type="button" className="explore-detail-plain-action" onClick={() => onDownload(openTile)}>
+                      下载
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="explore-detail-plain-action"
+                    onClick={() => {
+                      onReuse(openTile, false);
+                      setOpenTile(null);
+                    }}
+                  >
+                    复用提示词
+                  </button>
+                  <button
+                    type="button"
+                    className="explore-detail-plain-action"
+                    onClick={() => {
+                      onReuse(openTile, true);
+                      setOpenTile(null);
+                    }}
+                  >
+                    +当参考
+                  </button>
+                  {openTile.kind !== 'video' && onAnnotate ? (
+                    <button
+                      type="button"
+                      className="explore-detail-plain-action"
+                      onClick={() => {
+                        onAnnotate(openTile);
+                        setOpenTile(null);
+                      }}
+                    >
+                      标注
+                    </button>
+                  ) : null}
+                </div>
+
+                {openTile.prompt ? (
+                  <section className="explore-detail-section">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                      <h3 style={{ margin: 0 }}>提示词</h3>
+                      <button
+                        type="button"
+                        className="ec-ghost"
+                        style={{ height: 24, padding: '0 8px', fontSize: 11.5 }}
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(openTile.prompt || '');
+                            setCopiedPrompt(true);
+                            window.setTimeout(() => setCopiedPrompt(false), 1600);
+                          } catch { /* ignore */ }
+                        }}
+                      >
+                        {copiedPrompt ? '已复制' : '复制'}
+                      </button>
+                    </div>
+                    <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.65, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                      {openTile.prompt}
+                    </p>
+                  </section>
+                ) : null}
+
+                {openTile.status === 'done' && openTile.kind !== 'video' && onQuickAction ? (
+                  <section className="explore-detail-section">
+                    <h3>快捷工具</h3>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {([
+                        ['cutout', '抠图/PSD'],
+                        ['upscale', '变高清'],
+                        ['editText', '编辑文字'],
+                        ['removeWatermark', '去除水印'],
+                        ['toTask', '添加到左侧任务'],
+                      ] as const).map(([act, label]) => (
+                        <button
+                          key={act}
+                          type="button"
+                          className="ec-ghost"
+                          style={{ height: 28, padding: '0 10px', fontSize: 12 }}
+                          onClick={() => {
+                            onQuickAction(openTile, act);
+                            setOpenTile(null);
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+              </div>
+            </aside>
           </div>
         </div>
       ) : null}
