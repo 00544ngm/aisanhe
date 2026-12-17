@@ -16,7 +16,7 @@
  */
 
 import * as React from 'react';
-import { Section } from './Panels';
+import { PARAM_ICON_COUNT, PARAM_ICON_RATIO, PARAM_ICON_RES, Section } from './Panels';
 import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { PlanEditorModal } from './PlanEditorModal';
@@ -94,10 +94,10 @@ async function shrinkForReverse(dataUrl: string, maxEdge = 768, quality = 0.72):
  *   grok      4.5s  快，但描述偏简短
  */
 const VISION_MODELS = [
-  { value: 'doubao-seed-2-1-pro-260915', label: '豆包 2.1 Pro · 描述最细（13.9s）' },
-  { value: 'doubao-seed-2-1-lite-260915', label: '豆包 2.1 Lite · 描述丰富且更便宜（13.5s）｜推荐' },
-  { value: 'doubao-seed-2-0-mini-260428', label: '豆包 2.0 Mini · 最快（3.2s），描述偏简短' },
-  { value: 'grok-4.7-build-fast', label: 'Grok 4.7 · 快（4.5s），描述偏简短' },
+  { value: 'doubao-seed-2-1-pro-260915', label: '豆包 2.1 Pro · 最细' },
+  { value: 'doubao-seed-2-1-lite-260915', label: '豆包 2.1 Lite · 推荐' },
+  { value: 'doubao-seed-2-0-mini-260428', label: '豆包 2.0 Mini · 极速' },
+  { value: 'grok-4.7-build-fast', label: 'Grok 4.7 · 快速' },
 ];
 const DEFAULT_VISION_MODEL = VISION_MODELS[1].value;
 
@@ -420,6 +420,16 @@ export function ImitatePanel({
 
   return (
     <>
+      <Section title="出图模型">
+        <Dropdown
+          triggerClassName="mp-trigger"
+          value={model}
+          ariaLabel="出图模型"
+          options={models.map((m) => ({ value: m.id, label: m.displayName || m.id }))}
+          onChange={onModel}
+        />
+      </Section>
+
       <UploadZone
         title="商品主参考图"
         hint="1 张以上，白底图最佳，锁定产品主体"
@@ -478,77 +488,82 @@ export function ImitatePanel({
         />
       </Section>
 
-      <Section title="出图参数">
-        {/* 按模型动态显示：模型不支持的分辨率/比例就不给选，避免选了不生效。
-            实测：image-2/3/8 与豆包支持 resolution；ArtCat 的 gptImage2/25、seedream5Pro
-            只支持 aspect_ratio，没有 resolution 档位。 */}
-        <div style={{ display: 'grid', gridTemplateColumns: supportsSize && supportsRatio ? '1fr 1fr' : '1fr', gap: 10 }}>
-          {supportsRatio ? (
-            <div>
-              <label className="ec-label">图片比例</label>
-              <Dropdown value={ratio} options={allowedRatios.map((r) => ({ value: r, label: r }))} onChange={setRatio} />
-            </div>
-          ) : null}
-          {supportsSize ? (
-            <div>
-              <label className="ec-label">图片清晰度</label>
-              <Dropdown value={size} options={SIZES.map((s) => ({ value: s.v, label: s.label }))} onChange={setSize} />
-            </div>
-          ) : null}
-        </div>
-        {!supportsSize ? (
-          <div className="ec-card-hint" style={{ marginTop: 4 }}>
-            当前模型不提供分辨率档位，尺寸由模型自身决定。
-          </div>
-        ) : null}
-        <label className="ec-label" style={{ marginTop: 10 }}>每个方案出图张数</label>
+      <Section title="反推模型">
         <Dropdown
-          value={String(count)}
-          options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ value: String(n), label: `${n} 张` }))}
-          onChange={(v) => setCount(Number(v))}
+          triggerClassName="mp-trigger"
+          value={visionModel}
+          ariaLabel="反推模型"
+          options={VISION_MODELS}
+          onChange={setVisionModel}
         />
-        <label className="ec-label" style={{ marginTop: 10 }}>出图模型</label>
-        <Dropdown
-          value={model}
-          options={models.map((m) => ({ value: m.id, label: m.displayName || m.id }))}
-          onChange={onModel}
-        />
-      </Section>
-
-      <Section title="方案构思">
-        <label className="ec-label">反推模型</label>
-        <Dropdown value={visionModel} options={VISION_MODELS} onChange={setVisionModel} />
-        <div className="ec-card-hint" style={{ marginTop: 4 }}>
+        <div className="ec-card-hint" style={{ marginTop: 6 }}>
           已传 {mockRefs.length} 张模仿套图 → 免费生成 {mockRefs.length || 1} 条方案 · 预计出图{' '}
           {Math.max(1, mockRefs.length || 1) * Math.max(1, count)} 张
         </div>
         {message ? <div className="ec-card-hint" style={{ color: 'var(--text-primary)' }}>{message}</div> : null}
-        <div className="ec-footer-dock" style={{ paddingTop: 10 }}>
-          <button
-            type="button"
-            className="generate-submit-button"
-            onClick={generatePlans}
-            disabled={!canGenerate}
-          >
-            {running ? '构思方案中…' : `构思方案 · 免费（${Math.max(1, mockRefs.length)} 条）`}
-          </button>
-          {plans.length > 0 ? (
-            <button
-              type="button"
-              className="ec-plan-open-btn"
-              onClick={() => setModalOpen(true)}
-              disabled={running}
-            >
-              <span>打开方案编辑弹窗（{doneCount}/{plans.length} 条）</span>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" x2="21" y1="14" y2="3" />
-              </svg>
-            </button>
+      </Section>
+
+      <div className="ec-footer-dock">
+        <div className="ec-seg-params">
+          <Dropdown
+            triggerClassName="ec-seg-cell"
+            icon={PARAM_ICON_COUNT}
+            triggerLabel={String(count)}
+            hideChevron
+            value={String(count)}
+            ariaLabel="每个方案出图张数"
+            options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ value: String(n), label: `${n} 张/方案` }))}
+            onChange={(v) => setCount(Number(v))}
+          />
+          {supportsRatio ? (
+            <Dropdown
+              triggerClassName="ec-seg-cell"
+              icon={PARAM_ICON_RATIO}
+              triggerLabel={ratio}
+              hideChevron
+              value={ratio}
+              ariaLabel="图片比例"
+              options={allowedRatios.map((r) => ({ value: r, label: r }))}
+              onChange={setRatio}
+            />
+          ) : null}
+          {supportsSize ? (
+            <Dropdown
+              triggerClassName="ec-seg-cell"
+              icon={PARAM_ICON_RES}
+              triggerLabel={size === '2048x2048' ? '2K' : size === '1440x1440' ? '1.5K' : '1K'}
+              hideChevron
+              value={size}
+              ariaLabel="图片清晰度"
+              options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
+              onChange={setSize}
+            />
           ) : null}
         </div>
-      </Section>
+        <button
+          type="button"
+          className="generate-submit-button"
+          onClick={generatePlans}
+          disabled={!canGenerate}
+        >
+          {running ? '构思方案中…' : `构思方案 · 免费（${Math.max(1, mockRefs.length)} 条）`}
+        </button>
+        {plans.length > 0 ? (
+          <button
+            type="button"
+            className="ec-plan-open-btn"
+            onClick={() => setModalOpen(true)}
+            disabled={running}
+          >
+            <span>打开方案编辑弹窗（{doneCount}/{plans.length} 条）</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" x2="21" y1="14" y2="3" />
+            </svg>
+          </button>
+        ) : null}
+      </div>
 
       <PlanEditorModal
         open={modalOpen}
