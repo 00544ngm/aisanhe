@@ -12,7 +12,7 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const API_BACKEND = process.env.API_BACKEND || 'http://127.0.0.1:3300';
+const API_BACKEND = process.env.API_BACKEND || 'http://127.0.0.1:3200';
 const TIMEOUT_MS = 280_000;
 
 export async function POST(req: Request) {
