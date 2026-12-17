@@ -199,9 +199,9 @@ export function ImitatePanel({
   const [mainRefs, setMainRefs] = React.useState<string[]>([]);
   const [assistRefs, setAssistRefs] = React.useState<string[]>([]);
   const [mockRefs, setMockRefs] = React.useState<{ url: string; name: string }[]>([]);
-  const mainKeep = useKeepRefs<string>('imitate.main', mainRefs, setMainRefs, 4);
-  const assistKeep = useKeepRefs<string>('imitate.assist', assistRefs, setAssistRefs, 5);
-  const mockKeep = useKeepRefs<{ url: string; name: string }>('imitate.mock', mockRefs, setMockRefs, 20);
+  const mainKeep = useKeepRefs<string>('imitate.main', mainRefs, setMainRefs, 4, { flagScope: 'imitate' });
+  useKeepRefs<string>('imitate.assist', assistRefs, setAssistRefs, 5, { flagScope: 'imitate', keep: mainKeep.keep });
+  useKeepRefs<{ url: string; name: string }>('imitate.mock', mockRefs, setMockRefs, 20, { flagScope: 'imitate', keep: mainKeep.keep });
 
   /* ---- 专属参数 ---- */
   const [productInfo, setProductInfo] = React.useState('');
@@ -422,7 +422,7 @@ export function ImitatePanel({
     <>
       <UploadZone
         title="商品主参考图"
-        hint="1 张以上。白底图最佳，AI 主要参考它来保证产品主体正确。"
+        hint="1 张以上，白底图最佳，锁定产品主体"
         max={4}
         images={mainRefs}
         keep={mainKeep.keep}
@@ -433,24 +433,20 @@ export function ImitatePanel({
       />
 
       <UploadZone
-        title="商品辅助参考图（可选）"
-        hint="其他角度的商品白底图，辅助 AI 强化对产品的理解。"
+        title="商品辅助图（可选）"
+        hint="其他角度商品图，辅助强化细节理解"
         max={5}
         images={assistRefs}
-        keep={assistKeep.keep}
-        onToggleKeep={assistKeep.toggle}
         onAdd={(f) => addTo(f, assistRefs, 5, setAssistRefs)}
         onRemove={(i) => setAssistRefs((prev) => prev.filter((_, k) => k !== i))}
         onClear={() => setAssistRefs([])}
       />
 
       <UploadZone
-        title="模仿套图（要模仿的竞品设计图）"
-        hint="1-20 张。传几张就生成几个方案，每个方案模仿对应的那一张。"
+        title="模仿套图"
+        hint="1–20 张，传几张就生成几个对应方案"
         max={20}
         images={mockRefs.map((m) => m.url)}
-        keep={mockKeep.keep}
-        onToggleKeep={mockKeep.toggle}
         onAdd={addMock}
         onRemove={(i) => setMockRefs((prev) => prev.filter((_, k) => k !== i))}
         onClear={() => setMockRefs([])}

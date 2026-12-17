@@ -10,17 +10,19 @@ export function useKeepRefs<T>(
   items: T[],
   setItems: (next: T[]) => void,
   maxItems = 8,
+  shared?: { flagScope: string; keep?: boolean },
 ): { keep: boolean; toggle: () => void } {
-  const flagKey = `wangpai.keepRefs.${scopeKey}`;
+  const flagKey = `wangpai.keepRefs.${shared?.flagScope || scopeKey}`;
   const dataKey = `wangpai.savedRefs.${scopeKey}`;
-  const [keep, setKeep] = React.useState(false);
+  const [localKeep, setLocalKeep] = React.useState(false);
+  const keep = shared?.keep !== undefined ? shared.keep : localKeep;
   const hydratedRef = React.useRef(false);
 
   React.useEffect(() => {
     hydratedRef.current = false;
     try {
       const on = window.localStorage.getItem(flagKey) === '1';
-      setKeep(on);
+      setLocalKeep(on);
       if (on) {
         const raw = window.sessionStorage.getItem(dataKey);
         if (raw) {
@@ -33,7 +35,7 @@ export function useKeepRefs<T>(
     } catch { /* ignore */ }
     hydratedRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeKey]);
+  }, [scopeKey, flagKey]);
 
   React.useEffect(() => {
     if (!hydratedRef.current) return;
@@ -47,7 +49,7 @@ export function useKeepRefs<T>(
   }, [keep, items, dataKey, maxItems]);
 
   const toggle = React.useCallback(() => {
-    setKeep((prev) => {
+    setLocalKeep((prev) => {
       const next = !prev;
       try {
         window.localStorage.setItem(flagKey, next ? '1' : '0');

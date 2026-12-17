@@ -363,8 +363,8 @@ export default function EcommerceWorkspace() {
   const [reverseBusy, setReverseBusy] = React.useState(false);
 
   const optKeep = useKeepRefs<string>('ecommerce.opt', optRefs, setOptRefs, OPT_REF_MAX);
-  const comboAKeep = useKeepRefs<string>('ecommerce.comboA', comboA, setComboA, 4);
-  const comboBKeep = useKeepRefs<string>('ecommerce.comboB', comboB, setComboB, 4);
+  const comboAKeep = useKeepRefs<string>('ecommerce.comboA', comboA, setComboA, 4, { flagScope: 'ecommerce.combo' });
+  useKeepRefs<string>('ecommerce.comboB', comboB, setComboB, 4, { flagScope: 'ecommerce.combo', keep: comboAKeep.keep });
   const reverseArr = React.useMemo(() => (reverseSrc ? [reverseSrc] : []), [reverseSrc]);
   const reverseKeep = useKeepRefs<string>('ecommerce.reverse', reverseArr, (arr) => setReverseSrc(arr[0] || ''), 1);
 
@@ -1606,7 +1606,6 @@ export default function EcommerceWorkspace() {
                     title="B 图区 · 辅品图"
                     extra={
                       <span className="generate-reference-meta" style={{ gap: 6 }}>
-                        <KeepRefsPill keep={comboBKeep.keep} onToggle={comboBKeep.toggle} />
                         <span className="ec-combo-tag"><i>B</i>{comboB.length}/4</span>
                       </span>
                     }

@@ -401,11 +401,10 @@ export function ReferenceUploads() {
             dock = document.createElement('div');
             dock.className = 'wp-tilt-dock';
             dock.addEventListener('click', (e) => {
+              if (dock!.dataset.hasItems === '1') return;
               e.preventDefault();
               triggerGridUpload(grid);
             });
-            dock.addEventListener('mouseenter', () => openPopoverForGrid(grid, dock!));
-            dock.addEventListener('mouseleave', scheduleClosePopover);
             dock.addEventListener('dragover', (e) => {
               if (!e.dataTransfer?.types?.includes('Files')) return;
               e.preventDefault();
@@ -433,48 +432,146 @@ export function ReferenceUploads() {
             dock.dataset.hasItems = entries.length > 0 ? '1' : '0';
             while (dock.firstChild) dock.removeChild(dock.firstChild);
 
-            const card = document.createElement('button');
-            card.type = 'button';
-            card.className = 'wp-tilt-card';
-            card.title = entries.length > 0 ? '悬停查看 / 管理参考图，点击添加' : '上传参考图片（支持多选或拖拽）';
-            card.setAttribute('aria-label', '上传参考图片');
-            card.addEventListener('click', (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              triggerGridUpload(grid);
-            });
-
-            if (entries.length > 0) {
-              const latest = entries[entries.length - 1];
-              const media = document.createElement('span');
-              media.className = 'wp-tilt-card__media';
-              const img = document.createElement('img');
-              img.src = latest.url;
-              img.alt = '参考图';
-              media.appendChild(img);
-              card.appendChild(media);
-
-              const plusBadge = document.createElement('span');
-              plusBadge.className = 'wp-tilt-card__plus';
-              plusBadge.setAttribute('aria-hidden', 'true');
-              plusBadge.textContent = '+';
-              card.appendChild(plusBadge);
-
-              if (entries.length > 1) {
-                const cnt = document.createElement('span');
-                cnt.className = 'wp-tilt-card__count';
-                cnt.setAttribute('aria-hidden', 'true');
-                cnt.textContent = String(entries.length);
-                card.appendChild(cnt);
-              }
-            } else {
+            if (entries.length === 0) {
+              dock.dataset.compact = '0';
+              const card = document.createElement('button');
+              card.type = 'button';
+              card.className = 'wp-tilt-card';
+              card.title = '上传参考图片（支持多选或拖拽）';
+              card.setAttribute('aria-label', '上传参考图片');
               card.innerHTML = PLUS_SVG;
-            }
-            dock.appendChild(card);
+              card.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                triggerGridUpload(grid);
+              });
+              dock.appendChild(card);
+            } else {
+              const dockW = Math.max(200, Math.round(dock.clientWidth || dock.getBoundingClientRect().width || 260));
+              const allInputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+              const canAdd = entries.length < allInputs.length;
+              const thumbsW = entries.length * 46 + Math.max(0, entries.length - 1) * 6 + 4;
+              const actionsNormalW = canAdd ? 106 : 54;
+              dock.dataset.compact = 14 + thumbsW + actionsNormalW > dockW ? '1' : '0';
 
-            if (activePopoverGrid === grid) {
-              if (entries.length > 0) openPopoverForGrid(grid, dock);
-              else closePopover();
+              const leftNav = document.createElement('button');
+              leftNav.type = 'button';
+              leftNav.className = 'wp-tilt-pop-nav';
+              leftNav.title = '向左滑动';
+              leftNav.setAttribute('aria-label', '向左滑动');
+              leftNav.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>';
+              leftNav.style.display = 'none';
+
+              const rightNav = document.createElement('button');
+              rightNav.type = 'button';
+              rightNav.className = 'wp-tilt-pop-nav';
+              rightNav.title = '向右滑动';
+              rightNav.setAttribute('aria-label', '向右滑动');
+              rightNav.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>';
+              rightNav.style.display = 'none';
+
+              const track = document.createElement('div');
+              track.className = 'wp-tilt-pop-track';
+
+              const syncNav = () => {
+                leftNav.style.display = track.scrollLeft > 2 ? '' : 'none';
+                rightNav.style.display = track.scrollLeft + track.clientWidth < track.scrollWidth - 2 ? '' : 'none';
+              };
+
+              leftNav.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                track.scrollBy({ left: -140, behavior: 'smooth' });
+              });
+              rightNav.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                track.scrollBy({ left: 140, behavior: 'smooth' });
+              });
+              track.addEventListener('scroll', syncNav);
+              track.addEventListener('wheel', (e) => {
+                if (track.scrollWidth <= track.clientWidth) return;
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                  e.preventDefault();
+                  track.scrollLeft += e.deltaY;
+                  syncNav();
+                }
+              }, { passive: false });
+
+              for (const entry of entries) {
+                const item = document.createElement('div');
+                item.className = 'wp-tilt-pop-thumb';
+                const img = document.createElement('img');
+                img.src = entry.url;
+                img.alt = '参考图';
+                img.style.cursor = 'zoom-in';
+                img.addEventListener('mouseenter', () => showHoverPreview(entry.url, img));
+                img.addEventListener('mouseleave', hideHoverPreview);
+                item.appendChild(img);
+
+                const x = document.createElement('button');
+                x.type = 'button';
+                x.className = 'wp-tilt-pop-x';
+                x.textContent = '×';
+                x.title = '移除';
+                x.setAttribute('aria-label', '移除参考图');
+                x.addEventListener('click', (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  hideHoverPreview();
+                  const rawUrl = entry.el.dataset.refThumb || entry.url;
+                  const slotEl = entry.el.parentElement;
+                  entry.el.remove();
+                  const icon = slotEl?.querySelector('svg');
+                  if (icon) (icon as SVGElement).style.display = '';
+                  window.__referenceUrls = (window.__referenceUrls || []).filter((u) => u !== rawUrl);
+                  for (const k of Object.keys(window.__referenceInputs || {})) {
+                    if (window.__referenceInputs![k] === rawUrl) delete window.__referenceInputs![k];
+                  }
+                  if (entry.input) updateCount(entry.input);
+                  syncDynamicGrids();
+                });
+                item.appendChild(x);
+                track.appendChild(item);
+              }
+
+              const actions = document.createElement('div');
+              actions.className = 'wp-tilt-pop-actions';
+
+              if (canAdd) {
+                const addBtn = document.createElement('button');
+                addBtn.type = 'button';
+                addBtn.className = 'wp-tilt-pop-btn';
+                addBtn.title = '继续添加参考图';
+                addBtn.setAttribute('aria-label', '继续添加参考图');
+                addBtn.innerHTML = PLUS_SVG;
+                addBtn.addEventListener('click', (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  triggerGridUpload(grid);
+                });
+                actions.appendChild(addBtn);
+              }
+
+              const clrBtn = document.createElement('button');
+              clrBtn.type = 'button';
+              clrBtn.className = 'wp-tilt-pop-btn wp-tilt-pop-btn--clear';
+              clrBtn.title = '清空全部参考图';
+              clrBtn.setAttribute('aria-label', '清空全部参考图');
+              clrBtn.innerHTML = TRASH_SVG;
+              clrBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                hideHoverPreview();
+                clearGrid(grid);
+              });
+              actions.appendChild(clrBtn);
+
+              dock.appendChild(leftNav);
+              dock.appendChild(track);
+              dock.appendChild(rightNav);
+              dock.appendChild(actions);
+              window.requestAnimationFrame(syncNav);
             }
           }
         }

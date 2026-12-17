@@ -4,14 +4,14 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 
 const PLUS_ICON = (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M5 12h14" />
     <path d="M12 5v14" />
   </svg>
 );
 
 const TRASH_ICON = (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M3 6h18" />
     <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
     <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
@@ -44,22 +44,35 @@ export function TiltRefDock({
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const dockRef = React.useRef<HTMLDivElement | null>(null);
   const trackRef = React.useRef<HTMLDivElement | null>(null);
-  const closeTimerRef = React.useRef<number | null>(null);
   const onAddRef = React.useRef(onAdd);
   onAddRef.current = onAdd;
-  const [open, setOpen] = React.useState(false);
-  const [pos, setPos] = React.useState<{ left: number; top: number; width: number } | null>(null);
+
+  const [dockWidth, setDockWidth] = React.useState(260);
   const [dragging, setDragging] = React.useState(false);
   const [preview, setPreview] = React.useState<{ src: string; left: number; top: number } | null>(null);
   const [scrollState, setScrollState] = React.useState({ left: false, right: false });
 
+  React.useEffect(() => {
+    const el = dockRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = Math.round(el.clientWidth || el.getBoundingClientRect().width);
+      if (w > 0) setDockWidth((prev) => (prev === w ? prev : w));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const canAdd = images.length < max;
   const isCompact = React.useMemo(() => {
-    if (!pos) return false;
-    const thumbsW = images.length * 48 + Math.max(0, images.length - 1) * 8 + 4;
-    const actionsNormalW = canAdd ? 119 : 63;
-    return 16 + thumbsW + actionsNormalW > pos.width;
-  }, [pos, images.length, canAdd]);
+    if (!images.length) return false;
+    const thumbsW = images.length * 46 + Math.max(0, images.length - 1) * 6 + 4;
+    const actionsNormalW = canAdd ? 106 : 54;
+    return 14 + thumbsW + actionsNormalW > dockWidth;
+  }, [dockWidth, images.length, canAdd]);
 
   const syncScrollState = React.useCallback(() => {
     const el = trackRef.current;
@@ -70,10 +83,14 @@ export function TiltRefDock({
   }, []);
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!images.length) {
+      setPreview(null);
+      setScrollState({ left: false, right: false });
+      return;
+    }
     const id = window.requestAnimationFrame(syncScrollState);
     return () => window.cancelAnimationFrame(id);
-  }, [open, images.length, isCompact, syncScrollState]);
+  }, [images.length, dockWidth, isCompact, syncScrollState]);
 
   const showPreview = (src: string, rect: DOMRect) => {
     if (onHoverImage) {
@@ -107,44 +124,7 @@ export function TiltRefDock({
     return () => window.removeEventListener('paste', onPaste);
   }, [enablePaste]);
 
-  const cancelClose = () => {
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-  };
-
-  const openPopover = () => {
-    cancelClose();
-    if (!images.length || !dockRef.current) return;
-    const r = dockRef.current.getBoundingClientRect();
-    setPos({
-      left: Math.max(8, Math.round(r.left)),
-      top: Math.round(r.top + r.height / 2),
-      width: Math.max(200, Math.round(r.width)),
-    });
-    setOpen(true);
-  };
-
-  const scheduleClose = () => {
-    cancelClose();
-    closeTimerRef.current = window.setTimeout(() => {
-      setOpen(false);
-      hidePreview();
-    }, 130);
-  };
-
-  React.useEffect(() => {
-    if (!images.length) {
-      setOpen(false);
-      setPreview(null);
-    }
-  }, [images.length]);
-
-  React.useEffect(() => () => cancelClose(), []);
-
   const handleClear = () => {
-    setOpen(false);
     hidePreview();
     if (onClear) {
       onClear();
@@ -153,17 +133,16 @@ export function TiltRefDock({
     for (let i = images.length - 1; i >= 0; i -= 1) onRemove(i);
   };
 
-  const latest = images.length ? images[images.length - 1] : null;
-
   return (
     <div
       ref={dockRef}
       className="wp-tilt-dock"
       data-has-items={images.length > 0 ? '1' : '0'}
+      data-compact={isCompact ? '1' : '0'}
       data-drop={dragging ? '1' : undefined}
-      onClick={() => inputRef.current?.click()}
-      onMouseEnter={openPopover}
-      onMouseLeave={scheduleClose}
+      onClick={() => {
+        if (!images.length) inputRef.current?.click();
+      }}
       onDragOver={(e) => {
         if (!e.dataTransfer?.types?.includes('Files')) return;
         e.preventDefault();
@@ -177,31 +156,131 @@ export function TiltRefDock({
         if (e.dataTransfer?.files?.length) onAdd(e.dataTransfer.files);
       }}
     >
-      <button
-        type="button"
-        className="wp-tilt-card"
-        title={images.length > 0 ? '悬停查看 / 管理参考图，点击添加' : '上传参考图片（支持多选或拖拽）'}
-        aria-label="上传参考图片"
-        onClick={(e) => {
-          e.stopPropagation();
-          inputRef.current?.click();
-        }}
-      >
-        {latest ? (
-          <>
-            <span className="wp-tilt-card__media">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={latest} alt={altPrefix} />
-            </span>
-            <span className="wp-tilt-card__plus" aria-hidden="true">+</span>
-            {images.length > 1 ? (
-              <span className="wp-tilt-card__count" aria-hidden="true">{images.length}</span>
+      {images.length === 0 ? (
+        <button
+          type="button"
+          className="wp-tilt-card"
+          title="上传参考图片（支持多选或拖拽）"
+          aria-label="上传参考图片"
+          onClick={(e) => {
+            e.stopPropagation();
+            inputRef.current?.click();
+          }}
+        >
+          {PLUS_ICON}
+        </button>
+      ) : (
+        <>
+          {scrollState.left ? (
+            <button
+              type="button"
+              className="wp-tilt-pop-nav"
+              aria-label="向左滑动"
+              title="向左滑动"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                trackRef.current?.scrollBy({ left: -140, behavior: 'smooth' });
+              }}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </button>
+          ) : null}
+
+          <div
+            ref={trackRef}
+            className="wp-tilt-pop-track"
+            onScroll={syncScrollState}
+            onWheel={(e) => {
+              const el = trackRef.current;
+              if (!el || el.scrollWidth <= el.clientWidth) return;
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                el.scrollLeft += e.deltaY;
+                syncScrollState();
+              }
+            }}
+          >
+            {images.map((src, i) => (
+              <div className="wp-tilt-pop-thumb" key={`${i}-${src.slice(-16)}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={src}
+                  alt={`${altPrefix} ${i + 1}`}
+                  style={{ cursor: 'zoom-in' }}
+                  onMouseEnter={(e) => showPreview(src, (e.currentTarget as HTMLElement).getBoundingClientRect())}
+                  onMouseLeave={hidePreview}
+                />
+                <button
+                  type="button"
+                  className="wp-tilt-pop-x"
+                  aria-label="移除"
+                  title="移除"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    hidePreview();
+                    onRemove(i);
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {scrollState.right ? (
+            <button
+              type="button"
+              className="wp-tilt-pop-nav"
+              aria-label="向右滑动"
+              title="向右滑动"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                trackRef.current?.scrollBy({ left: 140, behavior: 'smooth' });
+              }}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          ) : null}
+
+          <div className="wp-tilt-pop-actions">
+            {canAdd ? (
+              <button
+                type="button"
+                className="wp-tilt-pop-btn"
+                title="继续添加参考图"
+                aria-label="继续添加参考图"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  inputRef.current?.click();
+                }}
+              >
+                {PLUS_ICON}
+              </button>
             ) : null}
-          </>
-        ) : (
-          PLUS_ICON
-        )}
-      </button>
+            <button
+              type="button"
+              className="wp-tilt-pop-btn wp-tilt-pop-btn--clear"
+              title="清空全部参考图"
+              aria-label="清空全部参考图"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleClear();
+              }}
+            >
+              {TRASH_ICON}
+            </button>
+          </div>
+        </>
+      )}
 
       <input
         ref={inputRef}
@@ -215,138 +294,6 @@ export function TiltRefDock({
         }}
       />
 
-      {open && pos && images.length > 0 && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-              className="wp-tilt-popover"
-              data-compact={isCompact ? '1' : '0'}
-              style={{
-                left: pos.left,
-                top: pos.top,
-                maxWidth: pos.width,
-                width: isCompact ? pos.width : undefined,
-              }}
-              onMouseEnter={cancelClose}
-              onMouseLeave={scheduleClose}
-              onDragOver={(e) => {
-                if (!e.dataTransfer?.types?.includes('Files')) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'copy';
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (e.dataTransfer?.files?.length) onAdd(e.dataTransfer.files);
-              }}
-            >
-              {scrollState.left ? (
-                <button
-                  type="button"
-                  className="wp-tilt-pop-nav"
-                  aria-label="向左滑动"
-                  title="向左滑动"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    trackRef.current?.scrollBy({ left: -140, behavior: 'smooth' });
-                  }}
-                >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m15 18-6-6 6-6" />
-                  </svg>
-                </button>
-              ) : null}
-              <div
-                ref={trackRef}
-                className="wp-tilt-pop-track"
-                onScroll={syncScrollState}
-                onWheel={(e) => {
-                  const el = trackRef.current;
-                  if (!el || el.scrollWidth <= el.clientWidth) return;
-                  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                    e.preventDefault();
-                    el.scrollLeft += e.deltaY;
-                    syncScrollState();
-                  }
-                }}
-              >
-                {images.map((src, i) => (
-                  <div className="wp-tilt-pop-thumb" key={`${i}-${src.slice(-16)}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={src}
-                      alt={`${altPrefix} ${i + 1}`}
-                      style={{ cursor: 'zoom-in' }}
-                      onMouseEnter={(e) => showPreview(src, (e.currentTarget as HTMLElement).getBoundingClientRect())}
-                      onMouseLeave={hidePreview}
-                    />
-                    <button
-                      type="button"
-                      className="wp-tilt-pop-x"
-                      aria-label="移除"
-                      title="移除"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        hidePreview();
-                        onRemove(i);
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-              {scrollState.right ? (
-                <button
-                  type="button"
-                  className="wp-tilt-pop-nav"
-                  aria-label="向右滑动"
-                  title="向右滑动"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    trackRef.current?.scrollBy({ left: 140, behavior: 'smooth' });
-                  }}
-                >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m9 18 6-6-6-6" />
-                  </svg>
-                </button>
-              ) : null}
-              <div className="wp-tilt-pop-actions">
-                {images.length < max ? (
-                  <button
-                    type="button"
-                    className="wp-tilt-pop-btn"
-                    title="继续添加参考图"
-                    aria-label="继续添加参考图"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      inputRef.current?.click();
-                    }}
-                  >
-                    {PLUS_ICON}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="wp-tilt-pop-btn wp-tilt-pop-btn--clear"
-                  title="清空全部参考图"
-                  aria-label="清空全部参考图"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handleClear();
-                  }}
-                >
-                  {TRASH_ICON}
-                </button>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
       {preview && typeof document !== 'undefined'
         ? createPortal(
             <div
