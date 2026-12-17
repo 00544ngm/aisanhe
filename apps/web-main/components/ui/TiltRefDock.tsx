@@ -43,6 +43,7 @@ export function TiltRefDock({
 }) {
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const dockRef = React.useRef<HTMLDivElement | null>(null);
+  const trackRef = React.useRef<HTMLDivElement | null>(null);
   const closeTimerRef = React.useRef<number | null>(null);
   const onAddRef = React.useRef(onAdd);
   onAddRef.current = onAdd;
@@ -50,6 +51,21 @@ export function TiltRefDock({
   const [pos, setPos] = React.useState<{ left: number; top: number } | null>(null);
   const [dragging, setDragging] = React.useState(false);
   const [preview, setPreview] = React.useState<{ src: string; left: number; top: number } | null>(null);
+  const [scrollState, setScrollState] = React.useState({ left: false, right: false });
+
+  const syncScrollState = React.useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const canLeft = el.scrollLeft > 2;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setScrollState((prev) => (prev.left === canLeft && prev.right === canRight ? prev : { left: canLeft, right: canRight }));
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const id = window.requestAnimationFrame(syncScrollState);
+    return () => window.cancelAnimationFrame(id);
+  }, [open, images.length, syncScrollState]);
 
   const showPreview = (src: string, rect: DOMRect) => {
     if (onHoverImage) {
@@ -204,60 +220,111 @@ export function TiltRefDock({
                 if (e.dataTransfer?.files?.length) onAdd(e.dataTransfer.files);
               }}
             >
-              {images.map((src, i) => (
-                <div className="wp-tilt-pop-thumb" key={`${i}-${src.slice(-16)}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={src}
-                    alt={`${altPrefix} ${i + 1}`}
-                    style={{ cursor: 'zoom-in' }}
-                    onMouseEnter={(e) => showPreview(src, (e.currentTarget as HTMLElement).getBoundingClientRect())}
-                    onMouseLeave={hidePreview}
-                  />
-                  <button
-                    type="button"
-                    className="wp-tilt-pop-x"
-                    aria-label="移除"
-                    title="移除"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      hidePreview();
-                      onRemove(i);
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              {images.length < max ? (
+              {scrollState.left ? (
                 <button
                   type="button"
-                  className="wp-tilt-pop-btn"
-                  title="继续添加参考图"
-                  aria-label="继续添加参考图"
+                  className="wp-tilt-pop-nav"
+                  aria-label="向左滑动"
+                  title="向左滑动"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    inputRef.current?.click();
+                    trackRef.current?.scrollBy({ left: -220, behavior: 'smooth' });
                   }}
                 >
-                  {PLUS_ICON}
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
                 </button>
               ) : null}
-              <button
-                type="button"
-                className="wp-tilt-pop-btn wp-tilt-pop-btn--clear"
-                title="清空全部参考图"
-                aria-label="清空全部参考图"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleClear();
+              <div
+                ref={trackRef}
+                className="wp-tilt-pop-track"
+                onScroll={syncScrollState}
+                onWheel={(e) => {
+                  const el = trackRef.current;
+                  if (!el || el.scrollWidth <= el.clientWidth) return;
+                  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                    e.preventDefault();
+                    el.scrollLeft += e.deltaY;
+                    syncScrollState();
+                  }
                 }}
               >
-                {TRASH_ICON}
-              </button>
+                {images.map((src, i) => (
+                  <div className="wp-tilt-pop-thumb" key={`${i}-${src.slice(-16)}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={`${altPrefix} ${i + 1}`}
+                      style={{ cursor: 'zoom-in' }}
+                      onMouseEnter={(e) => showPreview(src, (e.currentTarget as HTMLElement).getBoundingClientRect())}
+                      onMouseLeave={hidePreview}
+                    />
+                    <button
+                      type="button"
+                      className="wp-tilt-pop-x"
+                      aria-label="移除"
+                      title="移除"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        hidePreview();
+                        onRemove(i);
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {scrollState.right ? (
+                <button
+                  type="button"
+                  className="wp-tilt-pop-nav"
+                  aria-label="向右滑动"
+                  title="向右滑动"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    trackRef.current?.scrollBy({ left: 220, behavior: 'smooth' });
+                  }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+              ) : null}
+              <div className="wp-tilt-pop-actions">
+                {images.length < max ? (
+                  <button
+                    type="button"
+                    className="wp-tilt-pop-btn"
+                    title="继续添加参考图"
+                    aria-label="继续添加参考图"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      inputRef.current?.click();
+                    }}
+                  >
+                    {PLUS_ICON}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="wp-tilt-pop-btn wp-tilt-pop-btn--clear"
+                  title="清空全部参考图"
+                  aria-label="清空全部参考图"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleClear();
+                  }}
+                >
+                  {TRASH_ICON}
+                </button>
+              </div>
             </div>,
             document.body,
           )

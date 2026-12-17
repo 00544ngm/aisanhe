@@ -1491,9 +1491,49 @@ html[data-theme='dark'] .wp-tilt-card__plus {
   box-shadow: 0 12px 32px rgba(0, 0, 0, .2), 0 2px 8px rgba(0, 0, 0, .08) !important;
   z-index: 1200 !important;
   width: max-content !important;
-  max-width: min(460px, calc(100vw - 32px)) !important;
+  max-width: min(560px, calc(100vw - 24px)) !important;
+  overflow: visible !important;
+}
+.wp-tilt-pop-track {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 2px 2px !important;
+  max-width: min(360px, calc(100vw - 200px)) !important;
   overflow-x: auto !important;
   scrollbar-width: none !important;
+}
+.wp-tilt-pop-track::-webkit-scrollbar {
+  display: none !important;
+}
+.wp-tilt-pop-nav {
+  flex: 0 0 auto !important;
+  width: 24px !important;
+  height: 64px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-secondary) !important;
+  color: var(--text-secondary) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+  transition: background .15s ease, color .15s ease, border-color .15s ease !important;
+}
+.wp-tilt-pop-nav:hover {
+  background: var(--bg-card-hover) !important;
+  border-color: var(--text-secondary) !important;
+  color: var(--text-primary) !important;
+}
+.wp-tilt-pop-actions {
+  flex: 0 0 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding-left: 6px !important;
+  border-left: 1px solid var(--border) !important;
 }
 .wp-tilt-popover::-webkit-scrollbar {
   display: none !important;
