@@ -35,6 +35,7 @@ import { ImitatePanel } from './ImitatePanel';
 import { SuitePlanPanel } from './SuitePlanPanel';
 import { SingleToolsPanel } from './SingleToolsPanel';
 import { KeepRefsPill, useKeepRefs } from './useKeepRefs';
+import { saveSourceRefs } from './sourceRefStore';
 import { LocalEditSelector } from './LocalEditSelector';
 import {
   compositeRegion,
@@ -933,6 +934,7 @@ export default function EcommerceWorkspace() {
           }
           const tileRefs = tab === 'batch' ? (refs[i] ? [refs[i]] : []) : refs;
           const withRefs = made.map((m) => (tileRefs.length ? { ...m, sourceRefs: tileRefs } : m));
+          if (tileRefs.length) withRefs.forEach((m) => { if (m.url) void saveSourceRefs(m.url, tileRefs); });
           setTiles((prev) => [...withRefs, ...prev.filter((t) => t.id !== pending.id)]);
           if (made.length) madeAny = true;
         } catch (e) {
@@ -1057,6 +1059,7 @@ export default function EcommerceWorkspace() {
             references: pairRefs,
             signal: controller.signal,
           });
+          if (pairRefs.length) results.forEach((r) => { if (r.url) void saveSourceRefs(r.url, pairRefs); });
           setTiles((prev) => [...results.map((r) => ({ ...r, kind: 'image' as const, sourceRefs: pairRefs })), ...prev.filter((t) => t.id !== pending.id)]);
         } catch (e) {
           const msg = e instanceof Error ? e.message : '生成失败';
@@ -1119,6 +1122,7 @@ export default function EcommerceWorkspace() {
         signal: controller.signal,
       });
       const made = results.map((r) => ({ ...r, kind: 'image' as const, sourceRefs: [srcUrl] }));
+      made.forEach((m) => { if (m.url) void saveSourceRefs(m.url, [srcUrl]); });
       setTiles((prev) => [...made, ...prev.filter((t) => t.id !== pending.id)]);
       return made[0]?.url || '';
     };
@@ -1269,6 +1273,7 @@ export default function EcommerceWorkspace() {
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
               onGenerated={(urls, p, sourceRefs) => {
+                if (sourceRefs?.length) urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs); });
                 setTiles((prev) => [
                   ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs })),
                   ...prev,
@@ -1293,6 +1298,7 @@ export default function EcommerceWorkspace() {
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
               onGenerated={(urls, p, sourceRefs) => {
+                if (sourceRefs?.length) urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs); });
                 setTiles((prev) => [
                   ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs })),
                   ...prev,
@@ -1317,6 +1323,7 @@ export default function EcommerceWorkspace() {
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
               onGenerated={(urls, p, sourceRefs) => {
+                if (sourceRefs?.length) urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs); });
                 setTiles((prev) => [
                   ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs })),
                   ...prev,

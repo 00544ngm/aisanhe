@@ -2739,3 +2739,51 @@ html[data-theme='light'] .rapid-seg > button:not(.rapid-seg-inf)[aria-pressed='t
   object-fit: cover !important;
   display: block !important;
 }
+.wp-compare-thumb--add {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 1px dashed rgba(255, 255, 255, .28) !important;
+  color: rgba(255, 255, 255, .78) !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+}
+.wp-compare-thumb--add:hover {
+  border-color: var(--accent-pink, #ff58ae) !important;
+  color: #fff !important;
+}
+.wp-compare-empty {
+  width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px !important;
+}
+.wp-compare-pick-btn {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: min(300px, 86%) !important;
+  padding: 28px 20px !important;
+  border-radius: 14px !important;
+  border: 1.5px dashed var(--border) !important;
+  background: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  text-align: center !important;
+  transition: border-color .15s ease, background .15s ease !important;
+}
+.wp-compare-pick-btn small {
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  color: var(--text-muted, #8a8d94) !important;
+}
+.wp-compare-pick-btn:hover {
+  border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 58%, var(--border)) !important;
+  background: var(--bg-card-hover) !important;
+}

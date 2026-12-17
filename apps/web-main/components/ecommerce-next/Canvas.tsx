@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import type { GenImage } from './api';
+import { fileToDataUrl, type GenImage } from './api';
+import { loadSourceRefs, saveSourceRefs } from './sourceRefStore';
 import { DownloadWithFormatButton, FormatSelectPill, useDownloadFormat } from '@/components/ui/DownloadFormatMenu';
 import { downloadFilesAsZip } from '@/lib/zip-download';
 import { downloadMediaWithFormat } from '@/lib/image-download';
@@ -94,17 +95,46 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
 
   const [detailMode, setDetailMode] = React.useState<'prompt' | 'compare'>('prompt');
   const [compareIdx, setCompareIdx] = React.useState(0);
+  const [resolvedRefs, setResolvedRefs] = React.useState<string[]>([]);
+  const compareFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
     setDetailMode('prompt');
     setCompareIdx(0);
-    if (!openTile) return;
+    if (!openTile) {
+      setResolvedRefs([]);
+      return;
+    }
+    const inlineRefs = Array.isArray(openTile.sourceRefs) ? openTile.sourceRefs.filter(Boolean) : [];
+    setResolvedRefs(inlineRefs);
+    let alive = true;
+    if (!inlineRefs.length && openTile.url && openTile.kind !== 'video') {
+      void loadSourceRefs(openTile.url).then((saved) => {
+        if (alive && saved.length) setResolvedRefs(saved);
+      });
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpenTile(null);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      alive = false;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [openTile]);
+
+  const addLocalCompareFile = async (files: FileList | null) => {
+    if (!files?.length || !openTile?.url) return;
+    const picked = Array.from(files).filter((f) => f.type.startsWith('image/')).slice(0, 4);
+    if (!picked.length) return;
+    const urls = await Promise.all(picked.map((f) => fileToDataUrl(f)));
+    setResolvedRefs((prev) => {
+      const next = Array.from(new Set([...urls, ...prev])).slice(0, 6);
+      void saveSourceRefs(openTile.url, next);
+      return next;
+    });
+    setCompareIdx(0);
+  };
 
   const [expandedTools, setExpandedTools] = React.useState<Set<string>>(() => new Set());
   const toggleTileTools = (id: string) => {
@@ -700,10 +730,8 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
 
       {/* 点图看大图：与全站统一的原生双栏详情弹窗（支持「提示词 / 1:1 原图对比」一键切换） */}
       {openTile ? (() => {
-        const compareRefs = openTile.kind !== 'video' && Array.isArray(openTile.sourceRefs)
-          ? openTile.sourceRefs.filter(Boolean)
-          : [];
-        const canCompare = compareRefs.length > 0;
+        const compareRefs = openTile.kind !== 'video' ? resolvedRefs : [];
+        const canCompare = openTile.kind !== 'video';
         const isCompare = canCompare && detailMode === 'compare';
         const activeRef = compareRefs[Math.min(compareIdx, Math.max(0, compareRefs.length - 1))] || '';
         return (
@@ -839,26 +867,65 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 className="explore-detail-stage wp-compare-stage"
                 style={{ position: 'relative' }}
                 onWheel={(e) => {
+                  if (!activeRef) return;
                   e.preventDefault();
                   setPreviewZoom((z) => Math.max(0.5, Math.min(2.5, Number((z + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2)))));
+                }}
+                onDragOver={(e) => {
+                  if (!e.dataTransfer?.types?.includes('Files')) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'copy';
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  void addLocalCompareFile(e.dataTransfer?.files || null);
                 }}
               >
                 <span className="wp-compare-badge">
                   {compareRefs.length > 1 ? `参考原图 ${compareIdx + 1}/${compareRefs.length}` : '参考原图'}
                 </span>
-                <div className="explore-detail-media-frame" style={{ overflow: 'hidden' }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    className="explore-detail-media"
-                    src={activeRef}
-                    alt="参考原图"
-                    style={{
-                      transform: `scale(${previewZoom})`,
-                      transition: 'transform .14s ease',
-                    }}
-                  />
-                </div>
-                {compareRefs.length > 1 ? (
+                <input
+                  ref={compareFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    void addLocalCompareFile(e.target.files);
+                    e.currentTarget.value = '';
+                  }}
+                />
+                {activeRef ? (
+                  <div className="explore-detail-media-frame" style={{ overflow: 'hidden' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      className="explore-detail-media"
+                      src={activeRef}
+                      alt="参考原图"
+                      style={{
+                        transform: `scale(${previewZoom})`,
+                        transition: 'transform .14s ease',
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="wp-compare-empty">
+                    <button
+                      type="button"
+                      className="wp-compare-pick-btn"
+                      onClick={() => compareFileInputRef.current?.click()}
+                    >
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="3" />
+                        <circle cx="9" cy="9" r="2" />
+                        <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                      </svg>
+                      <span>选择或拖入原图进行 1:1 对比</span>
+                      <small>历史旧图未记录原图时可手动关联，之后自动记住</small>
+                    </button>
+                  </div>
+                )}
+                {activeRef ? (
                   <div className="wp-compare-thumbs">
                     {compareRefs.map((refUrl, idx) => (
                       <button
@@ -873,6 +940,15 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                         <img src={refUrl} alt={`参考图 ${idx + 1}`} />
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      className="wp-compare-thumb wp-compare-thumb--add"
+                      onClick={() => compareFileInputRef.current?.click()}
+                      title="添加本地原图对比"
+                      aria-label="添加本地原图对比"
+                    >
+                      +
+                    </button>
                   </div>
                 ) : null}
               </section>
