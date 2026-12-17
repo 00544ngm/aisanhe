@@ -643,65 +643,50 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
         </div>
       )}
 
-      {/* 多选底部自适应骨架操作条 */}
+      {/* 多选底部毛玻璃悬浮胶囊岛 */}
       {selecting ? (
-        <div
-          style={{
-            position: 'fixed',
-            left: '50%',
-            bottom: 22,
-            transform: 'translateX(-50%)',
-            zIndex: 1000,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '8px 10px 8px 14px',
-            borderRadius: 12,
-            background: 'var(--bg-elevated, var(--bg-card))',
-            border: '1px solid var(--border)',
-            color: 'var(--text-primary)',
-            boxShadow: '0 12px 32px rgba(0,0,0,.24)',
-            fontSize: 12.5,
-          }}
-        >
-          <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-            已选 <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selectedKeys.length}</strong> 项
+        <div className="wp-batch-island">
+          <span className="wp-batch-count">
+            已选 <strong>{selectedKeys.length}</strong> 项
           </span>
-          <span style={{ width: 1, height: 16, background: 'var(--border)' }} aria-hidden="true" />
+          <span className="wp-batch-divider" aria-hidden="true" />
           <button
             type="button"
+            className="wp-batch-btn"
             onClick={() => {
               const all = visible.map(keyOf);
               setSelectedKeys((prev) => (prev.length === all.length ? [] : all));
             }}
-            style={{ height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}
           >
             {selectedKeys.length === visible.length && visible.length > 0 ? '取消全选' : `全选(${visible.length})`}
           </button>
           <FormatSelectPill format={downloadFmt} onChange={setDownloadFmt} dropUp />
           <button
             type="button"
+            className="wp-batch-btn wp-batch-btn--primary"
             disabled={!selectedKeys.length || batchDownloading}
             onClick={() => void downloadSelectedBatch()}
-            style={{ height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 500, cursor: selectedKeys.length ? 'pointer' : 'not-allowed', opacity: selectedKeys.length ? 1 : 0.42 }}
           >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
+            </svg>
             {batchDownloading ? '打包中…' : selectedKeys.length > 1 ? '打包下载' : '下载'}
           </button>
           <button
             type="button"
+            className="wp-batch-btn wp-batch-btn--danger"
             disabled={!selectedKeys.length}
             onClick={() => {
               for (const k of selectedKeys) onRemove(k);
               setSelectedKeys([]);
             }}
-            style={{ height: 30, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 500, cursor: selectedKeys.length ? 'pointer' : 'not-allowed', opacity: selectedKeys.length ? 1 : 0.42 }}
           >
             移出
           </button>
           <button
             type="button"
+            className="wp-batch-btn wp-batch-btn--ghost"
             onClick={() => { setSelecting(false); setSelectedKeys([]); }}
-            style={{ height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid transparent', background: 'transparent', color: 'var(--text-secondary)', fontSize: 12, cursor: 'pointer' }}
           >
             取消
           </button>

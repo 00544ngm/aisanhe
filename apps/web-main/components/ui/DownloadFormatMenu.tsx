@@ -50,6 +50,19 @@ function useDownloadDirName(): [string, () => Promise<void>, () => Promise<void>
   return [dirName, pick, clear];
 }
 
+const SHORT_HINT: Record<ImageDownloadFormat, string> = {
+  original: '原始',
+  jpg: '通用',
+  png: '无损',
+  webp: '轻量',
+};
+
+const CHECK_ICON = (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+);
+
 function FolderFooter({
   dirName,
   onPick,
@@ -61,63 +74,20 @@ function FolderFooter({
 }) {
   if (!supportsDirectoryPicker()) return null;
   return (
-    <div
-      style={{
-        marginTop: 3,
-        paddingTop: 5,
-        borderTop: '1px solid var(--border-subtle, var(--border))',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
-      }}
-    >
-      <button
-        type="button"
-        onClick={onPick}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          width: '100%',
-          padding: '6px 9px',
-          border: 0,
-          borderRadius: 7,
-          background: 'transparent',
-          color: 'var(--text-primary)',
-          fontSize: 11.5,
-          cursor: 'pointer',
-          textAlign: 'left',
-        }}
-      >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, opacity: 0.75 }}>
+    <div className="wp-fmt-footer">
+      <button type="button" className="wp-fmt-folder-btn" onClick={onPick}>
+        <span className="wp-fmt-folder-name">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, opacity: 0.78 }}>
             <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
           </svg>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {dirName ? `存至：${dirName}` : '设置默认文件夹'}
+            {dirName ? `存至：${dirName}` : '默认文件夹'}
           </span>
         </span>
-        <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', flexShrink: 0 }}>
-          {dirName ? '更换' : '选择'}
-        </span>
+        <span className="wp-fmt-folder-act">{dirName ? '更换' : '设置'}</span>
       </button>
       {dirName ? (
-        <button
-          type="button"
-          onClick={onClear}
-          style={{
-            width: '100%',
-            padding: '4px 9px',
-            border: 0,
-            borderRadius: 6,
-            background: 'transparent',
-            color: 'var(--text-secondary)',
-            fontSize: 10.5,
-            cursor: 'pointer',
-            textAlign: 'left',
-          }}
-        >
+        <button type="button" className="wp-fmt-folder-reset" onClick={onClear}>
           恢复浏览器默认下载
         </button>
       ) : null}
@@ -180,29 +150,16 @@ export function FormatSelectPill({
     <div ref={wrapRef} style={{ position: 'relative', display: 'inline-flex' }}>
       <button
         type="button"
+        className="wp-batch-btn wp-fmt-trigger"
+        data-open={open ? '1' : '0'}
         title="选择图片下载格式"
         onClick={(e) => {
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 4,
-          height: 30,
-          padding: '0 9px',
-          borderRadius: 8,
-          border: '1px solid var(--border)',
-          background: 'var(--bg-secondary)',
-          color: 'var(--text-primary)',
-          fontSize: 12,
-          fontWeight: 500,
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-        }}
       >
         <span>{currentLabel}</span>
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: 0.65 }}>
+        <svg className="wp-fmt-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
@@ -210,22 +167,9 @@ export function FormatSelectPill({
       {open ? (
         <div
           role="menu"
+          className="wp-fmt-menu"
+          data-pos={dropUp ? 'up' : 'down'}
           onClick={(e) => e.stopPropagation()}
-          style={{
-            position: 'absolute',
-            right: 0,
-            ...(dropUp ? { bottom: 'calc(100% + 6px)' } : { top: 'calc(100% + 6px)' }),
-            minWidth: 168,
-            padding: 4,
-            borderRadius: 10,
-            background: 'var(--bg-elevated, var(--bg-card))',
-            border: '1px solid var(--border)',
-            boxShadow: '0 12px 32px rgba(0,0,0,.24)',
-            zIndex: 1400,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
-          }}
         >
           {IMAGE_FORMAT_OPTIONS.map((opt) => {
             const active = opt.value === format;
@@ -235,28 +179,18 @@ export function FormatSelectPill({
                 type="button"
                 role="menuitemradio"
                 aria-checked={active}
+                className="wp-fmt-item"
+                data-active={active ? '1' : '0'}
                 onClick={() => {
                   onChange(opt.value);
                   setOpen(false);
                 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  width: '100%',
-                  padding: '6px 9px',
-                  border: 0,
-                  borderRadius: 7,
-                  background: active ? 'var(--bg-card-hover, rgba(128,128,128,.14))' : 'transparent',
-                  color: 'var(--text-primary)',
-                  fontSize: 12,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
               >
-                <span style={{ fontWeight: active ? 600 : 400 }}>{opt.label}</span>
-                <span style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>{opt.hint}</span>
+                <span className="wp-fmt-item__left">
+                  <span className="wp-fmt-item__check">{active ? CHECK_ICON : null}</span>
+                  <span>{opt.label}</span>
+                </span>
+                <span className="wp-fmt-item__hint">{SHORT_HINT[opt.value]}</span>
               </button>
             );
           })}
@@ -401,25 +335,15 @@ export function DownloadWithFormatButton({
       {open ? (
         <div
           role="menu"
+          className="wp-fmt-menu wp-fmt-menu--aligned"
           onClick={(e) => e.stopPropagation()}
           style={{
-            position: 'absolute',
             ...(align === 'right' ? { right: iconOnly ? 8 : 0 } : { left: 0 }),
             ...(dropUp
-              ? { bottom: 'calc(100% + 6px)' }
+              ? { bottom: 'calc(100% + 8px)' }
               : iconOnly
                 ? { top: 40 }
-                : { top: 'calc(100% + 6px)' }),
-            minWidth: 172,
-            padding: 4,
-            borderRadius: 10,
-            background: 'var(--bg-elevated, var(--bg-card))',
-            border: '1px solid var(--border)',
-            boxShadow: '0 12px 32px rgba(0,0,0,.26)',
-            zIndex: 1400,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
+                : { top: 'calc(100% + 8px)' }),
           }}
         >
           {IMAGE_FORMAT_OPTIONS.map((opt) => {
@@ -429,25 +353,15 @@ export function DownloadWithFormatButton({
                 key={opt.value}
                 type="button"
                 role="menuitem"
+                className="wp-fmt-item"
+                data-active={active ? '1' : '0'}
                 onClick={() => void run(opt.value)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  width: '100%',
-                  padding: '7px 9px',
-                  border: 0,
-                  borderRadius: 7,
-                  background: active ? 'var(--bg-card-hover, rgba(128,128,128,.14))' : 'transparent',
-                  color: 'var(--text-primary)',
-                  fontSize: 12,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
               >
-                <span style={{ fontWeight: active ? 600 : 500 }}>{opt.label}</span>
-                <span style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>{opt.hint}</span>
+                <span className="wp-fmt-item__left">
+                  <span className="wp-fmt-item__check">{active ? CHECK_ICON : null}</span>
+                  <span>{opt.label}</span>
+                </span>
+                <span className="wp-fmt-item__hint">{SHORT_HINT[opt.value]}</span>
               </button>
             );
           })}

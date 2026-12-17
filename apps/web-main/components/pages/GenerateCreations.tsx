@@ -1066,17 +1066,17 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
 
       {selecting && typeof document !== 'undefined'
         ? createPortal(
-        <div className="wp-skel-bar">
-          <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-            已选 <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selected.length}</strong> 项
+        <div className="wp-batch-island">
+          <span className="wp-batch-count">
+            已选 <strong>{selected.length}</strong> 项
           </span>
-          <span className="wp-skel-divider" aria-hidden="true" />
+          <span className="wp-batch-divider" aria-hidden="true" />
           {type === 'image' ? (
             <FormatSelectPill format={downloadFmt} onChange={setDownloadFmt} dropUp />
           ) : null}
           <button
             type="button"
-            className="wp-skel-btn"
+            className="wp-batch-btn wp-batch-btn--primary"
             disabled={!selected.length || downloadingZip}
             onClick={() => void downloadSelectedZip()}
           >
@@ -1087,7 +1087,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
           </button>
           <button
             type="button"
-            className="wp-skel-btn"
+            className="wp-batch-btn wp-batch-btn--danger"
             disabled={!selected.length || deleting}
             onClick={() => void removeSelected()}
           >
@@ -1096,7 +1096,7 @@ export function GenerateCreations({ type }: { type: CreationsType }) {
             </svg>
             {deleting ? '删除中…' : '删除'}
           </button>
-          <button type="button" className="wp-skel-btn wp-skel-btn--ghost" onClick={leaveSelection}>
+          <button type="button" className="wp-batch-btn wp-batch-btn--ghost" onClick={leaveSelection}>
             取消
           </button>
         </div>,

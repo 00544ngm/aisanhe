@@ -1836,3 +1836,237 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
 .wp-card-quick-btn {
   white-space: nowrap !important;
 }
+
+/* ================================================================
+ * 全站多选底部毛玻璃悬浮胶囊岛 + 精致下载格式浮层
+ * ================================================================ */
+.wp-batch-island {
+  position: fixed !important;
+  left: 50% !important;
+  bottom: 22px !important;
+  transform: translateX(-50%) !important;
+  z-index: 1200 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px 8px 6px 14px !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--bg-elevated, var(--bg-card)) 86%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, var(--border)) !important;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+  color: var(--text-primary) !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+}
+.wp-batch-count {
+  color: var(--text-secondary) !important;
+  font-variant-numeric: tabular-nums !important;
+  font-size: 12px !important;
+  padding-right: 2px !important;
+}
+.wp-batch-count strong {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+  margin: 0 2px !important;
+}
+.wp-batch-divider {
+  width: 1px !important;
+  height: 16px !important;
+  background: var(--border) !important;
+  margin: 0 2px !important;
+}
+.wp-batch-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  height: 30px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, opacity .15s ease !important;
+}
+.wp-batch-btn:hover:not(:disabled) {
+  background: var(--bg-card-hover) !important;
+  border-color: var(--text-secondary) !important;
+}
+.wp-batch-btn:disabled {
+  opacity: 0.38 !important;
+  cursor: not-allowed !important;
+}
+.wp-batch-btn--primary {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, var(--bg-elevated, var(--bg-card))) !important;
+  border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 52%, var(--border)) !important;
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
+}
+.wp-batch-btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 24%, var(--bg-elevated, var(--bg-card))) !important;
+  border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 78%, var(--border)) !important;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent-pink, #ff58ae) 24%, transparent) !important;
+}
+.wp-batch-btn--danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, .14) !important;
+  border-color: rgba(239, 68, 68, .42) !important;
+  color: #f87171 !important;
+}
+.wp-batch-btn--ghost {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--text-secondary) !important;
+  padding: 0 10px !important;
+}
+.wp-batch-btn--ghost:hover:not(:disabled) {
+  background: var(--bg-secondary) !important;
+  border-color: transparent !important;
+  color: var(--text-primary) !important;
+}
+
+.wp-fmt-trigger[data-open='1'] {
+  border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 55%, var(--border)) !important;
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 10%, var(--bg-secondary)) !important;
+}
+.wp-fmt-chev {
+  opacity: 0.65 !important;
+  transition: transform .16s ease !important;
+}
+.wp-fmt-trigger[data-open='1'] .wp-fmt-chev {
+  transform: rotate(180deg) !important;
+}
+.wp-fmt-menu {
+  position: absolute !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  min-width: 152px !important;
+  padding: 5px !important;
+  border-radius: 12px !important;
+  background: color-mix(in srgb, var(--bg-elevated, var(--bg-card)) 92%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, var(--border)) !important;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .05) !important;
+  z-index: 1500 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+.wp-fmt-menu[data-pos='up'] {
+  bottom: calc(100% + 10px) !important;
+}
+.wp-fmt-menu[data-pos='down'] {
+  top: calc(100% + 8px) !important;
+}
+.wp-fmt-menu--aligned {
+  left: auto !important;
+  transform: none !important;
+}
+.wp-fmt-item {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  padding: 6px 9px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  transition: background .12s ease, color .12s ease !important;
+}
+.wp-fmt-item:hover {
+  background: var(--bg-card-hover, rgba(128, 128, 128, .12)) !important;
+}
+.wp-fmt-item[data-active='1'] {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 14%, transparent) !important;
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
+}
+.wp-fmt-item__left {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.wp-fmt-item__check {
+  width: 13px !important;
+  height: 13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--accent-pink, #ff58ae) !important;
+}
+.wp-fmt-item__hint {
+  font-size: 10.5px !important;
+  color: var(--text-muted, #8a8d94) !important;
+  font-weight: 400 !important;
+}
+.wp-fmt-item[data-active='1'] .wp-fmt-item__hint {
+  color: color-mix(in srgb, var(--accent-pink, #ff58ae) 76%, var(--text-primary)) !important;
+}
+.wp-fmt-footer {
+  margin-top: 3px !important;
+  padding-top: 5px !important;
+  border-top: 1px solid var(--border-subtle, var(--border)) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+.wp-fmt-folder-btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 6px 8px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  font-size: 11.5px !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  transition: background .12s ease !important;
+}
+.wp-fmt-folder-btn:hover {
+  background: var(--bg-card-hover, rgba(128, 128, 128, .12)) !important;
+}
+.wp-fmt-folder-name {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.wp-fmt-folder-act {
+  font-size: 10.5px !important;
+  color: color-mix(in srgb, var(--accent-pink, #ff58ae) 78%, var(--text-secondary)) !important;
+  flex-shrink: 0 !important;
+}
+.wp-fmt-folder-reset {
+  width: 100% !important;
+  padding: 4px 8px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: var(--text-muted, #8a8d94) !important;
+  font-size: 10.5px !important;
+  cursor: pointer !important;
+  text-align: left !important;
+}
+.wp-fmt-folder-reset:hover {
+  background: var(--bg-card-hover, rgba(128, 128, 128, .1)) !important;
+  color: var(--text-primary) !important;
+}
