@@ -2276,6 +2276,7 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
 }
 .wp-contact-fab {
   position: relative !important;
+  pointer-events: auto !important;
   touch-action: none !important;
   user-select: none !important;
   width: 40px !important;
@@ -2316,6 +2317,7 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
 }
 .wp-contact-menu {
   position: absolute !important;
+  pointer-events: auto !important;
   right: 0 !important;
   bottom: 50px !important;
   width: 176px !important;
