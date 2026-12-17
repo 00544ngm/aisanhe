@@ -138,7 +138,7 @@ function UploadZone({
       extra={
         <span className="generate-reference-meta" style={{ gap: 6 }}>
           {onToggleKeep ? <KeepRefsPill keep={Boolean(keep)} onToggle={onToggleKeep} /> : null}
-          <span className="generate-reference-multiselect-badge">可多选</span>
+          {max > 1 ? <span className="generate-reference-multiselect-badge">可多选</span> : null}
           <span className="generate-reference-count">{images.length}/{max}</span>
         </span>
       }
@@ -206,7 +206,7 @@ export function ImitatePanel({
   const [mainRefs, setMainRefs] = React.useState<string[]>([]);
   const [assistRefs, setAssistRefs] = React.useState<string[]>([]);
   const [mockRefs, setMockRefs] = React.useState<{ url: string; name: string }[]>([]);
-  const mainKeep = useKeepRefs<string>('imitate.main', mainRefs, setMainRefs, 4, { flagScope: 'imitate' });
+  const mainKeep = useKeepRefs<string>('imitate.main', mainRefs, setMainRefs, 1, { flagScope: 'imitate' });
   useKeepRefs<string>('imitate.assist', assistRefs, setAssistRefs, 5, { flagScope: 'imitate', keep: mainKeep.keep });
   useKeepRefs<{ url: string; name: string }>('imitate.mock', mockRefs, setMockRefs, 20, { flagScope: 'imitate', keep: mainKeep.keep });
 
@@ -500,12 +500,12 @@ export function ImitatePanel({
 
       <UploadZone
         title="商品主参考图"
-        hint="1 张以上，白底图最佳，锁定产品主体"
-        max={4}
+        hint="1 张商品白底图供 AI 主要参考"
+        max={1}
         images={mainRefs}
         keep={mainKeep.keep}
         onToggleKeep={mainKeep.toggle}
-        onAdd={(f) => addTo(f, mainRefs, 4, setMainRefs)}
+        onAdd={(f) => addTo(f, mainRefs, 1, setMainRefs)}
         onRemove={(i) => setMainRefs((prev) => prev.filter((_, k) => k !== i))}
         onClear={() => setMainRefs([])}
       />
@@ -530,8 +530,8 @@ export function ImitatePanel({
         onClear={() => setMockRefs([])}
       />
 
-      <Section title="商品信息">
-        <label className="ec-label">商品基础信息</label>
+      <section className="generate-control-section">
+        <label className="ec-label" style={{ marginTop: 0 }}>商品基础信息</label>
         <textarea
           className="ec-textarea"
           style={{ minHeight: 64 }}
@@ -554,7 +554,7 @@ export function ImitatePanel({
           placeholder="额外要求，例如：全部做成白底图、文案用英文"
           onChange={(e) => setExtra(e.target.value)}
         />
-      </Section>
+      </section>
 
       <Section title="反推模型">
         <Dropdown
