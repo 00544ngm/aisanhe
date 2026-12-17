@@ -389,55 +389,47 @@ export function AdminContactDock() {
       </div>
 
       {chatOpen ? (
-        <div id="admin-contact-chat-window" role="dialog" aria-label="在线客服" className="AdminContactDock_chatPanel__Z4tFs">
-          <button
-            type="button"
-            aria-label="关闭在线客服"
-            onClick={() => setChatOpen(false)}
-            className="AdminContactDock_chatWindowClose__APgl_"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" className="AdminContactDock_chatWindowCloseIcon__L448p">
-              <path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-            </svg>
-          </button>
-          <div className="AdminContactDock_chatPanelHeader__Id51i">
-            <strong>在线客服</strong>
-            <span className={`AdminContactDock_${online ? 'onlineDot' : 'offlineDot'}__fallback`}>
-              {online ? '客服在线' : '客服离线'}
-            </span>
+        <div id="admin-contact-chat-window" role="dialog" aria-label="在线客服" className="wp-glass-pop wp-support-panel">
+          <div className="wp-support-head">
+            <div className="wp-support-head__left">
+              <strong>在线客服</strong>
+              <span className="wp-support-status" data-online={online ? '1' : '0'}>
+                <i aria-hidden="true" />
+                {online ? '在线' : '离线'}
+              </span>
+            </div>
+            <button
+              type="button"
+              aria-label="关闭在线客服"
+              onClick={() => setChatOpen(false)}
+              className="wp-support-close"
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+              </svg>
+            </button>
           </div>
-          <div className="AdminContactDock_chatMessages__w_VWk">
-            <div className="AdminContactDock_chatWelcome__q41jP">
-              {settings?.chat?.offlineMessage || '如需充值请联系管理员。'}
+          <div className="wp-support-msgs">
+            <div className="wp-support-welcome">
+              {settings?.chat?.offlineMessage || '如需充值或咨询，请直接留言，管理员会尽快回复。'}
             </div>
             {messages.map((m) => (
               <div
                 key={m.id}
                 data-support-msg={m.senderType}
-                style={{
-                  margin: '6px 0',
-                  padding: '7px 10px',
-                  borderRadius: 10,
-                  fontSize: 12.5,
-                  lineHeight: 1.6,
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                  alignSelf: m.senderType === 'user' ? 'flex-end' : 'flex-start',
-                  maxWidth: '86%',
-                  background: m.senderType === 'user' ? 'var(--accent,#4f8cff)' : 'var(--overlay-2,#1b222c)',
-                  color: m.senderType === 'user' ? '#fff' : 'inherit',
-                }}
+                className={`wp-support-bubble ${m.senderType === 'user' ? 'wp-support-bubble--me' : 'wp-support-bubble--admin'}`}
               >
                 {m.body}
               </div>
             ))}
             {chatError ? (
-              <div style={{ fontSize: 11.5, color: '#ff6b6b', marginTop: 4 }}>{chatError}</div>
+              <div className="wp-support-err">{chatError}</div>
             ) : null}
           </div>
-          <div className="AdminContactDock_chatComposer__PDTCX">
+          <div className="wp-support-composer">
             <input
-              placeholder="输入消息..."
+              className="wp-support-input"
+              placeholder="输入消息，按 Enter 发送…"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               onKeyDown={(e) => {
@@ -447,8 +439,17 @@ export function AdminContactDock() {
                 }
               }}
             />
-            <button type="button" onClick={() => void sendSupport()} disabled={sending || !chatInput.trim()}>
-              {sending ? '发送中' : '发送'}
+            <button
+              type="button"
+              className="wp-support-send"
+              aria-label="发送消息"
+              title="发送"
+              onClick={() => void sendSupport()}
+              disabled={sending || !chatInput.trim()}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" />
+              </svg>
             </button>
           </div>
         </div>
@@ -464,13 +465,12 @@ export function AdminContactDock() {
           id="admin-contact-feedback-window"
           role="dialog"
           aria-label="意见反馈"
-          className="AdminContactDock_chatPanel__Z4tFs"
-          style={{ padding: 16, width: 320, display: 'flex', flexDirection: 'column', gap: 10 }}
+          className="wp-glass-pop wp-feedback-panel"
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <strong style={{ fontSize: 14 }}>意见反馈</strong>
-            <button type="button" aria-label="关闭意见反馈" onClick={() => setFeedbackOpen(false)} className="AdminContactDock_chatWindowClose__APgl_">
-              <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <div className="wp-support-head" style={{ padding: '0 0 10px 0' }}>
+            <strong style={{ fontSize: 13.5 }}>意见反馈</strong>
+            <button type="button" aria-label="关闭意见反馈" onClick={() => setFeedbackOpen(false)} className="wp-support-close">
+              <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M18 6 6 18" />
                 <path d="m6 6 12 12" />
               </svg>
@@ -599,9 +599,9 @@ export function AdminContactDock() {
             <button
               type="submit"
               disabled={feedbackBusy}
-              style={{ height: 34, borderRadius: 8, border: 0, background: 'var(--accent-pink, #ff58ae)', color: '#fff', fontSize: 13, fontWeight: 600, cursor: feedbackBusy ? 'wait' : 'pointer', opacity: feedbackBusy ? 0.7 : 1 }}
+              className="wp-feedback-submit"
             >
-              {feedbackBusy ? '提交中…' : '提交'}
+              {feedbackBusy ? '提交中…' : '提交反馈'}
             </button>
           </form>
         </div>
