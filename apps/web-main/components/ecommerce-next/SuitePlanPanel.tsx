@@ -5,6 +5,7 @@ import { Section } from './Panels';
 import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { PlanEditorModal } from './PlanEditorModal';
+import { KeepRefsPill, useKeepRefs } from './useKeepRefs';
 import {
   assembleFinalSuitePrompt,
   buildFissionPrompt,
@@ -78,6 +79,7 @@ export function SuitePlanPanel({
   notify: (msg: string) => void;
 }) {
   const [productImgs, setProductImgs] = React.useState<string[]>([]);
+  const suiteKeep = useKeepRefs<string>(`suite.${mode}`, productImgs, setProductImgs, mode === 'fission' ? 4 : 6);
   const [productInfo, setProductInfo] = React.useState('');
   const [nation, setNation] = React.useState('中国');
   const [platform, setPlatform] = React.useState('淘宝/天猫');
@@ -275,7 +277,8 @@ export function SuitePlanPanel({
       <Section
         title="商品原图"
         extra={
-          <span className="generate-reference-meta">
+          <span className="generate-reference-meta" style={{ gap: 6 }}>
+            <KeepRefsPill keep={suiteKeep.keep} onToggle={suiteKeep.toggle} />
             <span className="generate-reference-multiselect-badge">可多选</span>
             <span className="generate-reference-count">{productImgs.length}/{mode === 'fission' ? 4 : 6}</span>
           </span>

@@ -33,6 +33,7 @@ import { FeedbackModal } from './FeedbackModal';
 import { compositeCutoutOnBackground, extractForegroundCutout } from './psdExport';
 import { ImitatePanel } from './ImitatePanel';
 import { SuitePlanPanel } from './SuitePlanPanel';
+import { KeepRefsPill, useKeepRefs } from './useKeepRefs';
 import { LocalEditSelector } from './LocalEditSelector';
 import {
   compositeRegion,
@@ -357,10 +358,15 @@ export default function EcommerceWorkspace() {
       return next;
     });
   };
-
   const [reverseSrc, setReverseSrc] = React.useState('');
   const [reverseOut, setReverseOut] = React.useState('');
   const [reverseBusy, setReverseBusy] = React.useState(false);
+
+  const optKeep = useKeepRefs<string>('ecommerce.opt', optRefs, setOptRefs, OPT_REF_MAX);
+  const comboAKeep = useKeepRefs<string>('ecommerce.comboA', comboA, setComboA, 4);
+  const comboBKeep = useKeepRefs<string>('ecommerce.comboB', comboB, setComboB, 4);
+  const reverseArr = React.useMemo(() => (reverseSrc ? [reverseSrc] : []), [reverseSrc]);
+  const reverseKeep = useKeepRefs<string>('ecommerce.reverse', reverseArr, (arr) => setReverseSrc(arr[0] || ''), 1);
 
   const abortRef = React.useRef<AbortController | null>(null);
   const current = TABS.find((t) => t.key === tab) || TABS[0];
@@ -1336,7 +1342,12 @@ export default function EcommerceWorkspace() {
               </Section>
               <Section
                 title="上传图片"
-                extra={<span className="generate-reference-count">{reverseSrc ? '1/1' : '0/1'}</span>}
+                extra={
+                  <span className="generate-reference-meta" style={{ gap: 6 }}>
+                    <KeepRefsPill keep={reverseKeep.keep} onToggle={reverseKeep.toggle} />
+                    <span className="generate-reference-count">{reverseSrc ? '1/1' : '0/1'}</span>
+                  </span>
+                }
               >
                 <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 8 }}>上传竞品图，反推出可复制的生图提示词</div>
                 <TiltRefDock
@@ -1380,7 +1391,8 @@ export default function EcommerceWorkspace() {
                   <Section
                     title="商品原图"
                     extra={
-                      <span className="generate-reference-meta">
+                      <span className="generate-reference-meta" style={{ gap: 6 }}>
+                        <KeepRefsPill keep={optKeep.keep} onToggle={optKeep.toggle} />
                         <span className="generate-reference-multiselect-badge">可多选</span>
                         <span className="generate-reference-count">{optRefs.length}/{OPT_REF_MAX}</span>
                       </span>
@@ -1561,7 +1573,12 @@ export default function EcommerceWorkspace() {
                   </Section>
                   <Section
                     title="A 图区 · 产品图"
-                    extra={<span className="ec-combo-tag"><i>A</i>{comboA.length}/4</span>}
+                    extra={
+                      <span className="generate-reference-meta" style={{ gap: 6 }}>
+                        <KeepRefsPill keep={comboAKeep.keep} onToggle={comboAKeep.toggle} />
+                        <span className="ec-combo-tag"><i>A</i>{comboA.length}/4</span>
+                      </span>
+                    }
                   >
                     <TiltRefDock
                       images={comboA}
@@ -1574,7 +1591,12 @@ export default function EcommerceWorkspace() {
                   </Section>
                   <Section
                     title="B 图区 · 辅品图"
-                    extra={<span className="ec-combo-tag"><i>B</i>{comboB.length}/4</span>}
+                    extra={
+                      <span className="generate-reference-meta" style={{ gap: 6 }}>
+                        <KeepRefsPill keep={comboBKeep.keep} onToggle={comboBKeep.toggle} />
+                        <span className="ec-combo-tag"><i>B</i>{comboB.length}/4</span>
+                      </span>
+                    }
                   >
                     <TiltRefDock
                       images={comboB}

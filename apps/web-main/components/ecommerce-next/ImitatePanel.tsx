@@ -20,6 +20,7 @@ import { Section } from './Panels';
 import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { PlanEditorModal } from './PlanEditorModal';
+import { KeepRefsPill, useKeepRefs } from './useKeepRefs';
 import { assembleFinalSuitePrompt, type SuitePlanItem } from './suitePrompts';
 import { submitImage, fileToDataUrl, type ModelOption } from './api';
 import {
@@ -109,6 +110,8 @@ function UploadZone({
   onAdd,
   onRemove,
   onClear,
+  keep,
+  onToggleKeep,
 }: {
   title: string;
   hint: string;
@@ -117,6 +120,8 @@ function UploadZone({
   onAdd: (files: FileList | null) => void;
   onRemove: (index: number) => void;
   onClear: () => void;
+  keep?: boolean;
+  onToggleKeep?: () => void;
 }) {
   /* 悬浮看大图：鼠标停在缩略图上时，在右侧浮出一张更大的预览 */
   const [hover, setHover] = React.useState<{ src: string; x: number; y: number } | null>(null);
@@ -124,7 +129,8 @@ function UploadZone({
     <Section
       title={title}
       extra={
-        <span className="generate-reference-meta">
+        <span className="generate-reference-meta" style={{ gap: 6 }}>
+          {onToggleKeep ? <KeepRefsPill keep={Boolean(keep)} onToggle={onToggleKeep} /> : null}
           <span className="generate-reference-multiselect-badge">可多选</span>
           <span className="generate-reference-count">{images.length}/{max}</span>
         </span>
@@ -193,6 +199,9 @@ export function ImitatePanel({
   const [mainRefs, setMainRefs] = React.useState<string[]>([]);
   const [assistRefs, setAssistRefs] = React.useState<string[]>([]);
   const [mockRefs, setMockRefs] = React.useState<{ url: string; name: string }[]>([]);
+  const mainKeep = useKeepRefs<string>('imitate.main', mainRefs, setMainRefs, 4);
+  const assistKeep = useKeepRefs<string>('imitate.assist', assistRefs, setAssistRefs, 5);
+  const mockKeep = useKeepRefs<{ url: string; name: string }>('imitate.mock', mockRefs, setMockRefs, 20);
 
   /* ---- 专属参数 ---- */
   const [productInfo, setProductInfo] = React.useState('');
@@ -416,6 +425,8 @@ export function ImitatePanel({
         hint="1 张以上。白底图最佳，AI 主要参考它来保证产品主体正确。"
         max={4}
         images={mainRefs}
+        keep={mainKeep.keep}
+        onToggleKeep={mainKeep.toggle}
         onAdd={(f) => addTo(f, mainRefs, 4, setMainRefs)}
         onRemove={(i) => setMainRefs((prev) => prev.filter((_, k) => k !== i))}
         onClear={() => setMainRefs([])}
@@ -426,6 +437,8 @@ export function ImitatePanel({
         hint="其他角度的商品白底图，辅助 AI 强化对产品的理解。"
         max={5}
         images={assistRefs}
+        keep={assistKeep.keep}
+        onToggleKeep={assistKeep.toggle}
         onAdd={(f) => addTo(f, assistRefs, 5, setAssistRefs)}
         onRemove={(i) => setAssistRefs((prev) => prev.filter((_, k) => k !== i))}
         onClear={() => setAssistRefs([])}
@@ -436,6 +449,8 @@ export function ImitatePanel({
         hint="1-20 张。传几张就生成几个方案，每个方案模仿对应的那一张。"
         max={20}
         images={mockRefs.map((m) => m.url)}
+        keep={mockKeep.keep}
+        onToggleKeep={mockKeep.toggle}
         onAdd={addMock}
         onRemove={(i) => setMockRefs((prev) => prev.filter((_, k) => k !== i))}
         onClear={() => setMockRefs([])}
