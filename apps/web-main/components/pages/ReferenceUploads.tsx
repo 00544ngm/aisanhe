@@ -401,9 +401,17 @@ export function ReferenceUploads() {
             dock = document.createElement('div');
             dock.className = 'wp-tilt-dock';
             dock.addEventListener('click', (e) => {
-              if (dock!.dataset.hasItems === '1') return;
+              if (dock!.dataset.inline === '1') return;
               e.preventDefault();
               triggerGridUpload(grid);
+            });
+            dock.addEventListener('mouseenter', () => {
+              if (dock!.dataset.inline === '1') return;
+              openPopoverForGrid(grid, dock!);
+            });
+            dock.addEventListener('mouseleave', () => {
+              if (dock!.dataset.inline === '1') return;
+              scheduleClosePopover();
             });
             dock.addEventListener('dragover', (e) => {
               if (!e.dataTransfer?.types?.includes('Files')) return;
@@ -432,27 +440,63 @@ export function ReferenceUploads() {
             dock.dataset.hasItems = entries.length > 0 ? '1' : '0';
             while (dock.firstChild) dock.removeChild(dock.firstChild);
 
-            if (entries.length === 0) {
+            const dockW = Math.max(200, Math.round(dock.clientWidth || dock.getBoundingClientRect().width || 260));
+            const allInputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+            const canAdd = entries.length < allInputs.length;
+            const thumbsW = entries.length * 46 + Math.max(0, entries.length - 1) * 6 + 4;
+            const actionsNormalW = canAdd ? 106 : 54;
+            const isFull = entries.length > 0 && 14 + thumbsW + actionsNormalW > dockW;
+
+            if (!isFull) {
+              dock.dataset.inline = '0';
               dock.dataset.compact = '0';
               const card = document.createElement('button');
               card.type = 'button';
               card.className = 'wp-tilt-card';
-              card.title = '上传参考图片（支持多选或拖拽）';
+              card.title = entries.length > 0 ? '悬停查看 / 管理参考图，点击添加' : '上传参考图片（支持多选或拖拽）';
               card.setAttribute('aria-label', '上传参考图片');
-              card.innerHTML = PLUS_SVG;
               card.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 triggerGridUpload(grid);
               });
+
+              if (entries.length > 0) {
+                const latest = entries[entries.length - 1];
+                const media = document.createElement('span');
+                media.className = 'wp-tilt-card__media';
+                const img = document.createElement('img');
+                img.src = latest.url;
+                img.alt = '参考图';
+                media.appendChild(img);
+                card.appendChild(media);
+
+                const plusBadge = document.createElement('span');
+                plusBadge.className = 'wp-tilt-card__plus';
+                plusBadge.setAttribute('aria-hidden', 'true');
+                plusBadge.textContent = '+';
+                card.appendChild(plusBadge);
+
+                if (entries.length > 1) {
+                  const cnt = document.createElement('span');
+                  cnt.className = 'wp-tilt-card__count';
+                  cnt.setAttribute('aria-hidden', 'true');
+                  cnt.textContent = String(entries.length);
+                  card.appendChild(cnt);
+                }
+              } else {
+                card.innerHTML = PLUS_SVG;
+              }
               dock.appendChild(card);
+
+              if (activePopoverGrid === grid) {
+                if (entries.length > 0) openPopoverForGrid(grid, dock);
+                else closePopover();
+              }
             } else {
-              const dockW = Math.max(200, Math.round(dock.clientWidth || dock.getBoundingClientRect().width || 260));
-              const allInputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
-              const canAdd = entries.length < allInputs.length;
-              const thumbsW = entries.length * 46 + Math.max(0, entries.length - 1) * 6 + 4;
-              const actionsNormalW = canAdd ? 106 : 54;
-              dock.dataset.compact = 14 + thumbsW + actionsNormalW > dockW ? '1' : '0';
+              dock.dataset.inline = '1';
+              dock.dataset.compact = '1';
+              if (activePopoverGrid === grid) closePopover();
 
               const leftNav = document.createElement('button');
               leftNav.type = 'button';

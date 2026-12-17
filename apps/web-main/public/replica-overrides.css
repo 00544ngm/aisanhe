@@ -1358,61 +1358,48 @@ html[data-theme='light'] {
   gap: 8px !important;
   width: 100% !important;
   min-height: 76px !important;
-  padding: 7px 10px !important;
+  padding: 7px 12px !important;
   border-radius: 12px !important;
   border: 1px dashed var(--border) !important;
   background: rgba(0, 0, 0, .025) !important;
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, .06) !important;
   cursor: pointer !important;
   box-sizing: border-box !important;
-  overflow: hidden !important;
+  overflow: visible !important;
   transition: background .15s ease, border-color .15s ease !important;
 }
-.wp-tilt-dock[data-has-items='1'] {
+.wp-tilt-dock[data-inline='1'] {
   cursor: default !important;
-  padding: 7px 8px !important;
-  gap: 6px !important;
-}
-.wp-tilt-dock[data-has-items='1'][data-compact='1'] {
+  overflow: hidden !important;
   gap: 5px !important;
   padding: 6px 7px !important;
 }
-.wp-tilt-dock[data-has-items='1'] .wp-tilt-pop-thumb {
+.wp-tilt-dock[data-inline='1'] .wp-tilt-pop-thumb {
   width: 46px !important;
   height: 60px !important;
   transform: none !important;
   border-radius: 9px !important;
 }
-.wp-tilt-dock[data-has-items='1'] .wp-tilt-pop-thumb:hover {
+.wp-tilt-dock[data-inline='1'] .wp-tilt-pop-thumb:hover {
   transform: scale(1.03) !important;
 }
-.wp-tilt-dock[data-has-items='1'] .wp-tilt-pop-btn {
-  width: 44px !important;
-  height: 58px !important;
-  min-width: 44px !important;
-  min-height: 58px !important;
-}
-.wp-tilt-dock[data-has-items='1'] .wp-tilt-pop-actions {
-  gap: 6px !important;
-  padding-left: 6px !important;
-}
-.wp-tilt-dock[data-has-items='1'][data-compact='1'] .wp-tilt-pop-actions {
+.wp-tilt-dock[data-inline='1'] .wp-tilt-pop-actions {
   flex-direction: column !important;
   gap: 4px !important;
   padding-left: 5px !important;
 }
-.wp-tilt-dock[data-has-items='1'][data-compact='1'] .wp-tilt-pop-btn {
+.wp-tilt-dock[data-inline='1'] .wp-tilt-pop-btn {
   width: 28px !important;
   height: 28px !important;
   min-width: 28px !important;
   min-height: 28px !important;
   border-radius: 7px !important;
 }
-.wp-tilt-dock[data-has-items='1'][data-compact='1'] .wp-tilt-pop-btn svg {
+.wp-tilt-dock[data-inline='1'] .wp-tilt-pop-btn svg {
   width: 14px !important;
   height: 14px !important;
 }
-.wp-tilt-dock[data-has-items='1'] .wp-tilt-pop-track {
+.wp-tilt-dock[data-inline='1'] .wp-tilt-pop-track {
   gap: 6px !important;
   padding: 1px 1px !important;
 }

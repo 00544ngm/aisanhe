@@ -44,10 +44,13 @@ export function TiltRefDock({
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const dockRef = React.useRef<HTMLDivElement | null>(null);
   const trackRef = React.useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = React.useRef<number | null>(null);
   const onAddRef = React.useRef(onAdd);
   onAddRef.current = onAdd;
 
   const [dockWidth, setDockWidth] = React.useState(260);
+  const [open, setOpen] = React.useState(false);
+  const [pos, setPos] = React.useState<{ left: number; top: number; width: number } | null>(null);
   const [dragging, setDragging] = React.useState(false);
   const [preview, setPreview] = React.useState<{ src: string; left: number; top: number } | null>(null);
   const [scrollState, setScrollState] = React.useState({ left: false, right: false });
@@ -67,7 +70,8 @@ export function TiltRefDock({
   }, []);
 
   const canAdd = images.length < max;
-  const isCompact = React.useMemo(() => {
+  // 图多到铺满框时，直接常驻顶满固定在框里（不再收缩）；图少未铺满时，保持倾斜卡片 + 悬停紧凑展开
+  const isFull = React.useMemo(() => {
     if (!images.length) return false;
     const thumbsW = images.length * 46 + Math.max(0, images.length - 1) * 6 + 4;
     const actionsNormalW = canAdd ? 106 : 54;
@@ -84,13 +88,15 @@ export function TiltRefDock({
 
   React.useEffect(() => {
     if (!images.length) {
+      setOpen(false);
       setPreview(null);
       setScrollState({ left: false, right: false });
       return;
     }
+    if (isFull) setOpen(false);
     const id = window.requestAnimationFrame(syncScrollState);
     return () => window.cancelAnimationFrame(id);
-  }, [images.length, dockWidth, isCompact, syncScrollState]);
+  }, [images.length, dockWidth, isFull, syncScrollState]);
 
   const showPreview = (src: string, rect: DOMRect) => {
     if (onHoverImage) {
@@ -109,6 +115,35 @@ export function TiltRefDock({
     onLeaveImage?.();
   };
 
+  const cancelClose = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const openPopover = () => {
+    cancelClose();
+    if (isFull || !images.length || !dockRef.current) return;
+    const r = dockRef.current.getBoundingClientRect();
+    setPos({
+      left: Math.max(8, Math.round(r.left)),
+      top: Math.round(r.top + r.height / 2),
+      width: Math.max(200, Math.round(r.width)),
+    });
+    setOpen(true);
+  };
+
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimerRef.current = window.setTimeout(() => {
+      setOpen(false);
+      hidePreview();
+    }, 130);
+  };
+
+  React.useEffect(() => () => cancelClose(), []);
+
   // 支持 Ctrl+V 直接粘贴图片到参考图（纯文字粘贴照常进输入框，不拦截）
   React.useEffect(() => {
     if (!enablePaste) return;
@@ -125,6 +160,7 @@ export function TiltRefDock({
   }, [enablePaste]);
 
   const handleClear = () => {
+    setOpen(false);
     hidePreview();
     if (onClear) {
       onClear();
@@ -133,16 +169,21 @@ export function TiltRefDock({
     for (let i = images.length - 1; i >= 0; i -= 1) onRemove(i);
   };
 
+  const latest = images.length ? images[images.length - 1] : null;
+
   return (
     <div
       ref={dockRef}
       className="wp-tilt-dock"
       data-has-items={images.length > 0 ? '1' : '0'}
-      data-compact={isCompact ? '1' : '0'}
+      data-inline={isFull ? '1' : '0'}
+      data-compact={isFull ? '1' : '0'}
       data-drop={dragging ? '1' : undefined}
       onClick={() => {
-        if (!images.length) inputRef.current?.click();
+        if (!isFull) inputRef.current?.click();
       }}
+      onMouseEnter={openPopover}
+      onMouseLeave={scheduleClose}
       onDragOver={(e) => {
         if (!e.dataTransfer?.types?.includes('Files')) return;
         e.preventDefault();
@@ -156,20 +197,7 @@ export function TiltRefDock({
         if (e.dataTransfer?.files?.length) onAdd(e.dataTransfer.files);
       }}
     >
-      {images.length === 0 ? (
-        <button
-          type="button"
-          className="wp-tilt-card"
-          title="上传参考图片（支持多选或拖拽）"
-          aria-label="上传参考图片"
-          onClick={(e) => {
-            e.stopPropagation();
-            inputRef.current?.click();
-          }}
-        >
-          {PLUS_ICON}
-        </button>
-      ) : (
+      {isFull ? (
         <>
           {scrollState.left ? (
             <button
@@ -280,6 +308,32 @@ export function TiltRefDock({
             </button>
           </div>
         </>
+      ) : (
+        <button
+          type="button"
+          className="wp-tilt-card"
+          title={images.length > 0 ? '悬停查看 / 管理参考图，点击添加' : '上传参考图片（支持多选或拖拽）'}
+          aria-label="上传参考图片"
+          onClick={(e) => {
+            e.stopPropagation();
+            inputRef.current?.click();
+          }}
+        >
+          {latest ? (
+            <>
+              <span className="wp-tilt-card__media">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={latest} alt={altPrefix} />
+              </span>
+              <span className="wp-tilt-card__plus" aria-hidden="true">+</span>
+              {images.length > 1 ? (
+                <span className="wp-tilt-card__count" aria-hidden="true">{images.length}</span>
+              ) : null}
+            </>
+          ) : (
+            PLUS_ICON
+          )}
+        </button>
       )}
 
       <input
@@ -293,6 +347,87 @@ export function TiltRefDock({
           e.currentTarget.value = '';
         }}
       />
+
+      {!isFull && open && pos && images.length > 0 && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className="wp-tilt-popover"
+              data-compact="0"
+              style={{ left: pos.left, top: pos.top, maxWidth: pos.width }}
+              onMouseEnter={cancelClose}
+              onMouseLeave={scheduleClose}
+              onDragOver={(e) => {
+                if (!e.dataTransfer?.types?.includes('Files')) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer?.files?.length) onAdd(e.dataTransfer.files);
+              }}
+            >
+              <div className="wp-tilt-pop-track">
+                {images.map((src, i) => (
+                  <div className="wp-tilt-pop-thumb" key={`${i}-${src.slice(-16)}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={`${altPrefix} ${i + 1}`}
+                      style={{ cursor: 'zoom-in' }}
+                      onMouseEnter={(e) => showPreview(src, (e.currentTarget as HTMLElement).getBoundingClientRect())}
+                      onMouseLeave={hidePreview}
+                    />
+                    <button
+                      type="button"
+                      className="wp-tilt-pop-x"
+                      aria-label="移除"
+                      title="移除"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        hidePreview();
+                        onRemove(i);
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="wp-tilt-pop-actions">
+                {canAdd ? (
+                  <button
+                    type="button"
+                    className="wp-tilt-pop-btn"
+                    title="继续添加参考图"
+                    aria-label="继续添加参考图"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      inputRef.current?.click();
+                    }}
+                  >
+                    {PLUS_ICON}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="wp-tilt-pop-btn wp-tilt-pop-btn--clear"
+                  title="清空全部参考图"
+                  aria-label="清空全部参考图"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleClear();
+                  }}
+                >
+                  {TRASH_ICON}
+                </button>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {preview && typeof document !== 'undefined'
         ? createPortal(
