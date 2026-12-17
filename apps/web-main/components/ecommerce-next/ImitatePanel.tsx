@@ -158,8 +158,6 @@ function UploadZone({
   keep?: boolean;
   onToggleKeep?: () => void;
 }) {
-  /* 悬浮看大图：鼠标停在缩略图上时，在右侧浮出一张更大的预览 */
-  const [hover, setHover] = React.useState<{ src: string; x: number; y: number } | null>(null);
   return (
     <section className="generate-control-section">
       <div className="generate-section-row">
@@ -180,30 +178,8 @@ function UploadZone({
         onRemove={onRemove}
         onClear={onClear}
         altPrefix={title}
-        onHoverImage={(src, r) => setHover({ src, x: r.right + 12, y: r.top })}
-        onLeaveImage={() => setHover(null)}
       />
       <div className="ec-upload-subhint">{hint}</div>
-      {hover ? (
-        <div
-          style={{
-            position: 'fixed',
-            left: Math.min(hover.x, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 320),
-            top: Math.max(8, Math.min(hover.y, (typeof window !== 'undefined' ? window.innerHeight : 800) - 320)),
-            width: 300,
-            height: 300,
-            zIndex: 3000,
-            pointerEvents: 'none',
-            borderRadius: 10,
-            overflow: 'hidden',
-            boxShadow: '0 12px 32px rgba(0,0,0,.28)',
-            background: '#111',
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={hover.src} alt="预览" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-        </div>
-      ) : null}
     </section>
   );
 }
@@ -257,6 +233,7 @@ export function ImitatePanel({
   const [planHistory, setPlanHistory] = React.useState<SavedPlanRecord[]>([]);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
+  const [runPhase, setRunPhase] = React.useState<'idle' | 'planning' | 'generating'>('idle');
   const [message, setMessage] = React.useState('');
 
   React.useEffect(() => {
@@ -323,6 +300,7 @@ export function ImitatePanel({
     if (!mockRefs.length) return notify('请先上传模仿套图（要模仿的竞品设计图）');
 
     setRunning(true);
+    setRunPhase('planning');
     setMessage('正在构思方案…');
     const stamp = Date.now();
     const seeds: Array<{ plan: SuitePlanItem; mockIndex: number }> = mockRefs.map((mock, i) => ({
@@ -412,6 +390,7 @@ export function ImitatePanel({
     if (ok > 0) void persistCurrentPlan(recId, ordered, productImages);
     setMessage(`方案已生成（${ok}/${ordered.length} 条可用），已自动存入历史方案，可在弹窗中审核编辑后出图。`);
     setRunning(false);
+    setRunPhase('idle');
     if (ok > 0) setModalOpen(true);
   };
 
@@ -464,13 +443,19 @@ export function ImitatePanel({
     if (!runnable.length) return notify('没有可出图的方案');
     setModalOpen(false);
     setRunning(true);
-    setMessage(`正在批量出图（共 ${runnable.length} 条方案）…`);
-    for (const plan of runnable) {
-      // eslint-disable-next-line no-await-in-loop
-      await runPlan(plan);
-    }
-    setMessage('全部方案出图完成');
+    setRunPhase('generating');
+    let finished = 0;
+    setMessage(`正在同时并发出图（0/${runnable.length}）…`);
+    await Promise.all(
+      runnable.map(async (plan) => {
+        await runPlan(plan);
+        finished += 1;
+        setMessage(`正在同时并发出图（${finished}/${runnable.length}）…`);
+      }),
+    );
+    setMessage(`全部方案出图完成（共 ${runnable.length} 张）`);
     setRunning(false);
+    setRunPhase('idle');
   };
 
   const patchPlan = (id: string, patch: Partial<SuitePlanItem>) => {
@@ -649,7 +634,11 @@ export function ImitatePanel({
           onClick={generatePlans}
           disabled={!canGenerate}
         >
-          {running ? '构思方案中…' : `构思方案 · 免费（${Math.max(1, mockRefs.length)} 条）`}
+          {running
+            ? runPhase === 'generating'
+              ? '批量出图中…'
+              : '构思方案中…'
+            : `构思方案 · 免费（${Math.max(1, mockRefs.length)} 条）`}
         </button>
         {plans.length > 0 ? (
           <button

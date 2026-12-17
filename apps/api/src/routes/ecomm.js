@@ -334,7 +334,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     const images = (list.length ? list : single ? [single] : [])
       .map(toDataUrl)
       .filter(Boolean)
-      .slice(0, 6);
+      .slice(0, 10);
     if (!images.length) return err(res, 400, '请先上传图片');
     const totalBytes = images.reduce((n, v) => n + v.length, 0);
     if (totalBytes > 10_000_000) return err(res, 413, '图片过大，请压缩后再试');

@@ -255,44 +255,46 @@ export function SuitePlanPanel({
 
     let done = 0;
     const modName = mode === 'detail_set' ? 'detailed_set_pictures' : 'commerce_pictures';
-    for (const plan of valid) {
-      const pendingId = `${mode}-pending-${plan.id}-${Date.now()}`;
-      onPending?.({ id: pendingId, name: plan.type });
-      try {
-        const finalPrompt = assembleFinalSuitePrompt({
-          productInfo,
-          nation: mode === 'detail_set' ? nation : undefined,
-          platform: mode === 'detail_set' ? platform : undefined,
-          extra,
-          planPrompt: plan.prompt,
-          brandName,
-        });
-        const refs = plan.needProduct
-          ? (plan.selectedGoods.length ? plan.selectedGoods : modalProductImages.slice(0, 3))
-          : [];
-        const made = await submitImage({
-          module: modName,
-          model,
-          prompt: finalPrompt,
-          ratio: plan.ratio || ratio,
-          size,
-          references: refs,
-        });
-        const urls = made.map((m) => m.url).filter(Boolean);
-        if (urls.length) onGenerated(urls, plan.type);
-      } catch (e) {
-        notify(`「${plan.type}」出图失败：${e instanceof Error ? e.message : String(e)}`);
-      } finally {
-        onPendingDone?.(pendingId);
-        done += 1;
-        setStatusMsg(`已完成 ${done}/${valid.length} 张`);
-      }
-    }
+    await Promise.all(
+      valid.map(async (plan, idx) => {
+        const pendingId = `${mode}-pending-${plan.id}-${Date.now()}-${idx}`;
+        onPending?.({ id: pendingId, name: plan.type });
+        try {
+          const finalPrompt = assembleFinalSuitePrompt({
+            productInfo,
+            nation: mode === 'detail_set' ? nation : undefined,
+            platform: mode === 'detail_set' ? platform : undefined,
+            extra,
+            planPrompt: plan.prompt,
+            brandName,
+          });
+          const refs = plan.needProduct
+            ? (plan.selectedGoods.length ? plan.selectedGoods : modalProductImages.slice(0, 3))
+            : [];
+          const made = await submitImage({
+            module: modName,
+            model,
+            prompt: finalPrompt,
+            ratio: plan.ratio || ratio,
+            size,
+            references: refs,
+          });
+          const urls = made.map((m) => m.url).filter(Boolean);
+          if (urls.length) onGenerated(urls, plan.type);
+        } catch (e) {
+          notify(`「${plan.type}」出图失败：${e instanceof Error ? e.message : String(e)}`);
+        } finally {
+          onPendingDone?.(pendingId);
+          done += 1;
+          setStatusMsg(`已完成 ${done}/${valid.length} 张`);
+        }
+      }),
+    );
     setRunning(false);
     setStatusMsg(`套图出图完成（共 ${valid.length} 张）`);
   };
 
-  /** 场景裂变（单段直出：按行拆出每个目标场景并发生成） */
+  /** 场景裂变（单段直出：按行拆出每个目标场景同时并发生成） */
   const runFission = async () => {
     if (running) return;
     if (!productImgs.length) return notify('请先上传商品原图');
@@ -304,39 +306,40 @@ export function SuitePlanPanel({
     if (!sceneLines.length) return notify('请至少填写 1 个目标场景（每行一个场景）');
 
     setRunning(true);
-    setStatusMsg(`正在裂变生成 ${sceneLines.length} 个场景…`);
+    setStatusMsg(`正在同时并发裂变 ${sceneLines.length} 个场景…`);
     let done = 0;
-    for (let i = 0; i < sceneLines.length; i += 1) {
-      const scene = sceneLines[i];
-      const pendingId = `fission-${Date.now()}-${i}`;
-      onPending?.({ id: pendingId, name: `裂变 · ${scene.slice(0, 12)}` });
-      try {
-        const prompt = buildFissionPrompt({
-          productInfo,
-          scene,
-          audience: fissionAudience,
-          extra,
-          brandName,
-          ratio,
-        });
-        const made = await submitImage({
-          module: 'fission_set_pictures',
-          model,
-          prompt,
-          ratio,
-          size,
-          references: productImgs.slice(0, 3),
-        });
-        const urls = made.map((m) => m.url).filter(Boolean);
-        if (urls.length) onGenerated(urls, scene);
-      } catch (e) {
-        notify(`「${scene}」裂变失败：${e instanceof Error ? e.message : String(e)}`);
-      } finally {
-        onPendingDone?.(pendingId);
-        done += 1;
-        setStatusMsg(`已完成 ${done}/${sceneLines.length} 个场景`);
-      }
-    }
+    await Promise.all(
+      sceneLines.map(async (scene, i) => {
+        const pendingId = `fission-${Date.now()}-${i}`;
+        onPending?.({ id: pendingId, name: `裂变 · ${scene.slice(0, 12)}` });
+        try {
+          const prompt = buildFissionPrompt({
+            productInfo,
+            scene,
+            audience: fissionAudience,
+            extra,
+            brandName,
+            ratio,
+          });
+          const made = await submitImage({
+            module: 'fission_set_pictures',
+            model,
+            prompt,
+            ratio,
+            size,
+            references: productImgs.slice(0, 3),
+          });
+          const urls = made.map((m) => m.url).filter(Boolean);
+          if (urls.length) onGenerated(urls, scene);
+        } catch (e) {
+          notify(`「${scene}」裂变失败：${e instanceof Error ? e.message : String(e)}`);
+        } finally {
+          onPendingDone?.(pendingId);
+          done += 1;
+          setStatusMsg(`已完成 ${done}/${sceneLines.length} 个场景`);
+        }
+      }),
+    );
     setRunning(false);
   };
 
