@@ -2264,8 +2264,8 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
 .wp-contact-dock {
   width: auto !important;
   height: auto !important;
-  right: 18px !important;
-  bottom: 18px !important;
+  right: 18px;
+  bottom: 18px;
   z-index: 4400 !important;
 }
 .wp-contact-wrap {
@@ -2276,6 +2276,8 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
 }
 .wp-contact-fab {
   position: relative !important;
+  touch-action: none !important;
+  user-select: none !important;
   width: 40px !important;
   height: 40px !important;
   border-radius: 50% !important;
