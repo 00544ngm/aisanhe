@@ -951,26 +951,35 @@
   flex-shrink: 0;
 }
 .ec-footer-dock .rapid-seg {
-  height: 36px;
-  min-height: 36px;
-  max-height: 36px;
-  flex: 0 0 auto;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  flex: 0 0 auto !important;
+  align-items: center;
+}
+.ec-footer-dock .rapid-seg button {
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
 }
 .ec-compact-params-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .ec-compact-params-row > .generate-count-stepper {
   flex: 0 0 auto;
   height: 34px;
 }
 .ec-compact-params-row > .ec-dd {
-  flex: 0 1 auto;
+  width: auto !important;
+  flex: 0 0 auto !important;
   min-width: 0;
 }
 .ec-compact-pill-dd {
+  width: auto !important;
+  min-width: 66px !important;
   height: 34px !important;
   padding: 0 10px !important;
   border-radius: 9px !important;
