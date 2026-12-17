@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Section } from './Panels';
+import { PARAM_ICON_RATIO, PARAM_ICON_RES, Section } from './Panels';
 import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { PlanEditorModal } from './PlanEditorModal';
@@ -363,26 +363,34 @@ export function SuitePlanPanel({
       ) : null}
 
       <div className="ec-footer-dock">
-        <div className="ec-compact-params-row">
-          {supportsRatio ? (
-            <Dropdown
-              triggerClassName="ec-compact-pill-dd"
-              value={ratio}
-              ariaLabel="比例"
-              options={allowedRatios.map((r) => ({ value: r, label: r }))}
-              onChange={setRatio}
-            />
-          ) : null}
-          {supportsSize ? (
-            <Dropdown
-              triggerClassName="ec-compact-pill-dd"
-              value={size}
-              ariaLabel="清晰度"
-              options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
-              onChange={setSize}
-            />
-          ) : null}
-        </div>
+        {(supportsRatio || supportsSize) ? (
+          <div className="ec-seg-params">
+            {supportsRatio ? (
+              <Dropdown
+                triggerClassName="ec-seg-cell"
+                icon={PARAM_ICON_RATIO}
+                triggerLabel={ratio}
+                hideChevron
+                value={ratio}
+                ariaLabel="比例"
+                options={allowedRatios.map((r) => ({ value: r, label: r }))}
+                onChange={setRatio}
+              />
+            ) : null}
+            {supportsSize ? (
+              <Dropdown
+                triggerClassName="ec-seg-cell"
+                icon={PARAM_ICON_RES}
+                triggerLabel={SIZES.find((s) => s.v === size)?.label || '1K'}
+                hideChevron
+                value={size}
+                ariaLabel="清晰度"
+                options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
+                onChange={setSize}
+              />
+            ) : null}
+          </div>
+        ) : null}
         {statusMsg ? <div className="ec-card-hint" style={{ marginTop: 0 }}>{statusMsg}</div> : null}
         {mode === 'fission' ? (
           <button

@@ -13,6 +13,9 @@ export function Dropdown({
   placeholder = '请选择',
   ariaLabel,
   triggerClassName,
+  icon,
+  triggerLabel,
+  hideChevron = false,
 }: {
   value: string;
   options: DropdownOption[];
@@ -20,6 +23,9 @@ export function Dropdown({
   placeholder?: string;
   ariaLabel?: string;
   triggerClassName?: string;
+  icon?: React.ReactNode;
+  triggerLabel?: string;
+  hideChevron?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState<{ left: number; top?: number; bottom?: number; width: number; maxH: number } | null>(null);
@@ -89,10 +95,13 @@ export function Dropdown({
         aria-label={ariaLabel}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className={current ? undefined : 'ec-dd-placeholder'}>{current?.label || placeholder}</span>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        {icon ? <span className="ec-dd-icon" aria-hidden="true">{icon}</span> : null}
+        <span className={current ? undefined : 'ec-dd-placeholder'}>{triggerLabel ?? current?.label ?? placeholder}</span>
+        {!hideChevron ? (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        ) : null}
       </button>
       {open && pos && typeof document !== 'undefined'
         ? createPortal(

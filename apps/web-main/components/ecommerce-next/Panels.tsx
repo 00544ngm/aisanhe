@@ -289,14 +289,35 @@ const RATIOS = ['1:1', '3:4', '2:3', '4:3', '3:2', '9:16', '16:9', '21:9'];
 /* 尺寸选项后面标出像素。1440×1440 是新增的电商主图常用档
  * （火山 Seedream 实测支持，size 回显精确；ArtCat 只认 1k/2k，会就近出 1254/2560）。 */
 const SIZES = [
-  { v: '1024x1024', label: '1:1 · 1K（1024×1024）' },
-  { v: '1440x1440', label: '1:1 · 1.5K（1440×1440）' },
-  { v: '2048x2048', label: '1:1 · 2K（2048×2048）' },
-  { v: '1280x720', label: '16:9（1280×720）' },
-  { v: '720x1280', label: '9:16（720×1280）' },
-  { v: '1536x1024', label: '3:2（1536×1024）' },
+  { v: '1024x1024', short: '1K', label: '1:1 · 1K（1024×1024）' },
+  { v: '1440x1440', short: '1.5K', label: '1:1 · 1.5K（1440×1440）' },
+  { v: '2048x2048', short: '2K', label: '1:1 · 2K（2048×2048）' },
+  { v: '1280x720', short: '16:9', label: '16:9（1280×720）' },
+  { v: '720x1280', short: '9:16', label: '9:16（720×1280）' },
+  { v: '1536x1024', short: '3:2', label: '3:2（1536×1024）' },
 ];
 const QUALITIES = ['high', 'medium', 'low'];
+
+export const PARAM_ICON_COUNT = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="13" height="13" x="8" y="8" rx="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </svg>
+);
+
+export const PARAM_ICON_RATIO = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="16" height="16" x="4" y="4" rx="2.5" />
+  </svg>
+);
+
+export const PARAM_ICON_RES = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <line x1="8" x2="16" y1="21" y2="21" />
+    <line x1="12" x2="12" y1="17" y2="21" />
+  </svg>
+);
 
 export function ParamsCard({
   ratio,
@@ -335,18 +356,29 @@ export function ParamsCard({
 
   if (!showRatio && !showSize && !showQuality && count === undefined) return null;
 
+  const sizeShort = SIZES.find((s) => s.v === size)?.short || '1K';
+  const qualityShort = quality === 'high' ? '高清' : quality === 'medium' ? '标准' : '快速';
+
   return (
-    <div className="ec-compact-params-row">
+    <div className="ec-seg-params">
       {count !== undefined && onCount ? (
-        <div className="generate-count-stepper" role="group" aria-label="生成数量">
-          <button type="button" onClick={() => onCount(Math.max(1, count - 1))} disabled={count <= 1} aria-label="减少">−</button>
-          <span>{count}</span>
-          <button type="button" onClick={() => onCount(Math.min(maxCount, count + 1))} disabled={count >= maxCount} aria-label="增加">＋</button>
-        </div>
+        <Dropdown
+          triggerClassName="ec-seg-cell"
+          icon={PARAM_ICON_COUNT}
+          triggerLabel={String(count)}
+          hideChevron
+          value={String(count)}
+          ariaLabel="生成数量"
+          options={Array.from({ length: maxCount }, (_, i) => ({ value: String(i + 1), label: `${i + 1} 张` }))}
+          onChange={(v) => onCount(Number(v))}
+        />
       ) : null}
       {showRatio ? (
         <Dropdown
-          triggerClassName="ec-compact-pill-dd"
+          triggerClassName="ec-seg-cell"
+          icon={PARAM_ICON_RATIO}
+          triggerLabel={ratio}
+          hideChevron
           value={ratio}
           ariaLabel="比例"
           options={allowedRatios.map((r) => ({ value: r, label: r }))}
@@ -355,7 +387,10 @@ export function ParamsCard({
       ) : null}
       {showSize ? (
         <Dropdown
-          triggerClassName="ec-compact-pill-dd"
+          triggerClassName="ec-seg-cell"
+          icon={PARAM_ICON_RES}
+          triggerLabel={sizeShort}
+          hideChevron
           value={size}
           ariaLabel="清晰度"
           options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
@@ -364,7 +399,10 @@ export function ParamsCard({
       ) : null}
       {showQuality ? (
         <Dropdown
-          triggerClassName="ec-compact-pill-dd"
+          triggerClassName="ec-seg-cell"
+          icon={PARAM_ICON_RES}
+          triggerLabel={qualityShort}
+          hideChevron
           value={quality}
           ariaLabel="质量"
           options={QUALITIES.map((q) => ({ value: q, label: q === 'high' ? '高清' : q === 'medium' ? '标准' : '快速' }))}

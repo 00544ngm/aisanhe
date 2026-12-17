@@ -23,7 +23,7 @@ import {
 import { Canvas } from './Canvas';
 import { buildComboPrompt, type ComboAnalysis, type ComboScale, type ComboStyle } from './comboPrompt';
 import { consumeMediaHandoff } from '@/lib/media-handoff';
-import { ExtraFields, ModelPicker, ParamsCard, PromptCard, ReferenceCard, Section, SubmitBar } from './Panels';
+import { ExtraFields, ModelPicker, PARAM_ICON_COUNT, PARAM_ICON_RATIO, PARAM_ICON_RES, ParamsCard, PromptCard, ReferenceCard, Section, SubmitBar } from './Panels';
 import type { ExtraFieldDef } from './Panels';
 import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
@@ -1445,32 +1445,45 @@ export default function EcommerceWorkspace() {
                       <pre>{optPromptPreview}</pre>
                     </details>
                   </Section>
-                  <div className="ec-compact-params-row">
-                    <div className="generate-count-stepper" role="group" aria-label="生成数量">
-                      <button type="button" onClick={() => setOptCount((n) => Math.max(1, n - 1))} disabled={optCount <= 1} aria-label="减少">−</button>
-                      <span>{optCount}</span>
-                      <button type="button" onClick={() => setOptCount((n) => Math.min(10, n + 1))} disabled={optCount >= 10} aria-label="增加">＋</button>
+                  <div className="ec-footer-dock">
+                    <div className="ec-seg-params">
+                      <Dropdown
+                        triggerClassName="ec-seg-cell"
+                        icon={PARAM_ICON_COUNT}
+                        triggerLabel={String(optCount)}
+                        hideChevron
+                        value={String(optCount)}
+                        ariaLabel="生成数量"
+                        options={Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} 张` }))}
+                        onChange={(v) => setOptCount(Number(v))}
+                      />
+                      <Dropdown
+                        triggerClassName="ec-seg-cell"
+                        icon={PARAM_ICON_RATIO}
+                        triggerLabel={optRatio}
+                        hideChevron
+                        value={optRatio}
+                        ariaLabel="比例"
+                        options={(() => {
+                          const opts = modelSpecs[model]?.options?.aspect_ratio;
+                          const filtered = Array.isArray(opts) ? opts.filter((r) => ALL_RATIOS.includes(r)) : [];
+                          return (filtered.length ? filtered : ALL_RATIOS).map((r) => ({ value: r, label: r }));
+                        })()}
+                        onChange={setOptRatio}
+                      />
+                      <Dropdown
+                        triggerClassName="ec-seg-cell"
+                        icon={PARAM_ICON_RES}
+                        triggerLabel={optSize === '2048x2048' ? '2K' : optSize === '1440x1440' ? '1.5K' : '1K'}
+                        hideChevron
+                        value={optSize}
+                        ariaLabel="清晰度"
+                        options={OPT_SIZES}
+                        onChange={setOptSize}
+                      />
                     </div>
-                    <Dropdown
-                      triggerClassName="ec-compact-pill-dd"
-                      value={optRatio}
-                      ariaLabel="比例"
-                      options={(() => {
-                        const opts = modelSpecs[model]?.options?.aspect_ratio;
-                        const filtered = Array.isArray(opts) ? opts.filter((r) => ALL_RATIOS.includes(r)) : [];
-                        return (filtered.length ? filtered : ALL_RATIOS).map((r) => ({ value: r, label: r }));
-                      })()}
-                      onChange={setOptRatio}
-                    />
-                    <Dropdown
-                      triggerClassName="ec-compact-pill-dd"
-                      value={optSize}
-                      ariaLabel="清晰度"
-                      options={OPT_SIZES}
-                      onChange={setOptSize}
-                    />
+                    <SubmitBar label="主图优化 · 立即生成" busy={busy} disabled={!optRefs.length} onRun={runOptimize} />
                   </div>
-                  <SubmitBar label="主图优化 · 立即生成" busy={busy} disabled={!optRefs.length} onRun={runOptimize} />
                 </>
               ) : null}
               {tab === 'optimize' || tab === 'combo' ? null : (
