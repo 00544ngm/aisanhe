@@ -21,6 +21,13 @@ import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { PlanEditorModal } from './PlanEditorModal';
 import { KeepRefsPill, useKeepRefs } from './useKeepRefs';
+import { PlanHistorySection } from './PlanHistorySection';
+import {
+  deletePlanHistory,
+  listPlanHistory,
+  savePlanHistory,
+  type SavedPlanRecord,
+} from './planHistoryStore';
 import { assembleFinalSuitePrompt, type SuitePlanItem } from './suitePrompts';
 import { submitImage, fileToDataUrl, type ModelOption } from './api';
 import {
@@ -213,11 +220,44 @@ export function ImitatePanel({
   /* 反推模型：默认 Lite（描述丰富 + 更便宜），用户可在「方案」区切换 */
   const [visionModel, setVisionModel] = React.useState(DEFAULT_VISION_MODEL);
 
-  /* ---- 方案 ---- */
+  /* ---- 方案与历史存档 ---- */
   const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
+  const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
+  const [savedProductImgs, setSavedProductImgs] = React.useState<string[]>([]);
+  const [planHistory, setPlanHistory] = React.useState<SavedPlanRecord[]>([]);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
   const [message, setMessage] = React.useState('');
+
+  React.useEffect(() => {
+    void listPlanHistory('imitate').then(setPlanHistory);
+  }, []);
+
+  const modalProductImages = React.useMemo(() => {
+    const live = [...mainRefs, ...assistRefs];
+    return live.length ? live : savedProductImgs;
+  }, [mainRefs, assistRefs, savedProductImgs]);
+
+  const persistCurrentPlan = React.useCallback(
+    async (id: string, nextPlans: SuitePlanItem[], prodImgs: string[]) => {
+      if (!nextPlans.length) return;
+      const firstLine = productInfo.trim().split(/\r?\n/)[0]?.slice(0, 22);
+      const title = firstLine || brandName.trim() || `模仿套图（${nextPlans.length} 条）`;
+      const updated = await savePlanHistory({
+        id,
+        scope: 'imitate',
+        title,
+        createdAt: Date.now(),
+        productImages: prodImgs,
+        plans: nextPlans,
+        ratio,
+        size,
+        perPlanCount: count,
+      });
+      setPlanHistory(updated);
+    },
+    [productInfo, brandName, ratio, size, count],
+  );
 
   const addTo = async (
     files: FileList | null,
@@ -335,8 +375,12 @@ export function ImitatePanel({
     result.sort((a, b) => a.mockIndex - b.mockIndex);
     const ordered = result.map((r) => r.plan);
     setPlans(ordered);
+    const recId = `imit-rec-${Date.now()}`;
+    setActivePlanId(recId);
+    setSavedProductImgs(productImages);
     const ok = ordered.filter((p) => p.prompt.trim()).length;
-    setMessage(`方案已生成（${ok}/${ordered.length} 条可用），可在弹窗中审核编辑后出图。`);
+    if (ok > 0) void persistCurrentPlan(recId, ordered, productImages);
+    setMessage(`方案已生成（${ok}/${ordered.length} 条可用），已自动存入历史方案，可在弹窗中审核编辑后出图。`);
     setRunning(false);
     if (ok > 0) setModalOpen(true);
   };
@@ -353,9 +397,10 @@ export function ImitatePanel({
       planPrompt: body,
       brandName,
     });
+    const fallbackGoods = mainRefs.length ? mainRefs : savedProductImgs.slice(0, 4);
     const goodsRefs = plan.needProduct
-      ? (plan.selectedGoods.length ? plan.selectedGoods : mainRefs)
-      : (plan.referenceImage ? [plan.referenceImage] : mainRefs);
+      ? (plan.selectedGoods.length ? plan.selectedGoods : fallbackGoods)
+      : (plan.referenceImage ? [plan.referenceImage] : fallbackGoods);
 
     setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'running', error: '' } : p)));
     const pendingId = `imit-pending-${plan.id}-${Date.now()}`;
@@ -399,11 +444,34 @@ export function ImitatePanel({
   };
 
   const patchPlan = (id: string, patch: Partial<SuitePlanItem>) => {
-    setPlans((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+    setPlans((prev) => {
+      const next = prev.map((p) => (p.id === id ? { ...p, ...patch } : p));
+      if (activePlanId) void persistCurrentPlan(activePlanId, next, modalProductImages);
+      return next;
+    });
   };
 
   const deletePlan = (id: string) => {
-    setPlans((prev) => prev.filter((p) => p.id !== id));
+    setPlans((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      if (activePlanId) void persistCurrentPlan(activePlanId, next, modalProductImages);
+      return next;
+    });
+  };
+
+  const openSavedPlan = (rec: SavedPlanRecord) => {
+    setPlans(rec.plans);
+    setActivePlanId(rec.id);
+    setSavedProductImgs(rec.productImages || []);
+    if (rec.ratio) setRatio(rec.ratio);
+    if (rec.size) setSize(rec.size);
+    if (rec.perPlanCount) setCount(rec.perPlanCount);
+    setModalOpen(true);
+  };
+
+  const removeSavedPlan = (id: string) => {
+    void deletePlanHistory(id, 'imitate').then(setPlanHistory);
+    if (activePlanId === id) setActivePlanId(null);
   };
 
   const doneCount = plans.filter((p) => p.prompt.trim()).length;
@@ -503,6 +571,13 @@ export function ImitatePanel({
         {message ? <div className="ec-card-hint" style={{ color: 'var(--text-primary)' }}>{message}</div> : null}
       </Section>
 
+      <PlanHistorySection
+        records={planHistory}
+        activeId={activePlanId}
+        onOpen={openSavedPlan}
+        onDelete={removeSavedPlan}
+      />
+
       <div className="ec-footer-dock">
         <div className="ec-seg-params">
           <Dropdown
@@ -568,7 +643,7 @@ export function ImitatePanel({
       <PlanEditorModal
         open={modalOpen}
         title="编辑方案 · 模仿设计套图"
-        productImages={[...mainRefs, ...assistRefs]}
+        productImages={modalProductImages}
         plans={plans}
         perPlanCount={count}
         running={running}

@@ -6,6 +6,13 @@ import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { PlanEditorModal } from './PlanEditorModal';
 import { KeepRefsPill, useKeepRefs } from './useKeepRefs';
+import { PlanHistorySection } from './PlanHistorySection';
+import {
+  deletePlanHistory,
+  listPlanHistory,
+  savePlanHistory,
+  type SavedPlanRecord,
+} from './planHistoryStore';
 import {
   assembleFinalSuitePrompt,
   buildFissionPrompt,
@@ -93,15 +100,52 @@ export function SuitePlanPanel({
   const [size, setSize] = React.useState('1024x1024');
   const [visionModel, setVisionModel] = React.useState(VISION_MODELS[0].value);
   const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
+  const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
+  const [savedProductImgs, setSavedProductImgs] = React.useState<string[]>([]);
+  const [planHistory, setPlanHistory] = React.useState<SavedPlanRecord[]>([]);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
   const [statusMsg, setStatusMsg] = React.useState('');
 
   React.useEffect(() => {
     setPlans([]);
+    setActivePlanId(null);
+    setSavedProductImgs([]);
     setModalOpen(false);
     setStatusMsg('');
+    if (mode === 'detail_set' || mode === 'material_set') {
+      void listPlanHistory(mode).then(setPlanHistory);
+    } else {
+      setPlanHistory([]);
+    }
   }, [mode]);
+
+  const modalProductImages = React.useMemo(
+    () => (productImgs.length ? productImgs : savedProductImgs),
+    [productImgs, savedProductImgs],
+  );
+
+  const persistCurrentPlan = React.useCallback(
+    async (id: string, nextPlans: SuitePlanItem[], prodImgs: string[]) => {
+      if ((mode !== 'detail_set' && mode !== 'material_set') || !nextPlans.length) return;
+      const firstLine = productInfo.trim().split(/\r?\n/)[0]?.slice(0, 22);
+      const fallback = mode === 'detail_set' ? `详情套图（${nextPlans.length} 屏）` : `素材套图（${nextPlans.length} 张）`;
+      const title = firstLine || brandName.trim() || fallback;
+      const updated = await savePlanHistory({
+        id,
+        scope: mode,
+        title,
+        createdAt: Date.now(),
+        productImages: prodImgs,
+        plans: nextPlans,
+        ratio,
+        size,
+        perPlanCount: 1,
+      });
+      setPlanHistory(updated);
+    },
+    [mode, productInfo, brandName, ratio, size],
+  );
 
   const addImages = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -151,8 +195,12 @@ export function SuitePlanPanel({
       if (!res.ok) throw new Error(data?.error || `规划方案失败（HTTP ${res.status}）`);
       const parsed = parseSuitePlanJson(data?.prompt || '', ratio, mode);
       if (!parsed.length) throw new Error('未能解析出有效方案，请重试');
+      const recId = `${mode}-rec-${Date.now()}`;
       setPlans(parsed);
-      setStatusMsg(`已生成 ${parsed.length} 条方案，可在弹窗中审核编辑后一键出图。`);
+      setActivePlanId(recId);
+      setSavedProductImgs(productImgs);
+      void persistCurrentPlan(recId, parsed, productImgs);
+      setStatusMsg(`已生成 ${parsed.length} 条方案并存入历史，可在弹窗中审核编辑后一键出图。`);
       setModalOpen(true);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -187,7 +235,7 @@ export function SuitePlanPanel({
           brandName,
         });
         const refs = plan.needProduct
-          ? (plan.selectedGoods.length ? plan.selectedGoods : productImgs.slice(0, 3))
+          ? (plan.selectedGoods.length ? plan.selectedGoods : modalProductImages.slice(0, 3))
           : [];
         const made = await submitImage({
           module: modName,
@@ -362,6 +410,27 @@ export function SuitePlanPanel({
         </Section>
       ) : null}
 
+      {mode !== 'fission' ? (
+        <PlanHistorySection
+          records={planHistory}
+          activeId={activePlanId}
+          onOpen={(rec) => {
+            setPlans(rec.plans);
+            setActivePlanId(rec.id);
+            setSavedProductImgs(rec.productImages || []);
+            if (rec.ratio) setRatio(rec.ratio);
+            if (rec.size) setSize(rec.size);
+            setModalOpen(true);
+          }}
+          onDelete={(id) => {
+            if (mode === 'detail_set' || mode === 'material_set') {
+              void deletePlanHistory(id, mode).then(setPlanHistory);
+            }
+            if (activePlanId === id) setActivePlanId(null);
+          }}
+        />
+      ) : null}
+
       <div className="ec-footer-dock">
         {(supportsRatio || supportsSize) ? (
           <div className="ec-seg-params">
@@ -438,12 +507,24 @@ export function SuitePlanPanel({
         <PlanEditorModal
           open={modalOpen}
           title={`编辑方案 · ${titleLabel}`}
-          productImages={productImgs}
+          productImages={modalProductImages}
           plans={plans}
           perPlanCount={1}
           running={running}
-          onChangePlan={(id, patch) => setPlans((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))}
-          onDeletePlan={(id) => setPlans((prev) => prev.filter((p) => p.id !== id))}
+          onChangePlan={(id, patch) => {
+            setPlans((prev) => {
+              const next = prev.map((p) => (p.id === id ? { ...p, ...patch } : p));
+              if (activePlanId) void persistCurrentPlan(activePlanId, next, modalProductImages);
+              return next;
+            });
+          }}
+          onDeletePlan={(id) => {
+            setPlans((prev) => {
+              const next = prev.filter((p) => p.id !== id);
+              if (activePlanId) void persistCurrentPlan(activePlanId, next, modalProductImages);
+              return next;
+            });
+          }}
           onClose={() => setModalOpen(false)}
           onConfirm={runSuitePlans}
         />
