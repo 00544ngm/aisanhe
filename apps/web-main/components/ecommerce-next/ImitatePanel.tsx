@@ -16,7 +16,7 @@
  */
 
 import * as React from 'react';
-import { PARAM_ICON_COUNT, PARAM_ICON_RATIO, PARAM_ICON_RES, Section } from './Panels';
+import { PARAM_ICON_RATIO, PARAM_ICON_RES, Section } from './Panels';
 import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { PlanEditorModal } from './PlanEditorModal';
@@ -108,9 +108,36 @@ const VISION_MODELS = [
 ];
 const DEFAULT_VISION_MODEL = VISION_MODELS[1].value;
 
-/** 一个上传区，样式沿用画布现有的参考图宫格 */
+function FoldField({
+  label,
+  filled,
+  children,
+}: {
+  label: string;
+  filled?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className="ec-fold">
+      <button type="button" className="ec-fold-head" data-open={open ? '1' : '0'} onClick={() => setOpen((v) => !v)}>
+        <span className="ec-fold-head__left">
+          <span>{label}</span>
+          {filled ? <i className="ec-fold-dot" aria-hidden="true" /> : null}
+        </span>
+        <svg className="ec-fold-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open ? <div className="ec-fold-body">{children}</div> : null}
+    </div>
+  );
+}
+
+/** 一个上传区，样式沿用画布现有的参考图凹槽，提示文案放在框正下方（1:1 对齐笑驴） */
 function UploadZone({
   title,
+  required = false,
   hint,
   max,
   images,
@@ -121,6 +148,7 @@ function UploadZone({
   onToggleKeep,
 }: {
   title: string;
+  required?: boolean;
   hint: string;
   max: number;
   images: string[];
@@ -133,17 +161,18 @@ function UploadZone({
   /* 悬浮看大图：鼠标停在缩略图上时，在右侧浮出一张更大的预览 */
   const [hover, setHover] = React.useState<{ src: string; x: number; y: number } | null>(null);
   return (
-    <Section
-      title={title}
-      extra={
+    <section className="generate-control-section">
+      <div className="generate-section-row">
+        <span className="generate-control-label">
+          {required ? <span className="ec-req-star" aria-hidden="true">*</span> : null}
+          {title}
+        </span>
         <span className="generate-reference-meta" style={{ gap: 6 }}>
           {onToggleKeep ? <KeepRefsPill keep={Boolean(keep)} onToggle={onToggleKeep} /> : null}
           {max > 1 ? <span className="generate-reference-multiselect-badge">可多选</span> : null}
           <span className="generate-reference-count">{images.length}/{max}</span>
         </span>
-      }
-    >
-      <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 8 }}>{hint}</div>
+      </div>
       <TiltRefDock
         images={images}
         max={max}
@@ -154,6 +183,7 @@ function UploadZone({
         onHoverImage={(src, r) => setHover({ src, x: r.right + 12, y: r.top })}
         onLeaveImage={() => setHover(null)}
       />
+      <div className="ec-upload-subhint">{hint}</div>
       {hover ? (
         <div
           style={{
@@ -174,7 +204,7 @@ function UploadZone({
           <img src={hover.src} alt="预览" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         </div>
       ) : null}
-    </Section>
+    </section>
   );
 }
 
@@ -211,12 +241,12 @@ export function ImitatePanel({
   useKeepRefs<{ url: string; name: string }>('imitate.mock', mockRefs, setMockRefs, 20, { flagScope: 'imitate', keep: mainKeep.keep });
 
   /* ---- 专属参数 ---- */
-  const [productInfo, setProductInfo] = React.useState('');
+  const [productInfo, setProductInfo] = React.useState('商品名称：\n长宽高(cm)：');
   const [brandName, setBrandName] = React.useState('');
   const [extra, setExtra] = React.useState('');
   const [ratio, setRatio] = React.useState('1:1');
   const [size, setSize] = React.useState('1024x1024');
-  const [count, setCount] = React.useState(1);
+  const count = 1;
   /* 反推模型：默认 Lite（描述丰富 + 更便宜），用户可在「方案」区切换 */
   const [visionModel, setVisionModel] = React.useState(DEFAULT_VISION_MODEL);
 
@@ -465,7 +495,6 @@ export function ImitatePanel({
     setSavedProductImgs(rec.productImages || []);
     if (rec.ratio) setRatio(rec.ratio);
     if (rec.size) setSize(rec.size);
-    if (rec.perPlanCount) setCount(rec.perPlanCount);
     setModalOpen(true);
   };
 
@@ -500,6 +529,7 @@ export function ImitatePanel({
 
       <UploadZone
         title="商品主参考图"
+        required
         hint="1 张商品白底图供 AI 主要参考"
         max={1}
         images={mainRefs}
@@ -511,8 +541,8 @@ export function ImitatePanel({
       />
 
       <UploadZone
-        title="商品辅助图（可选）"
-        hint="其他角度商品图，辅助强化细节理解"
+        title="商品辅助参考图"
+        hint="2–5 张其他角度的商品白底图辅助 AI 强化理解"
         max={5}
         images={assistRefs}
         onAdd={(f) => addTo(f, assistRefs, 5, setAssistRefs)}
@@ -520,9 +550,26 @@ export function ImitatePanel({
         onClear={() => setAssistRefs([])}
       />
 
+      <section className="generate-control-section">
+        <div className="generate-section-row">
+          <span className="generate-control-label">
+            <span className="ec-req-star" aria-hidden="true">*</span>
+            商品基础信息（输入生图更精准）
+          </span>
+        </div>
+        <textarea
+          className="ec-textarea"
+          style={{ minHeight: 64 }}
+          value={productInfo}
+          placeholder={'商品名称：\n长宽高(cm)：'}
+          onChange={(e) => setProductInfo(e.target.value)}
+        />
+      </section>
+
       <UploadZone
         title="模仿套图"
-        hint="1–20 张，传几张就生成几个对应方案"
+        required
+        hint="模仿的整套详情图，至多 20 张"
         max={20}
         images={mockRefs.map((m) => m.url)}
         onAdd={addMock}
@@ -530,46 +577,35 @@ export function ImitatePanel({
         onClear={() => setMockRefs([])}
       />
 
-      <section className="generate-control-section">
-        <label className="ec-label" style={{ marginTop: 0 }}>商品基础信息</label>
-        <textarea
-          className="ec-textarea"
-          style={{ minHeight: 64 }}
-          value={productInfo}
-          placeholder="商品名称、基础功能或用途、大致的长宽高。填了出图更精准"
-          onChange={(e) => setProductInfo(e.target.value)}
-        />
-        <label className="ec-label" style={{ marginTop: 10 }}>品牌名（可选）</label>
-        <input
-          className="ec-input"
-          value={brandName}
-          placeholder="可输入品牌名"
-          onChange={(e) => setBrandName(e.target.value)}
-        />
-        <label className="ec-label" style={{ marginTop: 10 }}>生成要求（可选）</label>
-        <textarea
-          className="ec-textarea"
-          style={{ minHeight: 56 }}
-          value={extra}
-          placeholder="额外要求，例如：全部做成白底图、文案用英文"
-          onChange={(e) => setExtra(e.target.value)}
-        />
+      <section className="generate-control-section" style={{ gap: 0 }}>
+        <FoldField label="生成要求" filled={Boolean(extra.trim())}>
+          <textarea
+            className="ec-textarea"
+            style={{ minHeight: 56 }}
+            value={extra}
+            placeholder="额外要求，例如：全部做成白底图、文案用英文"
+            onChange={(e) => setExtra(e.target.value)}
+          />
+        </FoldField>
+        <FoldField label="品牌名" filled={Boolean(brandName.trim())}>
+          <input
+            className="ec-input"
+            value={brandName}
+            placeholder="可输入品牌名"
+            onChange={(e) => setBrandName(e.target.value)}
+          />
+        </FoldField>
+        <FoldField label="反推模型" filled={visionModel !== DEFAULT_VISION_MODEL}>
+          <Dropdown
+            triggerClassName="mp-trigger"
+            value={visionModel}
+            ariaLabel="反推模型"
+            options={VISION_MODELS}
+            onChange={setVisionModel}
+          />
+        </FoldField>
+        {message ? <div className="ec-card-hint" style={{ color: 'var(--text-primary)', marginTop: 6 }}>{message}</div> : null}
       </section>
-
-      <Section title="反推模型">
-        <Dropdown
-          triggerClassName="mp-trigger"
-          value={visionModel}
-          ariaLabel="反推模型"
-          options={VISION_MODELS}
-          onChange={setVisionModel}
-        />
-        <div className="ec-card-hint" style={{ marginTop: 6 }}>
-          已传 {mockRefs.length} 张模仿套图 → 免费生成 {mockRefs.length || 1} 条方案 · 预计出图{' '}
-          {Math.max(1, mockRefs.length || 1) * Math.max(1, count)} 张
-        </div>
-        {message ? <div className="ec-card-hint" style={{ color: 'var(--text-primary)' }}>{message}</div> : null}
-      </Section>
 
       <PlanHistorySection
         records={planHistory}
@@ -579,42 +615,34 @@ export function ImitatePanel({
       />
 
       <div className="ec-footer-dock">
-        <div className="ec-seg-params">
-          <Dropdown
-            triggerClassName="ec-seg-cell"
-            icon={PARAM_ICON_COUNT}
-            triggerLabel={String(count)}
-            hideChevron
-            value={String(count)}
-            ariaLabel="每个方案出图张数"
-            options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ value: String(n), label: `${n} 张/方案` }))}
-            onChange={(v) => setCount(Number(v))}
-          />
-          {supportsRatio ? (
-            <Dropdown
-              triggerClassName="ec-seg-cell"
-              icon={PARAM_ICON_RATIO}
-              triggerLabel={ratio}
-              hideChevron
-              value={ratio}
-              ariaLabel="图片比例"
-              options={allowedRatios.map((r) => ({ value: r, label: r }))}
-              onChange={setRatio}
-            />
-          ) : null}
-          {supportsSize ? (
-            <Dropdown
-              triggerClassName="ec-seg-cell"
-              icon={PARAM_ICON_RES}
-              triggerLabel={size === '2048x2048' ? '2K' : size === '1440x1440' ? '1.5K' : '1K'}
-              hideChevron
-              value={size}
-              ariaLabel="图片清晰度"
-              options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
-              onChange={setSize}
-            />
-          ) : null}
-        </div>
+        {supportsRatio || supportsSize ? (
+          <div className="ec-seg-params">
+            {supportsRatio ? (
+              <Dropdown
+                triggerClassName="ec-seg-cell"
+                icon={PARAM_ICON_RATIO}
+                triggerLabel={ratio}
+                hideChevron
+                value={ratio}
+                ariaLabel="图片比例"
+                options={allowedRatios.map((r) => ({ value: r, label: r }))}
+                onChange={setRatio}
+              />
+            ) : null}
+            {supportsSize ? (
+              <Dropdown
+                triggerClassName="ec-seg-cell"
+                icon={PARAM_ICON_RES}
+                triggerLabel={size === '2048x2048' ? '2K' : size === '1440x1440' ? '1.5K' : '1K'}
+                hideChevron
+                value={size}
+                ariaLabel="图片清晰度"
+                options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
+                onChange={setSize}
+              />
+            ) : null}
+          </div>
+        ) : null}
         <button
           type="button"
           className="generate-submit-button"

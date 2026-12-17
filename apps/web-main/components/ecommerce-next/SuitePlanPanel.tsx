@@ -62,6 +62,32 @@ async function shrinkForVision(dataUrl: string, maxEdge = 1024, quality = 0.8): 
   }
 }
 
+function FoldField({
+  label,
+  filled,
+  children,
+}: {
+  label: string;
+  filled?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className="ec-fold">
+      <button type="button" className="ec-fold-head" data-open={open ? '1' : '0'} onClick={() => setOpen((v) => !v)}>
+        <span className="ec-fold-head__left">
+          <span>{label}</span>
+          {filled ? <i className="ec-fold-dot" aria-hidden="true" /> : null}
+        </span>
+        <svg className="ec-fold-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open ? <div className="ec-fold-body">{children}</div> : null}
+    </div>
+  );
+}
+
 export function SuitePlanPanel({
   mode,
   model,
@@ -85,9 +111,12 @@ export function SuitePlanPanel({
   onGenerated: (urls: string[], prompt?: string) => void;
   notify: (msg: string) => void;
 }) {
-  const [productImgs, setProductImgs] = React.useState<string[]>([]);
-  const suiteKeep = useKeepRefs<string>(`suite.${mode}`, productImgs, setProductImgs, mode === 'fission' ? 4 : 6);
-  const [productInfo, setProductInfo] = React.useState('');
+  const [mainImgs, setMainImgs] = React.useState<string[]>([]);
+  const [assistImgs, setAssistImgs] = React.useState<string[]>([]);
+  const suiteKeep = useKeepRefs<string>(`suite.${mode}.main`, mainImgs, setMainImgs, 1, { flagScope: `suite.${mode}` });
+  useKeepRefs<string>(`suite.${mode}.assist`, assistImgs, setAssistImgs, 5, { flagScope: `suite.${mode}`, keep: suiteKeep.keep });
+  const productImgs = React.useMemo(() => [...mainImgs, ...assistImgs], [mainImgs, assistImgs]);
+  const [productInfo, setProductInfo] = React.useState('商品名称：\n长宽高(cm)：');
   const [nation, setNation] = React.useState('中国');
   const [platform, setPlatform] = React.useState('淘宝/天猫');
   const [brandName, setBrandName] = React.useState('');
@@ -147,13 +176,17 @@ export function SuitePlanPanel({
     [mode, productInfo, brandName, ratio, size],
   );
 
-  const addImages = async (files: FileList | null) => {
+  const addTo = async (
+    files: FileList | null,
+    current: string[],
+    max: number,
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+  ) => {
     if (!files?.length) return;
-    const max = mode === 'fission' ? 4 : 6;
-    const picked = Array.from(files).slice(0, Math.max(0, max - productImgs.length));
+    const picked = Array.from(files).slice(0, Math.max(0, max - current.length));
     if (!picked.length) return;
     const encoded = await Promise.all(picked.map((f) => fileToDataUrl(f)));
-    setProductImgs((prev) => [...prev, ...encoded].slice(0, max));
+    setter((prev) => [...prev, ...encoded].slice(0, max));
   };
 
   const args = Array.isArray(modelArgs) && modelArgs.length ? modelArgs : null;
@@ -322,39 +355,60 @@ export function SuitePlanPanel({
         />
       </Section>
 
-      <Section
-        title="商品原图"
-        extra={
+      <section className="generate-control-section">
+        <div className="generate-section-row">
+          <span className="generate-control-label">
+            <span className="ec-req-star" aria-hidden="true">*</span>
+            商品主参考图
+          </span>
           <span className="generate-reference-meta" style={{ gap: 6 }}>
             <KeepRefsPill keep={suiteKeep.keep} onToggle={suiteKeep.toggle} />
-            <span className="generate-reference-multiselect-badge">可多选</span>
-            <span className="generate-reference-count">{productImgs.length}/{mode === 'fission' ? 4 : 6}</span>
+            <span className="generate-reference-count">{mainImgs.length}/1</span>
           </span>
-        }
-      >
-        <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 8 }}>
-          {mode === 'fission'
-            ? '上传商品白底图或实拍图，系统将锁死商品主体、自动裂变多场景画面。'
-            : '上传 1 张主白底图 + 多角度辅助图，AI 将自动规划整套统一风格方案。'}
         </div>
         <TiltRefDock
-          images={productImgs}
-          max={mode === 'fission' ? 4 : 6}
+          images={mainImgs}
+          max={1}
           enablePaste
-          altPrefix="商品原图"
-          onAdd={(f) => void addImages(f)}
-          onRemove={(i) => setProductImgs((prev) => prev.filter((_, k) => k !== i))}
-          onClear={() => setProductImgs([])}
+          altPrefix="商品主参考图"
+          onAdd={(f) => void addTo(f, mainImgs, 1, setMainImgs)}
+          onRemove={(i) => setMainImgs((prev) => prev.filter((_, k) => k !== i))}
+          onClear={() => setMainImgs([])}
         />
-      </Section>
+        <div className="ec-upload-subhint">1 张商品白底图供 AI 主要参考</div>
+      </section>
 
-      <Section title="商品信息">
-        <label className="ec-label">商品基础信息</label>
+      <section className="generate-control-section">
+        <div className="generate-section-row">
+          <span className="generate-control-label">商品辅助参考图</span>
+          <span className="generate-reference-meta" style={{ gap: 6 }}>
+            <span className="generate-reference-multiselect-badge">可多选</span>
+            <span className="generate-reference-count">{assistImgs.length}/5</span>
+          </span>
+        </div>
+        <TiltRefDock
+          images={assistImgs}
+          max={5}
+          altPrefix="商品辅助参考图"
+          onAdd={(f) => void addTo(f, assistImgs, 5, setAssistImgs)}
+          onRemove={(i) => setAssistImgs((prev) => prev.filter((_, k) => k !== i))}
+          onClear={() => setAssistImgs([])}
+        />
+        <div className="ec-upload-subhint">2–5 张其他角度的商品白底图辅助 AI 强化理解</div>
+      </section>
+
+      <section className="generate-control-section">
+        <div className="generate-section-row">
+          <span className="generate-control-label">
+            <span className="ec-req-star" aria-hidden="true">*</span>
+            商品基础信息（输入生图更精准）
+          </span>
+        </div>
         <textarea
           className="ec-textarea"
-          style={{ minHeight: 60 }}
+          style={{ minHeight: 62 }}
           value={productInfo}
-          placeholder="商品名称、核心卖点、材质与大致尺寸（填得越准，策划越贴合）"
+          placeholder={'商品名称：\n长宽高(cm)：'}
           onChange={(e) => setProductInfo(e.target.value)}
         />
         {mode === 'detail_set' ? (
@@ -374,41 +428,55 @@ export function SuitePlanPanel({
             <label className="ec-label" style={{ marginTop: 8 }}>裂变场景列表（每行 1 个场景）</label>
             <textarea
               className="ec-textarea"
-              style={{ minHeight: 78 }}
+              style={{ minHeight: 76 }}
               value={fissionScenes}
               placeholder="每行写一个想裂变的场景，例如：&#10;温馨客厅木质桌面&#10;现代极简卧室床头&#10;户外露营野餐布上"
               onChange={(e) => setFissionScenes(e.target.value)}
             />
-            <label className="ec-label" style={{ marginTop: 8 }}>目标人群（可选）</label>
+          </>
+        ) : null}
+      </section>
+
+      <section className="generate-control-section" style={{ gap: 0 }}>
+        {mode === 'fission' ? (
+          <FoldField label="目标人群" filled={Boolean(fissionAudience.trim())}>
             <input
               className="ec-input"
               value={fissionAudience}
-              placeholder="如：25-35岁都市白领 / 宝妈家庭用户"
+              placeholder="如：25–35 岁都市白领 / 宝妈家庭用户"
               onChange={(e) => setFissionAudience(e.target.value)}
             />
-          </>
+          </FoldField>
         ) : null}
-        <label className="ec-label" style={{ marginTop: 8 }}>品牌名（可选）</label>
-        <input
-          className="ec-input"
-          value={brandName}
-          placeholder="填写后自动在负空间加入协调品牌角标"
-          onChange={(e) => setBrandName(e.target.value)}
-        />
-        <label className="ec-label" style={{ marginTop: 8 }}>补充要求（可选）</label>
-        <input
-          className="ec-input"
-          value={extra}
-          placeholder="如：整体暖色调、文案用英文、不要人物"
-          onChange={(e) => setExtra(e.target.value)}
-        />
-      </Section>
-
-      {mode !== 'fission' ? (
-        <Section title="策划模型">
-          <Dropdown value={visionModel} options={VISION_MODELS} onChange={setVisionModel} />
-        </Section>
-      ) : null}
+        <FoldField label="生成要求" filled={Boolean(extra.trim())}>
+          <textarea
+            className="ec-textarea"
+            style={{ minHeight: 54 }}
+            value={extra}
+            placeholder="如：整体暖色调、文案用英文、不要人物"
+            onChange={(e) => setExtra(e.target.value)}
+          />
+        </FoldField>
+        <FoldField label="品牌名" filled={Boolean(brandName.trim())}>
+          <input
+            className="ec-input"
+            value={brandName}
+            placeholder="填写后自动在负空间加入协调品牌角标"
+            onChange={(e) => setBrandName(e.target.value)}
+          />
+        </FoldField>
+        {mode !== 'fission' ? (
+          <FoldField label="策划模型" filled={visionModel !== VISION_MODELS[0].value}>
+            <Dropdown
+              triggerClassName="mp-trigger"
+              value={visionModel}
+              ariaLabel="策划模型"
+              options={VISION_MODELS}
+              onChange={setVisionModel}
+            />
+          </FoldField>
+        ) : null}
+      </section>
 
       {mode !== 'fission' ? (
         <PlanHistorySection
