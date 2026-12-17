@@ -2615,3 +2615,16 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
   opacity: 0.45 !important;
   cursor: wait !important;
 }
+
+/* 「单次 | ∞ 无限」分段条：仅升级「单次」选中态为暗玫红柔光高级高亮，「∞ 无限」彩色态保持原样 */
+.rapid-seg > button:not(.rapid-seg-inf)[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 15%, var(--bg-elevated, var(--bg-card))) !important;
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-pink, #ff58ae) 50%, transparent), 0 0 12px color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, transparent) !important;
+}
+html[data-theme='light'] .rapid-seg > button:not(.rapid-seg-inf)[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 12%, #ffffff) !important;
+  color: #be185d !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-pink, #ff58ae) 40%, transparent), 0 1px 3px rgba(0, 0, 0, .05) !important;
+}
