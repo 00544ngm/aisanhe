@@ -178,6 +178,13 @@ export function ReferenceUploads() {
         return;
       }
       const r = dock.getBoundingClientRect();
+      const dockWidth = Math.max(200, Math.round(r.width));
+      const allInputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+      const canAdd = entries.length < allInputs.length;
+      const thumbsW = entries.length * 48 + Math.max(0, entries.length - 1) * 8 + 4;
+      const actionsNormalW = canAdd ? 119 : 63;
+      const isCompact = 16 + thumbsW + actionsNormalW > dockWidth;
+
       if (!activePopover) {
         activePopover = document.createElement('div');
         activePopover.className = 'wp-tilt-popover';
@@ -186,11 +193,57 @@ export function ReferenceUploads() {
         document.body.appendChild(activePopover);
       }
       activePopoverGrid = grid;
-      activePopover.style.left = `${Math.max(8, Math.round(r.left - 6))}px`;
+      activePopover.dataset.compact = isCompact ? '1' : '0';
+      activePopover.style.left = `${Math.max(8, Math.round(r.left))}px`;
       activePopover.style.top = `${Math.round(r.top + r.height / 2)}px`;
+      activePopover.style.maxWidth = `${dockWidth}px`;
+      activePopover.style.width = isCompact ? `${dockWidth}px` : '';
       while (activePopover.firstChild) activePopover.removeChild(activePopover.firstChild);
 
-      const allInputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
+      const leftNav = document.createElement('button');
+      leftNav.type = 'button';
+      leftNav.className = 'wp-tilt-pop-nav';
+      leftNav.title = '向左滑动';
+      leftNav.setAttribute('aria-label', '向左滑动');
+      leftNav.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>';
+      leftNav.style.display = 'none';
+
+      const rightNav = document.createElement('button');
+      rightNav.type = 'button';
+      rightNav.className = 'wp-tilt-pop-nav';
+      rightNav.title = '向右滑动';
+      rightNav.setAttribute('aria-label', '向右滑动');
+      rightNav.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>';
+      rightNav.style.display = 'none';
+
+      const track = document.createElement('div');
+      track.className = 'wp-tilt-pop-track';
+
+      const syncNav = () => {
+        leftNav.style.display = track.scrollLeft > 2 ? '' : 'none';
+        rightNav.style.display = track.scrollLeft + track.clientWidth < track.scrollWidth - 2 ? '' : 'none';
+      };
+
+      leftNav.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        track.scrollBy({ left: -140, behavior: 'smooth' });
+      });
+      rightNav.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        track.scrollBy({ left: 140, behavior: 'smooth' });
+      });
+      track.addEventListener('scroll', syncNav);
+      track.addEventListener('wheel', (e) => {
+        if (track.scrollWidth <= track.clientWidth) return;
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          track.scrollLeft += e.deltaY;
+          syncNav();
+        }
+      }, { passive: false });
+
       for (const entry of entries) {
         const item = document.createElement('div');
         item.className = 'wp-tilt-pop-thumb';
@@ -226,10 +279,13 @@ export function ReferenceUploads() {
           else closePopover();
         });
         item.appendChild(x);
-        activePopover.appendChild(item);
+        track.appendChild(item);
       }
 
-      if (entries.length < allInputs.length) {
+      const actions = document.createElement('div');
+      actions.className = 'wp-tilt-pop-actions';
+
+      if (canAdd) {
         const addBtn = document.createElement('button');
         addBtn.type = 'button';
         addBtn.className = 'wp-tilt-pop-btn';
@@ -241,7 +297,7 @@ export function ReferenceUploads() {
           e.stopPropagation();
           triggerGridUpload(grid);
         });
-        activePopover.appendChild(addBtn);
+        actions.appendChild(addBtn);
       }
 
       const clrBtn = document.createElement('button');
@@ -255,7 +311,13 @@ export function ReferenceUploads() {
         e.stopPropagation();
         clearGrid(grid);
       });
-      activePopover.appendChild(clrBtn);
+      actions.appendChild(clrBtn);
+
+      activePopover.appendChild(leftNav);
+      activePopover.appendChild(track);
+      activePopover.appendChild(rightNav);
+      activePopover.appendChild(actions);
+      window.requestAnimationFrame(syncNav);
     };
 
     const KEEP_REFS_KEY = 'wangpai.keepRefs.generate';

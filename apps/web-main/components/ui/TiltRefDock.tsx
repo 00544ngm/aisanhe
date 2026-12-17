@@ -48,10 +48,18 @@ export function TiltRefDock({
   const onAddRef = React.useRef(onAdd);
   onAddRef.current = onAdd;
   const [open, setOpen] = React.useState(false);
-  const [pos, setPos] = React.useState<{ left: number; top: number } | null>(null);
+  const [pos, setPos] = React.useState<{ left: number; top: number; width: number } | null>(null);
   const [dragging, setDragging] = React.useState(false);
   const [preview, setPreview] = React.useState<{ src: string; left: number; top: number } | null>(null);
   const [scrollState, setScrollState] = React.useState({ left: false, right: false });
+
+  const canAdd = images.length < max;
+  const isCompact = React.useMemo(() => {
+    if (!pos) return false;
+    const thumbsW = images.length * 48 + Math.max(0, images.length - 1) * 8 + 4;
+    const actionsNormalW = canAdd ? 119 : 63;
+    return 16 + thumbsW + actionsNormalW > pos.width;
+  }, [pos, images.length, canAdd]);
 
   const syncScrollState = React.useCallback(() => {
     const el = trackRef.current;
@@ -65,7 +73,7 @@ export function TiltRefDock({
     if (!open) return;
     const id = window.requestAnimationFrame(syncScrollState);
     return () => window.cancelAnimationFrame(id);
-  }, [open, images.length, syncScrollState]);
+  }, [open, images.length, isCompact, syncScrollState]);
 
   const showPreview = (src: string, rect: DOMRect) => {
     if (onHoverImage) {
@@ -110,7 +118,11 @@ export function TiltRefDock({
     cancelClose();
     if (!images.length || !dockRef.current) return;
     const r = dockRef.current.getBoundingClientRect();
-    setPos({ left: Math.max(8, Math.round(r.left - 6)), top: Math.round(r.top + r.height / 2) });
+    setPos({
+      left: Math.max(8, Math.round(r.left)),
+      top: Math.round(r.top + r.height / 2),
+      width: Math.max(200, Math.round(r.width)),
+    });
     setOpen(true);
   };
 
@@ -207,7 +219,13 @@ export function TiltRefDock({
         ? createPortal(
             <div
               className="wp-tilt-popover"
-              style={{ left: pos.left, top: pos.top }}
+              data-compact={isCompact ? '1' : '0'}
+              style={{
+                left: pos.left,
+                top: pos.top,
+                maxWidth: pos.width,
+                width: isCompact ? pos.width : undefined,
+              }}
               onMouseEnter={cancelClose}
               onMouseLeave={scheduleClose}
               onDragOver={(e) => {
@@ -229,10 +247,10 @@ export function TiltRefDock({
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    trackRef.current?.scrollBy({ left: -220, behavior: 'smooth' });
+                    trackRef.current?.scrollBy({ left: -140, behavior: 'smooth' });
                   }}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="m15 18-6-6 6-6" />
                   </svg>
                 </button>
@@ -287,10 +305,10 @@ export function TiltRefDock({
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    trackRef.current?.scrollBy({ left: 220, behavior: 'smooth' });
+                    trackRef.current?.scrollBy({ left: 140, behavior: 'smooth' });
                   }}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="m9 18 6-6-6-6" />
                   </svg>
                 </button>
