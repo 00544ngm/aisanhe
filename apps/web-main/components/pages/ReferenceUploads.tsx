@@ -442,10 +442,11 @@ export function ReferenceUploads() {
 
             const dockW = Math.max(200, Math.round(dock.clientWidth || dock.getBoundingClientRect().width || 260));
             const allInputs = Array.from(grid.querySelectorAll<HTMLInputElement>('input[type="file"]'));
-            const canAdd = entries.length < allInputs.length;
+            const maxSlots = allInputs.length;
+            const canAdd = entries.length < maxSlots;
             const thumbsW = entries.length * 46 + Math.max(0, entries.length - 1) * 6 + 4;
             const actionsNormalW = canAdd ? 106 : 54;
-            const isFull = entries.length > 0 && 14 + thumbsW + actionsNormalW > dockW;
+            const isFull = entries.length > 0 && ((maxSlots >= 3 && entries.length >= maxSlots) || 14 + thumbsW + actionsNormalW > dockW);
 
             if (!isFull) {
               dock.dataset.inline = '0';

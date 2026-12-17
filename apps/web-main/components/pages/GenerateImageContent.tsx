@@ -145,7 +145,7 @@ export function GenerateImageContent({ counts }: { counts?: ToolbarCounts } = {}
                 <span className="generate-control-label">参考图片</span>
                 <span className="generate-reference-meta">
                   <span className="generate-reference-multiselect-badge" title="一次可选择多张图片，自动填满空位" style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, whiteSpace: "nowrap", borderRadius: "999px", padding: "2px 6px", background: "color-mix(in srgb, var(--accent-pink) 12%, transparent)", color: "var(--accent-pink)", fontSize: "9px", fontWeight: 750, letterSpacing: "0.02em" }}>可多选</span>
-                  <span className="generate-reference-count">0/4</span>
+                  <span className="generate-reference-count">0/8</span>
                 </span>
               </div>
               <div className="generate-reference-grid">
@@ -196,6 +196,54 @@ export function GenerateImageContent({ counts }: { counts?: ToolbarCounts } = {}
                     </label>
                   </div>
                   <span className="generate-reference-media-num" aria-hidden="true">图片 4</span>
+                </div>
+                <div className="generate-reference-slot">
+                  <div data-ref-slot-kind="image_url_5" className="generate-reference-tile">
+                    <label>
+                      <input accept="image/png,image/jpeg,image/webp" multiple aria-label="图片 5" type="file" />
+                      <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-plus" aria-hidden="true">
+                        <path d="M5 12h14"></path>
+                        <path d="M12 5v14"></path>
+                      </svg>
+                    </label>
+                  </div>
+                  <span className="generate-reference-media-num" aria-hidden="true">图片 5</span>
+                </div>
+                <div className="generate-reference-slot">
+                  <div data-ref-slot-kind="image_url_6" className="generate-reference-tile">
+                    <label>
+                      <input accept="image/png,image/jpeg,image/webp" multiple aria-label="图片 6" type="file" />
+                      <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-plus" aria-hidden="true">
+                        <path d="M5 12h14"></path>
+                        <path d="M12 5v14"></path>
+                      </svg>
+                    </label>
+                  </div>
+                  <span className="generate-reference-media-num" aria-hidden="true">图片 6</span>
+                </div>
+                <div className="generate-reference-slot">
+                  <div data-ref-slot-kind="image_url_7" className="generate-reference-tile">
+                    <label>
+                      <input accept="image/png,image/jpeg,image/webp" multiple aria-label="图片 7" type="file" />
+                      <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-plus" aria-hidden="true">
+                        <path d="M5 12h14"></path>
+                        <path d="M12 5v14"></path>
+                      </svg>
+                    </label>
+                  </div>
+                  <span className="generate-reference-media-num" aria-hidden="true">图片 7</span>
+                </div>
+                <div className="generate-reference-slot">
+                  <div data-ref-slot-kind="image_url_8" className="generate-reference-tile">
+                    <label>
+                      <input accept="image/png,image/jpeg,image/webp" multiple aria-label="图片 8" type="file" />
+                      <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-plus" aria-hidden="true">
+                        <path d="M5 12h14"></path>
+                        <path d="M12 5v14"></path>
+                      </svg>
+                    </label>
+                  </div>
+                  <span className="generate-reference-media-num" aria-hidden="true">图片 8</span>
                 </div>
               </div>
             </section>

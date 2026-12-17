@@ -70,13 +70,14 @@ export function TiltRefDock({
   }, []);
 
   const canAdd = images.length < max;
-  // 图多到铺满框时，直接常驻顶满固定在框里（不再收缩）；图少未铺满时，保持倾斜卡片 + 悬停紧凑展开
+  // 图多到铺满框，或达到多图上限（≥3 且打满）时，直接常驻顶满固定在框里（不再收缩）
   const isFull = React.useMemo(() => {
     if (!images.length) return false;
+    if (max >= 3 && images.length >= max) return true;
     const thumbsW = images.length * 46 + Math.max(0, images.length - 1) * 6 + 4;
     const actionsNormalW = canAdd ? 106 : 54;
     return 14 + thumbsW + actionsNormalW > dockWidth;
-  }, [dockWidth, images.length, canAdd]);
+  }, [dockWidth, images.length, max, canAdd]);
 
   const syncScrollState = React.useCallback(() => {
     const el = trackRef.current;
