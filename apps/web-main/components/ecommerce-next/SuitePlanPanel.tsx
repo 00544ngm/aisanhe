@@ -108,7 +108,7 @@ export function SuitePlanPanel({
   onModel: (m: string) => void;
   onPending?: (info: { id: string; name: string }) => void;
   onPendingDone?: (id: string) => void;
-  onGenerated: (urls: string[], prompt?: string) => void;
+  onGenerated: (urls: string[], prompt?: string, sourceRefs?: string[]) => void;
   notify: (msg: string) => void;
 }) {
   const [mainImgs, setMainImgs] = React.useState<string[]>([]);
@@ -280,7 +280,7 @@ export function SuitePlanPanel({
             references: refs,
           });
           const urls = made.map((m) => m.url).filter(Boolean);
-          if (urls.length) onGenerated(urls, finalPrompt);
+          if (urls.length) onGenerated(urls, finalPrompt, refs.length ? refs : modalProductImages.slice(0, 3));
         } catch (e) {
           notify(`「${plan.type}」出图失败：${e instanceof Error ? e.message : String(e)}`);
         } finally {
@@ -330,7 +330,7 @@ export function SuitePlanPanel({
             references: productImgs.slice(0, 3),
           });
           const urls = made.map((m) => m.url).filter(Boolean);
-          if (urls.length) onGenerated(urls, prompt);
+          if (urls.length) onGenerated(urls, prompt, productImgs.slice(0, 3));
         } catch (e) {
           notify(`「${scene}」裂变失败：${e instanceof Error ? e.message : String(e)}`);
         } finally {

@@ -92,7 +92,12 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
     setCopiedPrompt(false);
   }, [openTile]);
 
+  const [detailMode, setDetailMode] = React.useState<'prompt' | 'compare'>('prompt');
+  const [compareIdx, setCompareIdx] = React.useState(0);
+
   React.useEffect(() => {
+    setDetailMode('prompt');
+    setCompareIdx(0);
     if (!openTile) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpenTile(null);
@@ -693,8 +698,15 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
         </div>
       ) : null}
 
-      {/* 点图看大图：与全站统一的原生双栏详情弹窗（.explore-detail-*） */}
-      {openTile ? (
+      {/* 点图看大图：与全站统一的原生双栏详情弹窗（支持「提示词 / 1:1 原图对比」一键切换） */}
+      {openTile ? (() => {
+        const compareRefs = openTile.kind !== 'video' && Array.isArray(openTile.sourceRefs)
+          ? openTile.sourceRefs.filter(Boolean)
+          : [];
+        const canCompare = compareRefs.length > 0;
+        const isCompare = canCompare && detailMode === 'compare';
+        const activeRef = compareRefs[Math.min(compareIdx, Math.max(0, compareRefs.length - 1))] || '';
+        return (
         <div
           role="dialog"
           aria-modal="true"
@@ -705,7 +717,34 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
             if (e.target === e.currentTarget) setOpenTile(null);
           }}
         >
-          <div className="explore-detail-shell" style={{ opacity: 1, transform: 'none', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+          <div
+            className="explore-detail-shell"
+            data-compare={isCompare ? '1' : '0'}
+            style={{ opacity: 1, transform: 'none', position: 'relative' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {canCompare ? (
+              <div className="wp-detail-mode-switch" role="tablist" aria-label="详情视图切换">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isCompare}
+                  data-active={!isCompare ? '1' : '0'}
+                  onClick={() => setDetailMode('prompt')}
+                >
+                  提示词
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isCompare}
+                  data-active={isCompare ? '1' : '0'}
+                  onClick={() => setDetailMode('compare')}
+                >
+                  原图对比
+                </button>
+              </div>
+            ) : null}
             <button
               type="button"
               className="explore-detail-close"
@@ -727,6 +766,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 setPreviewZoom((z) => Math.max(0.5, Math.min(2.5, Number((z + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2)))));
               }}
             >
+              {isCompare ? <span className="wp-compare-badge">生成图</span> : null}
               <div className="explore-detail-media-frame" style={{ overflow: 'hidden' }}>
                 {openTile.kind === 'video' ? (
                   <video className="explore-detail-media" src={openTile.url} controls autoPlay loop playsInline />
@@ -794,6 +834,49 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
               ) : null}
             </section>
 
+            {isCompare ? (
+              <section
+                className="explore-detail-stage wp-compare-stage"
+                style={{ position: 'relative' }}
+                onWheel={(e) => {
+                  e.preventDefault();
+                  setPreviewZoom((z) => Math.max(0.5, Math.min(2.5, Number((z + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2)))));
+                }}
+              >
+                <span className="wp-compare-badge">
+                  {compareRefs.length > 1 ? `参考原图 ${compareIdx + 1}/${compareRefs.length}` : '参考原图'}
+                </span>
+                <div className="explore-detail-media-frame" style={{ overflow: 'hidden' }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="explore-detail-media"
+                    src={activeRef}
+                    alt="参考原图"
+                    style={{
+                      transform: `scale(${previewZoom})`,
+                      transition: 'transform .14s ease',
+                    }}
+                  />
+                </div>
+                {compareRefs.length > 1 ? (
+                  <div className="wp-compare-thumbs">
+                    {compareRefs.map((refUrl, idx) => (
+                      <button
+                        key={`${idx}-${refUrl.slice(-14)}`}
+                        type="button"
+                        className="wp-compare-thumb"
+                        data-active={idx === compareIdx ? '1' : '0'}
+                        onClick={() => setCompareIdx(idx)}
+                        title={`切换参考图 ${idx + 1}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={refUrl} alt={`参考图 ${idx + 1}`} />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </section>
+            ) : (
             <aside className="explore-detail-panel">
               <div className="explore-detail-author">
                 <div className="explore-detail-avatar">
@@ -909,9 +992,11 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 ) : null}
               </div>
             </aside>
+            )}
           </div>
         </div>
-      ) : null}
+        );
+      })() : null}
     </section>
   );
 }

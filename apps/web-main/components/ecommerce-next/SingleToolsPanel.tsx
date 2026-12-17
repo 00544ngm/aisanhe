@@ -65,7 +65,7 @@ export function SingleToolsPanel({
   ratioOptions?: string[];
   onModel: (id: string) => void;
   notify: (msg: string) => void;
-  onGenerated: (urls: string[], prompt: string) => void;
+  onGenerated: (urls: string[], prompt: string, sourceRefs?: string[]) => void;
   onPending?: (info: { id: string; name: string }) => void;
   onPendingDone?: (id: string) => void;
 }) {
@@ -152,7 +152,7 @@ export function SingleToolsPanel({
         references: sendRefs,
       });
       const urls = res.map((x) => x.url).filter(Boolean);
-      onGenerated(urls, promptText);
+      onGenerated(urls, promptText, sendRefs);
       notify(`${meta.label}已完成（${urls.length} 张）`);
     } catch (e) {
       notify(`${meta.label}失败：${e instanceof Error ? e.message : String(e)}`);

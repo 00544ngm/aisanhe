@@ -931,7 +931,9 @@ export default function EcommerceWorkspace() {
               }),
             );
           }
-          setTiles((prev) => [...made, ...prev.filter((t) => t.id !== pending.id)]);
+          const tileRefs = tab === 'batch' ? (refs[i] ? [refs[i]] : []) : refs;
+          const withRefs = made.map((m) => (tileRefs.length ? { ...m, sourceRefs: tileRefs } : m));
+          setTiles((prev) => [...withRefs, ...prev.filter((t) => t.id !== pending.id)]);
           if (made.length) madeAny = true;
         } catch (e) {
           const msg = e instanceof Error ? e.message : '生成失败';
@@ -1041,6 +1043,7 @@ export default function EcommerceWorkspace() {
     await runWithLimit(
       pendings.map((pending, i) => async () => {
         try {
+          const pairRefs = [comboA[i % comboA.length], comboB[i % comboB.length]].filter(Boolean);
           const results = await submitImage({
             module: 'combo',
             model,
@@ -1051,10 +1054,10 @@ export default function EcommerceWorkspace() {
             quality,
             /* A 在前、B 在后，和提示词里的「主品 A / 辅品 B」顺序对应；
                以前这里只传了 comboA，B 根本没进上游。 */
-            references: [comboA[i % comboA.length], comboB[i % comboB.length]].filter(Boolean),
+            references: pairRefs,
             signal: controller.signal,
           });
-          setTiles((prev) => [...results.map((r) => ({ ...r, kind: 'image' as const })), ...prev.filter((t) => t.id !== pending.id)]);
+          setTiles((prev) => [...results.map((r) => ({ ...r, kind: 'image' as const, sourceRefs: pairRefs })), ...prev.filter((t) => t.id !== pending.id)]);
         } catch (e) {
           const msg = e instanceof Error ? e.message : '生成失败';
           setError(msg);
@@ -1115,7 +1118,7 @@ export default function EcommerceWorkspace() {
         references: anchorRef ? [srcUrl, anchorRef] : [srcUrl],
         signal: controller.signal,
       });
-      const made = results.map((r) => ({ ...r, kind: 'image' as const }));
+      const made = results.map((r) => ({ ...r, kind: 'image' as const, sourceRefs: [srcUrl] }));
       setTiles((prev) => [...made, ...prev.filter((t) => t.id !== pending.id)]);
       return made[0]?.url || '';
     };
@@ -1265,9 +1268,9 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
-              onGenerated={(urls, p) => {
+              onGenerated={(urls, p, sourceRefs) => {
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image' })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs })),
                   ...prev,
                 ]);
               }}
@@ -1289,9 +1292,9 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
-              onGenerated={(urls, p) => {
+              onGenerated={(urls, p, sourceRefs) => {
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image' })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs })),
                   ...prev,
                 ]);
               }}
@@ -1313,9 +1316,9 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
-              onGenerated={(urls, p) => {
+              onGenerated={(urls, p, sourceRefs) => {
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image' })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs })),
                   ...prev,
                 ]);
               }}

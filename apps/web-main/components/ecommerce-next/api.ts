@@ -30,6 +30,8 @@ export type GenImage = {
   status?: 'pending' | 'done' | 'failed';
   error?: string;
   kind?: 'image' | 'video';
+  /** 生成该图时使用的原图/参考图（用于大图弹窗 1:1 等宽原图对比） */
+  sourceRefs?: string[];
 };
 
 export type VideoTask = {
