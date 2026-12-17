@@ -32,6 +32,7 @@ import { CutoutModal } from './CutoutModal';
 import { FeedbackModal } from './FeedbackModal';
 import { compositeCutoutOnBackground, extractForegroundCutout } from './psdExport';
 import { ImitatePanel } from './ImitatePanel';
+import { SuitePlanPanel } from './SuitePlanPanel';
 import { LocalEditSelector } from './LocalEditSelector';
 import {
   compositeRegion,
@@ -76,6 +77,9 @@ const TABS: TabDef[] = [
   { key: 'edit', label: '局部修改', module: 'edit', hint: '在画布标记要改的区域，再用提示词描述', icon: PenLine },
   { key: 'optimize', label: '主图优化', module: 'image_optimization', hint: '电商主图提质：更干净、更像商品图', icon: Sparkles },
   { key: 'imitate', label: '模仿套图', module: 'image_imitation', hint: '按参考图的构图与风格生成一组套图', icon: Copy },
+  { key: 'detail_set', label: '详情套图', module: 'detailed_set_pictures', hint: '免费规划 5 屏完整详情页并批量出图', icon: LayoutGrid },
+  { key: 'material_set', label: '素材套图', module: 'commerce_pictures', hint: '免费规划 7 张全套电商素材并批量出图', icon: Boxes },
+  { key: 'fission', label: '场景裂变', module: 'fission_set_pictures', hint: '保主体一键裂变多场景与多人群画面', icon: Sparkles },
   { key: 'marketing', label: '营销单图', module: 'marketing_single', hint: '带卖点文案的营销图', icon: Megaphone },
   { key: 'reverse', label: '视觉解析', icon: Eye },
   { key: 'combo', label: '组合场景', module: 'combo', hint: 'A+B 主辅搭配', icon: Boxes },
@@ -97,7 +101,7 @@ const EMPTY_PROMPT: Record<string, string> = {
 const OPT_REF_MAX = 5;
 
 /** 必须传参考图的模块：不支持参考图的纯文生模型（如灵境）在这些模块里自动置灰且不作为默认选中 */
-const REF_REQUIRED_TABS = new Set<TabKey>(['whitebg', 'batch', 'edit', 'optimize', 'imitate', 'combo']);
+const REF_REQUIRED_TABS = new Set<TabKey>(['whitebg', 'batch', 'edit', 'optimize', 'imitate', 'detail_set', 'material_set', 'fission', 'combo']);
 const ALL_RATIOS = ['1:1', '3:4', '2:3', '4:3', '3:2', '9:16', '16:9', '21:9'];
 const OPT_SIZES = [
   { value: '1024x1024', label: '1K（1024×1024）' },
@@ -1257,6 +1261,30 @@ export default function EcommerceWorkspace() {
               }}
             />
           ) : null}
+          {tab === 'detail_set' || tab === 'material_set' || tab === 'fission' ? (
+            <SuitePlanPanel
+              mode={tab}
+              model={model}
+              models={refCapableModels.length ? refCapableModels : imageModels}
+              modelArgs={modelArgs[model] || []}
+              ratioOptions={modelSpecs[model]?.options?.aspect_ratio}
+              onModel={setModel}
+              notify={notify}
+              onPending={({ id, name }) => {
+                setTiles((prev) => [
+                  { id, url: '', status: 'pending', prompt: name, model, kind: 'image' } as GenImage,
+                  ...prev,
+                ]);
+              }}
+              onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
+              onGenerated={(urls, p) => {
+                setTiles((prev) => [
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image' })),
+                  ...prev,
+                ]);
+              }}
+            />
+          ) : null}
           {tab === 'history' ? (
             <Section title={`历史记录${history.length ? `（${history.length}）` : ''}`} extra={<button type="button" className="ec-ghost" onClick={() => patchTab('history')}>刷新</button>}>
               {historyLoading ? <div className="ec-card-hint">加载中…</div> : null}
@@ -1337,8 +1365,8 @@ export default function EcommerceWorkspace() {
             </>
           ) : null}
 
-          {/* imitate 走独立面板（见上面 ImitatePanel），不再复用这套通用卡片 */}
-          {tab !== 'history' && tab !== 'reverse' && tab !== 'imitate' ? (
+          {/* imitate / detail_set / material_set / fission 走独立套图面板，不再复用通用卡片 */}
+          {tab !== 'history' && tab !== 'reverse' && tab !== 'imitate' && tab !== 'detail_set' && tab !== 'material_set' && tab !== 'fission' ? (
             <>
               <ModelPicker
                 models={imageModels}

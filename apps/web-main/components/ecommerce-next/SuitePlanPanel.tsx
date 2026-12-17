@@ -1,0 +1,442 @@
+'use client';
+
+import * as React from 'react';
+import { Section } from './Panels';
+import { Dropdown } from './Dropdown';
+import { TiltRefDock } from '@/components/ui/TiltRefDock';
+import { PlanEditorModal } from './PlanEditorModal';
+import {
+  assembleFinalSuitePrompt,
+  buildFissionPrompt,
+  buildSuitePlannerInstruction,
+  DETAIL_SET_SYSTEM_PROMPT,
+  MATERIAL_SET_SYSTEM_PROMPT,
+  parseSuitePlanJson,
+  type SuitePlanItem,
+} from './suitePrompts';
+import { fileToDataUrl, submitImage, type ModelOption } from './api';
+
+const RATIOS = ['1:1', '3:4', '2:3', '4:3', '3:2', '9:16', '16:9'];
+const SIZES = [
+  { v: '1024x1024', label: '1K' },
+  { v: '1440x1440', label: '1.5K' },
+  { v: '2048x2048', label: '2K' },
+];
+const VISION_MODELS = [
+  { value: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro（推荐）' },
+  { value: 'doubao-seed-2-0-mini-260215', label: '豆包 2.0 Mini（更快）' },
+];
+const NATIONS = ['中国', '美国', '英国', '德国', '日本', '东南亚'];
+const PLATFORMS = ['淘宝/天猫', '抖音电商', '拼多多', 'Amazon', 'Walmart', 'TikTok Shop'];
+
+async function shrinkForVision(dataUrl: string, maxEdge = 1024, quality = 0.8): Promise<string> {
+  if (!/^data:image\//i.test(dataUrl) || dataUrl.length < 220_000) return dataUrl;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('load failed'));
+      el.src = dataUrl;
+    });
+    const longest = Math.max(img.naturalWidth, img.naturalHeight);
+    const scale = longest > maxEdge ? maxEdge / longest : 1;
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL('image/jpeg', quality);
+  } catch {
+    return dataUrl;
+  }
+}
+
+export function SuitePlanPanel({
+  mode,
+  model,
+  models,
+  modelArgs,
+  ratioOptions,
+  onModel,
+  onPending,
+  onPendingDone,
+  onGenerated,
+  notify,
+}: {
+  mode: 'detail_set' | 'material_set' | 'fission';
+  model: string;
+  models: ModelOption[];
+  modelArgs?: string[];
+  ratioOptions?: string[];
+  onModel: (m: string) => void;
+  onPending?: (info: { id: string; name: string }) => void;
+  onPendingDone?: (id: string) => void;
+  onGenerated: (urls: string[], prompt?: string) => void;
+  notify: (msg: string) => void;
+}) {
+  const [productImgs, setProductImgs] = React.useState<string[]>([]);
+  const [productInfo, setProductInfo] = React.useState('');
+  const [nation, setNation] = React.useState('中国');
+  const [platform, setPlatform] = React.useState('淘宝/天猫');
+  const [brandName, setBrandName] = React.useState('');
+  const [extra, setExtra] = React.useState('');
+  // 场景裂变专属字段
+  const [fissionScenes, setFissionScenes] = React.useState('温馨客厅桌面\n现代简约卧室\n阳光阳台休闲角');
+  const [fissionAudience, setFissionAudience] = React.useState('');
+
+  const [ratio, setRatio] = React.useState('1:1');
+  const [size, setSize] = React.useState('1024x1024');
+  const [visionModel, setVisionModel] = React.useState(VISION_MODELS[0].value);
+  const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
+  const [modalOpen, setModalOpen] = React.useState(false);
+  const [running, setRunning] = React.useState(false);
+  const [statusMsg, setStatusMsg] = React.useState('');
+
+  React.useEffect(() => {
+    setPlans([]);
+    setModalOpen(false);
+    setStatusMsg('');
+  }, [mode]);
+
+  const addImages = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const max = mode === 'fission' ? 4 : 6;
+    const picked = Array.from(files).slice(0, Math.max(0, max - productImgs.length));
+    if (!picked.length) return;
+    const encoded = await Promise.all(picked.map((f) => fileToDataUrl(f)));
+    setProductImgs((prev) => [...prev, ...encoded].slice(0, max));
+  };
+
+  const args = Array.isArray(modelArgs) && modelArgs.length ? modelArgs : null;
+  const allowedRatios = React.useMemo(() => {
+    const list = Array.isArray(ratioOptions) ? ratioOptions.filter((r) => RATIOS.includes(r)) : [];
+    return list.length ? list : RATIOS;
+  }, [ratioOptions]);
+  const supportsSize = !args || args.includes('resolution') || args.includes('size');
+  const supportsRatio = !args || args.includes('aspect_ratio');
+
+  /** 第一步（详情套图 / 素材套图）：免费构思整套方案 → 弹宽屏编辑弹窗 */
+  const generateSuitePlan = async () => {
+    if (running || mode === 'fission') return;
+    if (!productImgs.length) return notify('请先上传商品原图');
+    setRunning(true);
+    setStatusMsg(mode === 'detail_set' ? '正在规划 5 屏完整详情页方案…' : '正在规划 7 张全套电商素材方案…');
+    try {
+      const compactImgs = await Promise.all(productImgs.slice(0, 4).map((u) => shrinkForVision(u)));
+      const instruction = buildSuitePlannerInstruction({
+        mode,
+        productInfo,
+        nation: mode === 'detail_set' ? nation : undefined,
+        platform: mode === 'detail_set' ? platform : undefined,
+        brandName,
+        extra,
+        ratio,
+      });
+      const res = await fetch('/api/reverse', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          images: compactImgs,
+          instructionTemplate: instruction,
+          systemPrompt: mode === 'detail_set' ? DETAIL_SET_SYSTEM_PROMPT : MATERIAL_SET_SYSTEM_PROMPT,
+          model: visionModel,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { prompt?: string; error?: string } | null;
+      if (!res.ok) throw new Error(data?.error || `规划方案失败（HTTP ${res.status}）`);
+      const parsed = parseSuitePlanJson(data?.prompt || '', ratio, mode);
+      if (!parsed.length) throw new Error('未能解析出有效方案，请重试');
+      setPlans(parsed);
+      setStatusMsg(`已生成 ${parsed.length} 条方案，可在弹窗中审核编辑后一键出图。`);
+      setModalOpen(true);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setStatusMsg(msg);
+      notify(msg);
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  /** 第二步（详情套图 / 素材套图）：按审核后的方案批量并发出图 */
+  const runSuitePlans = async () => {
+    const valid = plans.filter((p) => p.prompt.trim());
+    if (!valid.length) return notify('没有可出图的方案');
+    if (!model) return notify('请先选择出图模型');
+    setModalOpen(false);
+    setRunning(true);
+    setStatusMsg(`正在批量出图（0/${valid.length}）…`);
+
+    let done = 0;
+    const modName = mode === 'detail_set' ? 'detailed_set_pictures' : 'commerce_pictures';
+    for (const plan of valid) {
+      const pendingId = `${mode}-pending-${plan.id}-${Date.now()}`;
+      onPending?.({ id: pendingId, name: plan.type });
+      try {
+        const finalPrompt = assembleFinalSuitePrompt({
+          productInfo,
+          nation: mode === 'detail_set' ? nation : undefined,
+          platform: mode === 'detail_set' ? platform : undefined,
+          extra,
+          planPrompt: plan.prompt,
+          brandName,
+        });
+        const refs = plan.needProduct
+          ? (plan.selectedGoods.length ? plan.selectedGoods : productImgs.slice(0, 3))
+          : [];
+        const made = await submitImage({
+          module: modName,
+          model,
+          prompt: finalPrompt,
+          ratio: plan.ratio || ratio,
+          size,
+          references: refs,
+        });
+        const urls = made.map((m) => m.url).filter(Boolean);
+        if (urls.length) onGenerated(urls, plan.type);
+      } catch (e) {
+        notify(`「${plan.type}」出图失败：${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        onPendingDone?.(pendingId);
+        done += 1;
+        setStatusMsg(`已完成 ${done}/${valid.length} 张`);
+      }
+    }
+    setRunning(false);
+    setStatusMsg(`套图出图完成（共 ${valid.length} 张）`);
+  };
+
+  /** 场景裂变（单段直出：按行拆出每个目标场景并发生成） */
+  const runFission = async () => {
+    if (running) return;
+    if (!productImgs.length) return notify('请先上传商品原图');
+    if (!model) return notify('请先选择出图模型');
+    const sceneLines = fissionScenes
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!sceneLines.length) return notify('请至少填写 1 个目标场景（每行一个场景）');
+
+    setRunning(true);
+    setStatusMsg(`正在裂变生成 ${sceneLines.length} 个场景…`);
+    let done = 0;
+    for (let i = 0; i < sceneLines.length; i += 1) {
+      const scene = sceneLines[i];
+      const pendingId = `fission-${Date.now()}-${i}`;
+      onPending?.({ id: pendingId, name: `裂变 · ${scene.slice(0, 12)}` });
+      try {
+        const prompt = buildFissionPrompt({
+          productInfo,
+          scene,
+          audience: fissionAudience,
+          extra,
+          brandName,
+          ratio,
+        });
+        const made = await submitImage({
+          module: 'fission_set_pictures',
+          model,
+          prompt,
+          ratio,
+          size,
+          references: productImgs.slice(0, 3),
+        });
+        const urls = made.map((m) => m.url).filter(Boolean);
+        if (urls.length) onGenerated(urls, scene);
+      } catch (e) {
+        notify(`「${scene}」裂变失败：${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        onPendingDone?.(pendingId);
+        done += 1;
+        setStatusMsg(`已完成 ${done}/${sceneLines.length} 个场景`);
+      }
+    }
+    setRunning(false);
+  };
+
+  const titleLabel = mode === 'detail_set' ? '详情套图' : mode === 'material_set' ? '素材套图' : '场景裂变';
+  const fissionCount = fissionScenes.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).length;
+
+  return (
+    <>
+      <Section title="模型">
+        <Dropdown
+          triggerClassName="mp-trigger"
+          value={model}
+          ariaLabel="模型"
+          options={models.map((m) => ({ value: m.displayName || m.id, label: m.displayName || m.id }))}
+          onChange={onModel}
+        />
+      </Section>
+
+      <Section
+        title="商品原图"
+        extra={
+          <span className="generate-reference-meta">
+            <span className="generate-reference-multiselect-badge">可多选</span>
+            <span className="generate-reference-count">{productImgs.length}/{mode === 'fission' ? 4 : 6}</span>
+          </span>
+        }
+      >
+        <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 8 }}>
+          {mode === 'fission'
+            ? '上传商品白底图或实拍图，系统将锁死商品主体、自动裂变多场景画面。'
+            : '上传 1 张主白底图 + 多角度辅助图，AI 将自动规划整套统一风格方案。'}
+        </div>
+        <TiltRefDock
+          images={productImgs}
+          max={mode === 'fission' ? 4 : 6}
+          enablePaste
+          altPrefix="商品原图"
+          onAdd={(f) => void addImages(f)}
+          onRemove={(i) => setProductImgs((prev) => prev.filter((_, k) => k !== i))}
+          onClear={() => setProductImgs([])}
+        />
+      </Section>
+
+      <Section title="商品信息">
+        <label className="ec-label">商品基础信息</label>
+        <textarea
+          className="ec-textarea"
+          style={{ minHeight: 60 }}
+          value={productInfo}
+          placeholder="商品名称、核心卖点、材质与大致尺寸（填得越准，策划越贴合）"
+          onChange={(e) => setProductInfo(e.target.value)}
+        />
+        {mode === 'detail_set' ? (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+            <div>
+              <label className="ec-label">目标国家</label>
+              <Dropdown value={nation} options={NATIONS.map((n) => ({ value: n, label: n }))} onChange={setNation} />
+            </div>
+            <div>
+              <label className="ec-label">电商平台</label>
+              <Dropdown value={platform} options={PLATFORMS.map((p) => ({ value: p, label: p }))} onChange={setPlatform} />
+            </div>
+          </div>
+        ) : null}
+        {mode === 'fission' ? (
+          <>
+            <label className="ec-label" style={{ marginTop: 8 }}>裂变场景列表（每行 1 个场景）</label>
+            <textarea
+              className="ec-textarea"
+              style={{ minHeight: 78 }}
+              value={fissionScenes}
+              placeholder="每行写一个想裂变的场景，例如：&#10;温馨客厅木质桌面&#10;现代极简卧室床头&#10;户外露营野餐布上"
+              onChange={(e) => setFissionScenes(e.target.value)}
+            />
+            <label className="ec-label" style={{ marginTop: 8 }}>目标人群（可选）</label>
+            <input
+              className="ec-input"
+              value={fissionAudience}
+              placeholder="如：25-35岁都市白领 / 宝妈家庭用户"
+              onChange={(e) => setFissionAudience(e.target.value)}
+            />
+          </>
+        ) : null}
+        <label className="ec-label" style={{ marginTop: 8 }}>品牌名（可选）</label>
+        <input
+          className="ec-input"
+          value={brandName}
+          placeholder="填写后自动在负空间加入协调品牌角标"
+          onChange={(e) => setBrandName(e.target.value)}
+        />
+        <label className="ec-label" style={{ marginTop: 8 }}>补充要求（可选）</label>
+        <input
+          className="ec-input"
+          value={extra}
+          placeholder="如：整体暖色调、文案用英文、不要人物"
+          onChange={(e) => setExtra(e.target.value)}
+        />
+      </Section>
+
+      {mode !== 'fission' ? (
+        <Section title="策划模型">
+          <Dropdown value={visionModel} options={VISION_MODELS} onChange={setVisionModel} />
+        </Section>
+      ) : null}
+
+      <div className="ec-footer-dock">
+        <div className="ec-compact-params-row">
+          {supportsRatio ? (
+            <Dropdown
+              triggerClassName="ec-compact-pill-dd"
+              value={ratio}
+              ariaLabel="比例"
+              options={allowedRatios.map((r) => ({ value: r, label: r }))}
+              onChange={setRatio}
+            />
+          ) : null}
+          {supportsSize ? (
+            <Dropdown
+              triggerClassName="ec-compact-pill-dd"
+              value={size}
+              ariaLabel="清晰度"
+              options={SIZES.map((s) => ({ value: s.v, label: s.label }))}
+              onChange={setSize}
+            />
+          ) : null}
+        </div>
+        {statusMsg ? <div className="ec-card-hint" style={{ marginTop: 0 }}>{statusMsg}</div> : null}
+        {mode === 'fission' ? (
+          <button
+            type="button"
+            className="generate-submit-button"
+            disabled={running || !productImgs.length || fissionCount === 0}
+            onClick={runFission}
+          >
+            {running ? '裂变出图中…' : `场景裂变 · 生成 ${fissionCount} 张`}
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="generate-submit-button"
+              disabled={running || !productImgs.length}
+              onClick={generateSuitePlan}
+            >
+              {running
+                ? '构思方案中…'
+                : mode === 'detail_set'
+                  ? '构思详情套图方案 · 免费（5 屏）'
+                  : '构思素材套图方案 · 免费（7 张）'}
+            </button>
+            {plans.length > 0 ? (
+              <button
+                type="button"
+                className="ec-plan-open-btn"
+                onClick={() => setModalOpen(true)}
+                disabled={running}
+              >
+                <span>打开方案编辑弹窗（{plans.length} 条）</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" x2="21" y1="14" y2="3" />
+                </svg>
+              </button>
+            ) : null}
+          </>
+        )}
+      </div>
+
+      {mode !== 'fission' ? (
+        <PlanEditorModal
+          open={modalOpen}
+          title={`编辑方案 · ${titleLabel}`}
+          productImages={productImgs}
+          plans={plans}
+          perPlanCount={1}
+          running={running}
+          onChangePlan={(id, patch) => setPlans((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))}
+          onDeletePlan={(id) => setPlans((prev) => prev.filter((p) => p.id !== id))}
+          onClose={() => setModalOpen(false)}
+          onConfirm={runSuitePlans}
+        />
+      ) : null}
+    </>
+  );
+}

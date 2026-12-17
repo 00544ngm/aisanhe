@@ -19,6 +19,8 @@ import * as React from 'react';
 import { Section } from './Panels';
 import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
+import { PlanEditorModal } from './PlanEditorModal';
+import { assembleFinalSuitePrompt, type SuitePlanItem } from './suitePrompts';
 import { submitImage, fileToDataUrl, type ModelOption } from './api';
 import {
   IMITATION_SYSTEM_PROMPT,
@@ -203,7 +205,8 @@ export function ImitatePanel({
   const [visionModel, setVisionModel] = React.useState(DEFAULT_VISION_MODEL);
 
   /* ---- 方案 ---- */
-  const [plans, setPlans] = React.useState<ImitatePlan[]>([]);
+  const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
+  const [modalOpen, setModalOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
   const [message, setMessage] = React.useState('');
 
@@ -241,17 +244,22 @@ export function ImitatePanel({
     if (!mockRefs.length) return notify('请先上传模仿套图（要模仿的竞品设计图）');
 
     setRunning(true);
-    setMessage('正在创建方案…');
+    setMessage('正在构思方案…');
     const stamp = Date.now();
-    const seeds: ImitatePlan[] = mockRefs.map((mock, i) => ({
-      id: `imit-${stamp}-${i}`,
-      name: buildImitationPlanName(i, mock.name),
+    const seeds: Array<{ plan: SuitePlanItem; mockIndex: number }> = mockRefs.map((mock, i) => ({
       mockIndex: i,
-      promptDraft: '',
-      status: 'draft',
-      images: [],
+      plan: {
+        id: `imit-${stamp}-${i}`,
+        type: buildImitationPlanName(i, mock.name),
+        referenceImage: mock.url,
+        prompt: '',
+        needProduct: true,
+        selectedGoods: [],
+        ratio,
+        status: 'draft',
+      },
     }));
-    setPlans(seeds);
+    setPlans(seeds.map((s) => s.plan));
 
     const productImages = [...mainRefs, ...assistRefs];
     const instruction = buildImitationInstruction({
@@ -263,25 +271,22 @@ export function ImitatePanel({
       ratio,
     });
 
-    /* 识图前先瘦身：产品图只算一次，竞品图每张单独缩。
-       不缩的话 3~4 张正片 base64 就是 2MB+，走公网必然超时（见 shrinkForReverse 注释）。 */
     setMessage('正在压缩识别图片…');
     const productForVision = await Promise.all(productImages.map((u) => shrinkForReverse(u)));
     const mockForVision = await Promise.all(mockRefs.map((m) => shrinkForReverse(m.url)));
 
-    /* 小并发：一次 2 个，避免把视觉模型打满 */
     const queue = [...seeds];
-    const result: ImitatePlan[] = [];
+    const result: Array<{ plan: SuitePlanItem; mockIndex: number }> = [];
     const worker = async () => {
       for (;;) {
-        const plan = queue.shift();
-        if (!plan) return;
+        const entry = queue.shift();
+        if (!entry) return;
         try {
           const res = await fetch('/api/reverse', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
-              images: [...productForVision, mockForVision[plan.mockIndex]],
+              images: [...productForVision, mockForVision[entry.mockIndex]],
               instructionTemplate: instruction,
               systemPrompt: IMITATION_SYSTEM_PROMPT,
               model: visionModel,
@@ -289,85 +294,110 @@ export function ImitatePanel({
           });
           const data = (await res.json().catch(() => null)) as { prompt?: string; error?: string } | null;
           if (!res.ok) {
-            /* 502/504 常常没有 body（转发层直接断的），裸的「HTTP 502」对用户毫无信息量 */
             if (res.status === 502 || res.status === 504) {
-              throw new Error('识图超时：参考图太多或网络较慢，可减少辅助参考图，或把反推模型换成「豆包 2.0 Mini」');
+              throw new Error('识图超时：参考图太多或网络较慢，可减少辅助参考图，或换用「豆包 2.0 Mini」');
             }
             throw new Error(data?.error || `识图失败（HTTP ${res.status}）`);
           }
-          result.push({ ...plan, promptDraft: data?.prompt || '', status: data?.prompt ? 'done' : 'error', error: data?.prompt ? '' : '上游返回空内容' });
+          result.push({
+            mockIndex: entry.mockIndex,
+            plan: {
+              ...entry.plan,
+              prompt: data?.prompt || '',
+              status: data?.prompt ? 'done' : 'error',
+              error: data?.prompt ? '' : '上游返回空内容',
+            },
+          });
         } catch (e) {
-          result.push({ ...plan, status: 'error', error: e instanceof Error ? e.message : String(e) });
+          result.push({
+            mockIndex: entry.mockIndex,
+            plan: {
+              ...entry.plan,
+              status: 'error',
+              error: e instanceof Error ? e.message : String(e),
+            },
+          });
         }
-        setPlans(result.slice());
-        setMessage(`已完成 ${result.length}/${seeds.length} 个方案…`);
+        setMessage(`已完成 ${result.length}/${seeds.length} 条方案…`);
       }
     };
     await Promise.all([worker(), worker()]);
 
     result.sort((a, b) => a.mockIndex - b.mockIndex);
-    setPlans(result.slice());
-    const ok = result.filter((p) => p.status === 'done').length;
-    setMessage(`方案已生成（${ok}/${result.length} 个可用），请检查后出图。`);
+    const ordered = result.map((r) => r.plan);
+    setPlans(ordered);
+    const ok = ordered.filter((p) => p.prompt.trim()).length;
+    setMessage(`方案已生成（${ok}/${ordered.length} 条可用），可在弹窗中审核编辑后出图。`);
     setRunning(false);
+    if (ok > 0) setModalOpen(true);
   };
 
-  /** 第二步：出图 —— 用方案里（可能改过）的描述 + 商品主参考图 */
-  const runPlan = async (planId: string) => {
-    const plan = plans.find((p) => p.id === planId);
-    if (!plan) return;
-    const prompt = plan.promptDraft.trim();
-    if (!prompt) return notify('该方案还没有描述，请先生成或手动填写');
+  /** 第二步：按审核后的方案并发出图（支持单条手动指定商品图 & needProduct 开关） */
+  const runPlan = async (plan: SuitePlanItem) => {
+    const body = plan.prompt.trim();
+    if (!body) return;
     if (!model) return notify('请先选择出图模型');
 
-    setPlans((prev) => prev.map((p) => (p.id === planId ? { ...p, status: 'running', error: '' } : p)));
-    /* 先在画布上摆一张「生成中」卡片 —— 之前要等整轮出完才出现，
-       用户点完「出图」几十秒里画面毫无反馈，会以为没点上。 */
-    const pendingId = `imit-pending-${planId}-${Date.now()}`;
-    onPending?.({ id: pendingId, name: plan.name });
+    const finalPrompt = assembleFinalSuitePrompt({
+      productInfo,
+      extra,
+      planPrompt: body,
+      brandName,
+    });
+    const goodsRefs = plan.needProduct
+      ? (plan.selectedGoods.length ? plan.selectedGoods : mainRefs)
+      : (plan.referenceImage ? [plan.referenceImage] : mainRefs);
+
+    setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'running', error: '' } : p)));
+    const pendingId = `imit-pending-${plan.id}-${Date.now()}`;
+    onPending?.({ id: pendingId, name: plan.type });
     const urls: string[] = [];
     try {
       for (let i = 0; i < Math.max(1, count); i += 1) {
         const made = await submitImage({
           module: 'image_imitation',
           model,
-          prompt,
-          ratio,
+          prompt: finalPrompt,
+          ratio: plan.ratio || ratio,
           size,
-          references: mainRefs,
+          references: goodsRefs,
         });
         made.forEach((m) => { if (m.url) urls.push(m.url); });
       }
-      setPlans((prev) => prev.map((p) => (p.id === planId ? { ...p, status: 'done', images: urls } : p)));
+      setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'done' } : p)));
       if (urls.length) onGenerated(urls);
-      notify(urls.length ? `「${plan.name}」出图完成：${urls.length} 张` : '出图失败');
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setPlans((prev) => prev.map((p) => (p.id === planId ? { ...p, status: 'error', error: msg } : p)));
-      notify(`「${plan.name}」出图失败：${msg}`);
+      setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'error', error: msg } : p)));
+      notify(`「${plan.type}」出图失败：${msg}`);
     } finally {
-      /* 不管成功失败，占位卡都要撤掉（成功时 onGenerated 已经塞了真图） */
       onPendingDone?.(pendingId);
     }
   };
 
   const runAll = async () => {
-    const runnable = plans.filter((p) => p.status !== 'running' && p.promptDraft.trim());
+    const runnable = plans.filter((p) => p.status !== 'running' && p.prompt.trim());
     if (!runnable.length) return notify('没有可出图的方案');
+    setModalOpen(false);
     setRunning(true);
-    /* 顺序出图：上游对并发很敏感，串行最稳 */
+    setMessage(`正在批量出图（共 ${runnable.length} 条方案）…`);
     for (const plan of runnable) {
       // eslint-disable-next-line no-await-in-loop
-      await runPlan(plan.id);
+      await runPlan(plan);
     }
+    setMessage('全部方案出图完成');
     setRunning(false);
   };
 
-  const updateDraft = (id: string, text: string) => {
-    setPlans((prev) => prev.map((p) => (p.id === id ? { ...p, promptDraft: text } : p)));
+  const patchPlan = (id: string, patch: Partial<SuitePlanItem>) => {
+    setPlans((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   };
 
-  const doneCount = plans.filter((p) => p.status === 'done').length;
+  const deletePlan = (id: string) => {
+    setPlans((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const doneCount = plans.filter((p) => p.prompt.trim()).length;
   const canGenerate = mainRefs.length >= 1 && mockRefs.length >= 1 && !running;
   /* 没拿到参数表时（接口失败/首次加载）默认全显示，宁可多给选项也别把功能藏了 */
   const args = Array.isArray(modelArgs) && modelArgs.length ? modelArgs : null;
@@ -474,103 +504,53 @@ export function ImitatePanel({
         />
       </Section>
 
-      <Section title="方案">
-        <label className="ec-label">反推模型（分析竞品图、产出九段式描述）</label>
+      <Section title="方案构思">
+        <label className="ec-label">反推模型</label>
         <Dropdown value={visionModel} options={VISION_MODELS} onChange={setVisionModel} />
         <div className="ec-card-hint" style={{ marginTop: 4 }}>
-          已上传 {mockRefs.length} 张模仿套图 → 将生成 {mockRefs.length || 1} 个方案 ｜ 总出图{' '}
+          已传 {mockRefs.length} 张模仿套图 → 免费生成 {mockRefs.length || 1} 条方案 · 预计出图{' '}
           {Math.max(1, mockRefs.length || 1) * Math.max(1, count)} 张
         </div>
-        {message ? <div className="ec-card-hint" style={{ color: 'var(--accent-pink, #ff58ae)' }}>{message}</div> : null}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-          <button type="button" className="ec-primary" onClick={generatePlans} disabled={!canGenerate}>
-            {running ? '⏳ 方案生成中…' : `🧩 生成方案（${Math.max(1, mockRefs.length)} 个）`}
+        {message ? <div className="ec-card-hint" style={{ color: 'var(--text-primary)' }}>{message}</div> : null}
+        <div className="ec-footer-dock" style={{ paddingTop: 10 }}>
+          <button
+            type="button"
+            className="generate-submit-button"
+            onClick={generatePlans}
+            disabled={!canGenerate}
+          >
+            {running ? '构思方案中…' : `构思方案 · 免费（${Math.max(1, mockRefs.length)} 条）`}
           </button>
-          <button type="button" className="ec-ghost" onClick={runAll} disabled={!plans.length || running}>
-            📋 全部出图{doneCount ? `（${doneCount}/${plans.length} 已完成）` : ''}
-          </button>
+          {plans.length > 0 ? (
+            <button
+              type="button"
+              className="ec-plan-open-btn"
+              onClick={() => setModalOpen(true)}
+              disabled={running}
+            >
+              <span>打开方案编辑弹窗（{doneCount}/{plans.length} 条）</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" x2="21" y1="14" y2="3" />
+              </svg>
+            </button>
+          ) : null}
         </div>
-        {!mainRefs.length || !mockRefs.length ? (
-          <div className="ec-card-hint">
-            {!mainRefs.length && !mockRefs.length
-              ? '请上传「商品主参考图」和「模仿套图」'
-              : !mainRefs.length
-                ? '请上传「商品主参考图」'
-                : '请上传「模仿套图」（要模仿的竞品设计图）'}
-          </div>
-        ) : null}
       </Section>
 
-      {plans.length ? (
-        <Section title={`方案列表（${plans.length}）`}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {plans.map((plan) => (
-              <div
-                key={plan.id}
-                style={{
-                  border: '1px solid var(--border-subtle, rgba(0,0,0,.08))',
-                  borderRadius: 10,
-                  padding: 10,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  background: 'var(--bg-primary, #fff)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={mockRefs[plan.mockIndex]?.url}
-                    alt=""
-                    style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover', flex: '0 0 auto' }}
-                  />
-                  <strong style={{ fontSize: 13, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {plan.name}
-                  </strong>
-                  <span style={{ fontSize: 11, opacity: 0.65 }}>
-                    {plan.status === 'running' ? '出图中…' : plan.status === 'error' ? '失败' : plan.status === 'done' ? '已完成' : '待出图'}
-                  </span>
-                </div>
-                <textarea
-                  className="ec-textarea"
-                  style={{ minHeight: 88, fontSize: 12 }}
-                  value={plan.promptDraft}
-                  placeholder="方案描述（反推结果，可直接修改）"
-                  onChange={(e) => updateDraft(plan.id, e.target.value)}
-                />
-                {plan.error ? <div className="ec-card-hint" style={{ color: '#d33', marginTop: 0 }}>{plan.error}</div> : null}
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    className="ec-primary"
-                    style={{ height: 28, fontSize: 12, padding: '0 12px' }}
-                    onClick={() => runPlan(plan.id)}
-                    disabled={plan.status === 'running' || running || !plan.promptDraft.trim()}
-                  >
-                    出图
-                  </button>
-                  <button
-                    type="button"
-                    className="ec-ghost"
-                    style={{ height: 28, fontSize: 12 }}
-                    onClick={() => setPlans((prev) => prev.filter((p) => p.id !== plan.id))}
-                  >
-                    移除
-                  </button>
-                  {plan.images.length ? (
-                    <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
-                      {plan.images.slice(0, 4).map((u) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img key={u} src={u} alt="" style={{ width: 32, height: 32, borderRadius: 4, objectFit: 'cover' }} />
-                      ))}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Section>
-      ) : null}
+      <PlanEditorModal
+        open={modalOpen}
+        title="编辑方案 · 模仿设计套图"
+        productImages={[...mainRefs, ...assistRefs]}
+        plans={plans}
+        perPlanCount={count}
+        running={running}
+        onChangePlan={patchPlan}
+        onDeletePlan={deletePlan}
+        onClose={() => setModalOpen(false)}
+        onConfirm={runAll}
+      />
     </>
   );
 }
