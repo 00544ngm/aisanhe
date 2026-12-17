@@ -33,6 +33,7 @@ import { FeedbackModal } from './FeedbackModal';
 import { compositeCutoutOnBackground, extractForegroundCutout } from './psdExport';
 import { ImitatePanel } from './ImitatePanel';
 import { SuitePlanPanel } from './SuitePlanPanel';
+import { SingleToolsPanel } from './SingleToolsPanel';
 import { KeepRefsPill, useKeepRefs } from './useKeepRefs';
 import { LocalEditSelector } from './LocalEditSelector';
 import {
@@ -81,6 +82,7 @@ const TABS: TabDef[] = [
   { key: 'detail_set', label: '详情套图', module: 'detailed_set_pictures', hint: '免费规划 5 屏完整详情页并批量出图', icon: LayoutGrid },
   { key: 'material_set', label: '素材套图', module: 'commerce_pictures', hint: '免费规划 7 张全套电商素材并批量出图', icon: Boxes },
   { key: 'fission', label: '场景裂变', module: 'fission_set_pictures', hint: '保主体一键裂变多场景与多人群画面', icon: Sparkles },
+  { key: 'single_tools', label: '单图工具', module: 'single_tools', hint: '图片翻译、实景拍摄、棚拍、模特、细节、使用特写、卖点、买家秀、变高清', icon: LayoutGrid },
   { key: 'marketing', label: '营销单图', module: 'marketing_single', hint: '带卖点文案的营销图', icon: Megaphone },
   { key: 'reverse', label: '视觉解析', icon: Eye },
   { key: 'combo', label: '组合场景', module: 'combo', hint: 'A+B 主辅搭配', icon: Boxes },
@@ -102,7 +104,7 @@ const EMPTY_PROMPT: Record<string, string> = {
 const OPT_REF_MAX = 5;
 
 /** 必须传参考图的模块：不支持参考图的纯文生模型（如灵境）在这些模块里自动置灰且不作为默认选中 */
-const REF_REQUIRED_TABS = new Set<TabKey>(['whitebg', 'batch', 'edit', 'optimize', 'imitate', 'detail_set', 'material_set', 'fission', 'combo']);
+const REF_REQUIRED_TABS = new Set<TabKey>(['whitebg', 'batch', 'edit', 'optimize', 'imitate', 'detail_set', 'material_set', 'fission', 'single_tools', 'combo']);
 const ALL_RATIOS = ['1:1', '3:4', '2:3', '4:3', '3:2', '9:16', '16:9', '21:9'];
 const OPT_SIZES = [
   { value: '1024x1024', label: '1K（1024×1024）' },
@@ -362,6 +364,7 @@ export default function EcommerceWorkspace() {
   const [reverseOut, setReverseOut] = React.useState('');
   const [reverseBusy, setReverseBusy] = React.useState(false);
 
+  const [optKeepAngle, setOptKeepAngle] = React.useState(true);
   const optKeep = useKeepRefs<string>('ecommerce.opt', optRefs, setOptRefs, OPT_REF_MAX);
   const comboAKeep = useKeepRefs<string>('ecommerce.comboA', comboA, setComboA, 4, { flagScope: 'ecommerce.combo' });
   useKeepRefs<string>('ecommerce.comboB', comboB, setComboB, 4, { flagScope: 'ecommerce.combo', keep: comboAKeep.keep });
@@ -657,10 +660,12 @@ export default function EcommerceWorkspace() {
     setOptRefs((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const optPromptPreview = React.useMemo(
-    () => buildImageOptimizationPrompt({ targetGroup: optTarget, brandName: optBrand }),
-    [optTarget, optBrand],
-  );
+  const optPromptPreview = React.useMemo(() => {
+    const base = buildImageOptimizationPrompt({ targetGroup: optTarget, brandName: optBrand });
+    return optKeepAngle
+      ? base
+      : `${base}\n\n# 角度调整\n允许在严格保持商品外观、结构、配色与细节 100% 一致的前提下，适度优化产品的摆放视角与展示角度，使主体更具立体感与点击吸引力。`;
+  }, [optTarget, optBrand, optKeepAngle]);
 
   const download = (tile: GenImage) => {
     /* 后缀必须跟真实内容一致。
@@ -1066,7 +1071,7 @@ export default function EcommerceWorkspace() {
     setBusy(true);
     const controller = new AbortController();
     abortRef.current = controller;
-    const promptText = buildImageOptimizationPrompt({ targetGroup: optTarget, brandName: optBrand });
+    const promptText = optPromptPreview;
     const perImage = Math.max(1, Math.min(10, optCount || 1));
 
     /* 多张原图 = 多个彼此独立的分支：
@@ -1291,6 +1296,30 @@ export default function EcommerceWorkspace() {
               }}
             />
           ) : null}
+          {tab === 'single_tools' ? (
+            <SingleToolsPanel
+              model={model}
+              models={refCapableModels.length ? refCapableModels : imageModels}
+              modelSpecs={modelSpecs}
+              modelArgs={modelArgs[model] || []}
+              ratioOptions={modelSpecs[model]?.options?.aspect_ratio}
+              onModel={setModel}
+              notify={notify}
+              onPending={({ id, name }) => {
+                setTiles((prev) => [
+                  { id, url: '', status: 'pending', prompt: name, model, kind: 'image' } as GenImage,
+                  ...prev,
+                ]);
+              }}
+              onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
+              onGenerated={(urls, p) => {
+                setTiles((prev) => [
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image' })),
+                  ...prev,
+                ]);
+              }}
+            />
+          ) : null}
           {tab === 'history' ? (
             <Section title={`历史记录${history.length ? `（${history.length}）` : ''}`} extra={<button type="button" className="ec-ghost" onClick={() => patchTab('history')}>刷新</button>}>
               {historyLoading ? <div className="ec-card-hint">加载中…</div> : null}
@@ -1376,8 +1405,8 @@ export default function EcommerceWorkspace() {
             </>
           ) : null}
 
-          {/* imitate / detail_set / material_set / fission 走独立套图面板，不再复用通用卡片 */}
-          {tab !== 'history' && tab !== 'reverse' && tab !== 'imitate' && tab !== 'detail_set' && tab !== 'material_set' && tab !== 'fission' ? (
+          {/* imitate / detail_set / material_set / fission / single_tools 走独立面板，不再复用通用卡片 */}
+          {tab !== 'history' && tab !== 'reverse' && tab !== 'imitate' && tab !== 'detail_set' && tab !== 'material_set' && tab !== 'fission' && tab !== 'single_tools' ? (
             <>
               <ModelPicker
                 models={imageModels}
@@ -1438,6 +1467,10 @@ export default function EcommerceWorkspace() {
                       onChange={(e) => setOptBrand(e.target.value)}
                       placeholder="填写后模板会改为「保留该品牌名」"
                     />
+                    <label className="ec-switch" style={{ marginTop: 8 }}>
+                      <input type="checkbox" checked={optKeepAngle} onChange={(e) => setOptKeepAngle(e.target.checked)} />
+                      <span>保持原产品角度（取消勾选则允许适度优化视角）</span>
+                    </label>
                   </Section>
                   <Section title="提示词">
                     <details className="ec-prompt-details">

@@ -8,6 +8,7 @@ export type TabKey =
   | 'detail_set'
   | 'material_set'
   | 'fission'
+  | 'single_tools'
   | 'marketing'
   | 'reverse'
   | 'combo'
