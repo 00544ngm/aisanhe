@@ -241,28 +241,128 @@ export function AdminContactDock() {
 
   const dock = (
     <aside
-      className="AdminContactDock_dock__UetVN"
+      className="AdminContactDock_dock__UetVN wp-contact-dock"
       aria-label="联系管理员"
       ref={ref}
       style={pos ? { left: `${pos.x}px`, top: `${pos.y}px`, right: 'auto', bottom: 'auto' } : undefined}
     >
       <span className="sr-only" role="status" />
-      <div className={`AdminContactDock_container__3_yiU ${chatOpen ? 'AdminContactDock_containerHidden__3c2Lw' : ''}`}>
+      <div className={`wp-contact-wrap ${chatOpen ? 'AdminContactDock_containerHidden__3c2Lw' : ''}`}>
+        {expanded ? (
+          <div id="admin-contact-channels" className="wp-glass-pop wp-contact-menu" role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              className="wp-contact-item"
+              onClick={() => {
+                setExpanded(false);
+                setWechatOpen(false);
+                setTelegramOpen(false);
+                setChatOpen((v) => !v);
+              }}
+            >
+              <span className="wp-contact-item__left">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span>在线客服</span>
+              </span>
+              <span className="wp-contact-item__tag" data-online={online ? '1' : '0'}>
+                {online ? '在线' : '离线'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              className="wp-contact-item"
+              data-active={wechatOpen ? '1' : '0'}
+              onClick={() => {
+                setWechatOpen((v) => !v);
+                setTelegramOpen(false);
+              }}
+            >
+              <span className="wp-contact-item__left">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+                </svg>
+                <span>微信客服</span>
+              </span>
+              <span className="wp-contact-item__sub">{wechatOpen ? '收起' : '扫码'}</span>
+            </button>
+
+            {wechatOpen && settings ? (
+              <div className="wp-contact-detail">
+                {settings.wechat.qrUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="wp-contact-qr" src={settings.wechat.qrUrl} alt="微信二维码" width={120} height={120} />
+                ) : null}
+                {settings.wechat.id ? <div className="wp-contact-line">{settings.wechat.id}</div> : null}
+                {settings.wechat.note ? <div className="wp-contact-note">{settings.wechat.note}</div> : null}
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              role="menuitem"
+              className="wp-contact-item"
+              data-active={telegramOpen ? '1' : '0'}
+              onClick={() => {
+                setTelegramOpen((v) => !v);
+                setWechatOpen(false);
+              }}
+            >
+              <span className="wp-contact-item__left">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" />
+                </svg>
+                <span>Telegram</span>
+              </span>
+              <span className="wp-contact-item__sub">联系</span>
+            </button>
+
+            {telegramOpen && settings ? (
+              <div className="wp-contact-detail">
+                <a className="wp-contact-link" href={settings.telegram.url} target="_blank" rel="noreferrer">
+                  @{settings.telegram.username}
+                </a>
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              role="menuitem"
+              className="wp-contact-item"
+              onClick={() => {
+                setExpanded(false);
+                setWechatOpen(false);
+                setTelegramOpen(false);
+                setFeedbackState('idle');
+                setFeedbackOpen(true);
+              }}
+            >
+              <span className="wp-contact-item__left">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                  <path d="M9 18h6" /><path d="M10 22h4" />
+                </svg>
+                <span>意见反馈</span>
+              </span>
+            </button>
+          </div>
+        ) : null}
+
         <button
           type="button"
           aria-label="展开联系方式"
           aria-expanded={expanded}
           aria-controls="admin-contact-channels"
+          title="联系客服 / 意见反馈（可拖动）"
           onPointerDown={onDragStart}
           onPointerMove={onDragMove}
           onPointerUp={onDragEnd}
           onPointerCancel={onDragEnd}
           onClick={(event) => {
-            /* 原来只靠 dragRef.current?.moved 判断"这次是不是拖拽"——
-               只要 dragRef 里残留了上一次的 moved=true（比如 pointerdown 没触发、
-               或 onDragEnd 的 0ms 重置还没执行），这一次点击就会被当成拖拽吞掉，
-               表现就是悬浮球怎么点都不展开。
-               改成：先读一次、**立刻清空**，再决定要不要展开。 */
             const wasDrag = dragRef.current?.moved === true;
             dragRef.current = null;
             if (wasDrag) {
@@ -271,210 +371,21 @@ export function AdminContactDock() {
             }
             setExpanded((v) => !v);
           }}
-          className={`AdminContactDock_toggle__VBsBz ${expanded ? 'AdminContactDock_toggleExpanded__O6ohJ' : ''}`}
+          className="wp-contact-fab"
+          data-open={expanded ? '1' : '0'}
         >
-          <span className="AdminContactDock_chatIcon__UPJym">
-            <span className="AdminContactDock_chatIconInner__rJQJS">
-              <ChatBubble />
-            </span>
-            <span
-              className={`AdminContactDock_chatDot__qbXUR ${
-                online ? 'AdminContactDock_chatDotOnline__fOKYa' : 'AdminContactDock_chatDotOffline__UFX0H'
-              }`}
-              aria-hidden="true"
-            />
-          </span>
-          <span className="AdminContactDock_chatReveal__IAweD">
-            <span className="AdminContactDock_chatDivider__UVTUl" aria-hidden="true" />
-            <span className="AdminContactDock_chatCopy__DellM">
-              <strong>在线客服</strong>
-              <span>{online ? '客服在线' : '客服离线'}</span>
-            </span>
-          </span>
+          {expanded ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+            </svg>
+          ) : (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+            </svg>
+          )}
+          <span className="wp-contact-fab__dot" data-online={online ? '1' : '0'} aria-hidden="true" />
         </button>
 
-        <ul
-          id="admin-contact-channels"
-          className={`AdminContactDock_channels__L5X4m ${
-            expanded ? 'AdminContactDock_channelsExpanded__mefQQ' : 'AdminContactDock_channelsCollapsed__08aPt'
-          }`}
-          aria-hidden={!expanded}
-        >
-          <li className="AdminContactDock_iconContent__Yt49j">
-            <button
-              type="button"
-              aria-label="微信联系方式"
-              aria-expanded={wechatOpen}
-              aria-controls="admin-contact-wechat-detail"
-              tabIndex={expanded ? 0 : -1}
-              onClick={() => {
-                setWechatOpen((v) => !v);
-                setTelegramOpen(false);
-              }}
-              className="AdminContactDock_link__CuQXH AdminContactDock_wechat__6ld2s"
-            >
-              <span className="AdminContactDock_pillLabel__zf1tN">微信</span>
-              <span className="AdminContactDock_pillIcon__IpTZT">
-                <svg className="AdminContactDock_icon__vrgFB" viewBox="0 0 24 24" fill="currentColor" focusable="false" strokeWidth={2} aria-hidden="true">
-                  <path d="M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 0 1 .213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 0 0 .167-.054l1.903-1.114a.864.864 0 0 1 .717-.098 10.16 10.16 0 0 0 2.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178A1.17 1.17 0 0 1 4.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178 1.17 1.17 0 0 1-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 0 1 .598.082l1.584.926a.272.272 0 0 0 .14.047c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 0 1-.023-.156.49.49 0 0 1 .201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.03zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.969-.982z" />
-                </svg>
-              </span>
-            </button>
-            <div
-              id="admin-contact-wechat-detail"
-              className={`AdminContactDock_tooltip__3JuFI AdminContactDock_tooltipWechat__W1IjC ${
-                wechatOpen ? 'AdminContactDock_tooltipOpen__pAXVl' : ''
-              }`}
-              role="dialog"
-              aria-label="微信联系详情"
-              aria-hidden={!wechatOpen}
-            >
-              {wechatOpen && settings ? (
-                <div className="AdminContactDock_detailContent__Mx6_8">
-                  {settings.wechat.qrUrl ? (
-                    <img className="AdminContactDock_qrCode__ak3SE" src={settings.wechat.qrUrl} alt="微信二维码" width={132} height={132} />
-                  ) : null}
-                  <span className="AdminContactDock_contactLine__IgBvF">{settings.wechat.id}</span>
-                  {settings.wechat.note ? (
-                    <span className="AdminContactDock_contactLine__IgBvF">{settings.wechat.note}</span>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </li>
-
-          <li className="AdminContactDock_iconContent__Yt49j">
-            <button
-              type="button"
-              aria-label="Telegram联系方式"
-              aria-expanded={telegramOpen}
-              aria-controls="admin-contact-telegram-detail"
-              tabIndex={expanded ? 0 : -1}
-              onClick={() => {
-                setTelegramOpen((v) => !v);
-                setWechatOpen(false);
-              }}
-              className="AdminContactDock_link__CuQXH AdminContactDock_telegram__Wu158"
-            >
-              <span className="AdminContactDock_pillLabel__zf1tN">Telegram</span>
-              <span className="AdminContactDock_pillIcon__IpTZT">
-                <svg className="AdminContactDock_icon__vrgFB" viewBox="0 0 24 24" fill="currentColor" focusable="false" strokeWidth={2} aria-hidden="true">
-                  <path d="M23.91 3.79 20.3 20.84c-.25 1.21-.98 1.5-2 .94l-5.5-4.07-2.66 2.57c-.3.3-.55.56-1.1.56-.72 0-.6-.27-.84-.95L6.3 13.7.85 12c-1.18-.35-1.19-1.16.26-1.75l21.26-8.2c.97-.43 1.9.24 1.54 1.74z" />
-                </svg>
-              </span>
-            </button>
-            <div
-              id="admin-contact-telegram-detail"
-              className={`AdminContactDock_tooltip__3JuFI AdminContactDock_tooltipTelegram__EqT8R ${
-                telegramOpen ? 'AdminContactDock_tooltipOpen__pAXVl' : ''
-              }`}
-              role="dialog"
-              aria-label="Telegram联系详情"
-              aria-hidden={!telegramOpen}
-            >
-              {telegramOpen && settings ? (
-                <a
-                  className="AdminContactDock_detailAction__KQ98B"
-                  href={settings.telegram.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  @{settings.telegram.username}
-                </a>
-              ) : null}
-            </div>
-          </li>
-
-          <li className="AdminContactDock_iconContent__Yt49j">
-            <button
-              type="button"
-              aria-label="在线客服"
-              aria-haspopup="dialog"
-              aria-expanded={chatOpen}
-              aria-controls="admin-contact-chat-window"
-              tabIndex={expanded ? 0 : -1}
-              onClick={() => setChatOpen((v) => !v)}
-              className="AdminContactDock_chatButton__jZVL4 "
-            >
-              <span className="AdminContactDock_chatIcon__UPJym">
-                <span className="AdminContactDock_chatIconInner__rJQJS">
-                  <ChatBubble />
-                </span>
-                <span
-                  className={`AdminContactDock_chatDot__qbXUR ${
-                    online ? 'AdminContactDock_chatDotOnline__fOKYa' : 'AdminContactDock_chatDotOffline__UFX0H'
-                  }`}
-                  aria-hidden="true"
-                />
-              </span>
-              <span className="AdminContactDock_chatReveal__IAweD">
-                <span className="AdminContactDock_chatDivider__UVTUl" aria-hidden="true" />
-                <span className="AdminContactDock_chatCopy__DellM">
-                  <strong>在线客服</strong>
-                  <span>{online ? '客服在线' : '客服离线'}</span>
-                </span>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.6}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="lucide lucide-chevron-right AdminContactDock_chatChevron___JuS8"
-                  aria-hidden="true"
-                >
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </span>
-            </button>
-          </li>
-          {/*
-            The live dock ends with a 意见反馈 entry
-            (`AdminContactDock_link__CuQXH AdminContactDock_feedback__Cvk0l`,
-            aria-controls="admin-contact-feedback-window") which opens a dialog.
-            The dialog body itself is created lazily on the site, so it is not in
-            any capture: this form is a faithful-looking stand-in, marked as
-            inferred, and it posts to the local /api/feedback stub.
-          */}
-          <li className="AdminContactDock_iconContent__Yt49j">
-            <button
-              type="button"
-              aria-label="意见反馈"
-              aria-haspopup="dialog"
-              aria-expanded={feedbackOpen}
-              aria-controls="admin-contact-feedback-window"
-              className="AdminContactDock_link__CuQXH AdminContactDock_feedback__Cvk0l"
-              onClick={() => {
-                setFeedbackOpen((v) => !v);
-                setExpanded(true);
-              }}
-            >
-              <span className="AdminContactDock_pillLabel__zf1tN">意见反馈</span>
-              <span className="AdminContactDock_pillIcon__IpTZT">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width={24}
-                  height={24}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="lucide lucide-lightbulb AdminContactDock_icon__vrgFB"
-                  aria-hidden="true"
-                >
-                  <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
-                  <path d="M9 18h6" />
-                  <path d="M10 22h4" />
-                </svg>
-              </span>
-            </button>
-          </li>
-        </ul>
       </div>
 
       {chatOpen ? (

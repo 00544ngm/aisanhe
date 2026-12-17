@@ -2070,3 +2070,341 @@ html[data-theme='dark'] .wp-tilt-pop-btn--clear {
   background: var(--bg-card-hover, rgba(128, 128, 128, .1)) !important;
   color: var(--text-primary) !important;
 }
+
+/* ================================================================
+ * 统一毛玻璃浮层：左侧通知弹窗 / 主题菜单 / 右下角极简客服悬浮钮
+ * ================================================================ */
+.wp-glass-pop {
+  background: color-mix(in srgb, var(--bg-elevated, var(--bg-card)) 90%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, var(--border)) !important;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+  color: var(--text-primary) !important;
+}
+
+/* 通知弹窗 */
+.wp-notif-pop {
+  position: absolute !important;
+  bottom: 42px !important;
+  left: -8px !important;
+  z-index: 60 !important;
+  width: 296px !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+}
+.wp-notif-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 10px 12px !important;
+  border-bottom: 1px solid var(--border-subtle, var(--border)) !important;
+}
+.wp-notif-head__title {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+}
+.wp-notif-head__badge {
+  font-style: normal !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  padding: 1px 6px !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, transparent) !important;
+  color: var(--accent-pink, #ff58ae) !important;
+}
+.wp-notif-head__close {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--text-muted, #8a8d94) !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.wp-notif-head__close:hover {
+  background: var(--bg-card-hover) !important;
+  color: var(--text-primary) !important;
+}
+.wp-notif-body {
+  max-height: 280px !important;
+  overflow-y: auto !important;
+  padding: 6px !important;
+}
+.wp-notif-empty {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 26px 12px !important;
+  text-align: center !important;
+  gap: 6px !important;
+}
+.wp-notif-empty__icon {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 50% !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-secondary) !important;
+  color: var(--text-muted, #8a8d94) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin-bottom: 2px !important;
+}
+.wp-notif-empty__text {
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: var(--text-secondary) !important;
+}
+.wp-notif-empty__sub {
+  font-size: 11px !important;
+  color: var(--text-muted, #8a8d94) !important;
+}
+.wp-notif-item {
+  padding: 8px 9px !important;
+  border-radius: 9px !important;
+  transition: background .12s ease !important;
+}
+.wp-notif-item:hover {
+  background: var(--bg-card-hover) !important;
+}
+.wp-notif-item__row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.wp-notif-item__dot {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  background: var(--accent-pink, #ff58ae) !important;
+  flex-shrink: 0 !important;
+}
+.wp-notif-item__title {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+  line-height: 1.4 !important;
+}
+.wp-notif-item__desc {
+  margin-top: 3px !important;
+  padding-left: 12px !important;
+  font-size: 11px !important;
+  color: var(--text-secondary) !important;
+  line-height: 1.45 !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+.wp-notif-item__time {
+  margin-top: 4px !important;
+  padding-left: 12px !important;
+  font-size: 10px !important;
+  color: var(--text-muted, #8a8d94) !important;
+}
+
+/* 主题切换菜单 */
+.wp-theme-pop {
+  position: absolute !important;
+  bottom: 42px !important;
+  left: 0 !important;
+  z-index: 60 !important;
+  width: 146px !important;
+  padding: 5px !important;
+  border-radius: 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+.wp-theme-opt {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  padding: 7px 9px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background .12s ease, color .12s ease !important;
+}
+.wp-theme-opt:hover {
+  background: var(--bg-card-hover) !important;
+  color: var(--text-primary) !important;
+}
+.wp-theme-opt[data-active='1'] {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 13%, transparent) !important;
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
+}
+.wp-theme-opt__left {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+}
+.wp-theme-opt__check {
+  color: var(--accent-pink, #ff58ae) !important;
+}
+
+/* 右下角极简客服悬浮钮 + 毛玻璃菜单 */
+.wp-contact-dock {
+  width: auto !important;
+  height: auto !important;
+  right: 18px !important;
+  bottom: 18px !important;
+  z-index: 4400 !important;
+}
+.wp-contact-wrap {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.wp-contact-fab {
+  position: relative !important;
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 14%, var(--border)) !important;
+  background: color-mix(in srgb, var(--bg-elevated, var(--bg-card)) 88%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+  color: var(--text-secondary) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .08) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  transition: transform .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease !important;
+}
+.wp-contact-fab:hover,
+.wp-contact-fab[data-open='1'] {
+  color: var(--text-primary) !important;
+  border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 55%, var(--border)) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .3), 0 0 16px color-mix(in srgb, var(--accent-pink, #ff58ae) 22%, transparent) !important;
+  transform: translateY(-1px) !important;
+}
+.wp-contact-fab__dot {
+  position: absolute !important;
+  right: 1px !important;
+  top: 1px !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid var(--bg-elevated, var(--bg-card)) !important;
+  background: #22c55e !important;
+}
+.wp-contact-fab__dot[data-online='0'] {
+  background: var(--text-muted, #8a8d94) !important;
+}
+.wp-contact-menu {
+  position: absolute !important;
+  right: 0 !important;
+  bottom: 50px !important;
+  width: 176px !important;
+  padding: 5px !important;
+  border-radius: 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+.wp-contact-item {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 8px 10px !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  transition: background .12s ease, color .12s ease !important;
+}
+.wp-contact-item:hover,
+.wp-contact-item[data-active='1'] {
+  background: color-mix(in srgb, var(--accent-pink, #ff58ae) 12%, var(--bg-card-hover, transparent)) !important;
+}
+.wp-contact-item__left {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+.wp-contact-item__left svg {
+  color: var(--text-secondary) !important;
+}
+.wp-contact-item:hover .wp-contact-item__left svg,
+.wp-contact-item[data-active='1'] .wp-contact-item__left svg {
+  color: var(--accent-pink, #ff58ae) !important;
+}
+.wp-contact-item__tag {
+  font-size: 10px !important;
+  padding: 1px 6px !important;
+  border-radius: 999px !important;
+  background: rgba(34, 197, 94, .14) !important;
+  color: #22c55e !important;
+}
+.wp-contact-item__tag[data-online='0'] {
+  background: var(--bg-secondary) !important;
+  color: var(--text-muted, #8a8d94) !important;
+}
+.wp-contact-item__sub {
+  font-size: 10.5px !important;
+  color: var(--text-muted, #8a8d94) !important;
+}
+.wp-contact-detail {
+  padding: 8px !important;
+  margin: 2px 4px 4px !important;
+  border-radius: 9px !important;
+  background: var(--bg-secondary) !important;
+  border: 1px solid var(--border-subtle, var(--border)) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 5px !important;
+  text-align: center !important;
+}
+.wp-contact-qr {
+  border-radius: 8px !important;
+  background: #fff !important;
+  padding: 4px !important;
+  display: block !important;
+}
+.wp-contact-line {
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+  word-break: break-all !important;
+}
+.wp-contact-note {
+  font-size: 10.5px !important;
+  color: var(--text-secondary) !important;
+}
+.wp-contact-link {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--accent-pink, #ff58ae) !important;
+  text-decoration: none !important;
+}
+.wp-contact-link:hover {
+  text-decoration: underline !important;
+}

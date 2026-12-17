@@ -437,19 +437,46 @@ export function AppSidebar({
             <LucideBell width={16} height={16} />
           </IconButton>
           {notifOpen ? (
-            <div role="dialog" aria-label="通知" style={{ position: 'absolute', bottom: 40, left: -8, zIndex: 40, width: 300, maxHeight: 340, overflowY: 'auto', padding: 6, borderRadius: 12, border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated, var(--bg-primary))', boxShadow: '0 12px 30px rgba(0,0,0,.18)' }}>
-              <div style={{ padding: '6px 8px', fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>通知</div>
-              {notifLoading ? (
-                <div style={{ padding: '10px 8px', fontSize: 12, color: 'var(--text-muted)' }}>加载中…</div>
-              ) : notifItems.length === 0 ? (
-                <div style={{ padding: '10px 8px', fontSize: 12, color: 'var(--text-muted)' }}>暂无通知</div>
-              ) : notifItems.map((item) => (
-                <div key={item.id} style={{ padding: '8px', borderRadius: 8, borderTop: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.45 }}>{item.title}</div>
-                  {item.body ? <div style={{ marginTop: 2, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.body}</div> : null}
-                  {item.createdAt ? <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-muted)' }}>{String(item.createdAt).slice(0, 10)}</div> : null}
-                </div>
-              ))}
+            <div role="dialog" aria-label="通知" className="wp-glass-pop wp-notif-pop">
+              <div className="wp-notif-head">
+                <span className="wp-notif-head__title">
+                  <LucideBell width={14} height={14} />
+                  <span>通知</span>
+                  {notifItems.length > 0 ? <em className="wp-notif-head__badge">{notifItems.length}</em> : null}
+                </span>
+                <button
+                  type="button"
+                  className="wp-notif-head__close"
+                  aria-label="关闭通知"
+                  onClick={() => setNotifOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <div className="wp-notif-body">
+                {notifLoading ? (
+                  <div className="wp-notif-empty">
+                    <span className="wp-notif-empty__text">加载中…</span>
+                  </div>
+                ) : notifItems.length === 0 ? (
+                  <div className="wp-notif-empty">
+                    <span className="wp-notif-empty__icon" aria-hidden="true">
+                      <LucideBell width={18} height={18} />
+                    </span>
+                    <span className="wp-notif-empty__text">暂无新通知</span>
+                    <span className="wp-notif-empty__sub">系统动态与消息会显示在这里</span>
+                  </div>
+                ) : notifItems.map((item) => (
+                  <div key={item.id} className="wp-notif-item">
+                    <div className="wp-notif-item__row">
+                      <i className="wp-notif-item__dot" aria-hidden="true" />
+                      <span className="wp-notif-item__title">{item.title}</span>
+                    </div>
+                    {item.body ? <div className="wp-notif-item__desc">{item.body}</div> : null}
+                    {item.createdAt ? <div className="wp-notif-item__time">{String(item.createdAt).slice(0, 10)}</div> : null}
+                  </div>
+                ))}
+              </div>
             </div>
           ) : null}
         </div>)}
@@ -461,26 +488,50 @@ export function AppSidebar({
             aria-label="主题"
             title={`${t('主题')}: ${theme === 'light' ? t('浅色') : theme === 'dark' ? t('深色') : t('跟随系统')}`}
             onClick={() => setThemeOpen((v) => !v)}
-            style={{ width: 32, height: 32, borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
+            style={{ width: 32, height: 32, borderRadius: 8, border: 'none', background: themeOpen ? 'var(--bg-card-hover)' : 'transparent', color: themeOpen ? 'var(--text-primary)' : 'var(--text-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
           >
             <LucidePalette width={16} height={16} />
           </button>
           {themeOpen ? (
-            <div role="listbox" style={{ position: 'absolute', bottom: 40, left: 0, zIndex: 30, width: 132, padding: 4, borderRadius: 12, border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated, var(--bg-primary))', boxShadow: '0 12px 30px rgba(0,0,0,.18)' }}>
-              {([['light', '浅色'], ['dark', '深色'], ['system', '跟随系统']] as const).map(([value, label]) => (
+            <div role="listbox" className="wp-glass-pop wp-theme-pop">
+              {([
+                ['light', '浅色', (
+                  <svg key="i-light" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+                  </svg>
+                )],
+                ['dark', '深色', (
+                  <svg key="i-dark" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                  </svg>
+                )],
+                ['system', '跟随系统', (
+                  <svg key="i-sys" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8" /><path d="M12 17v4" />
+                  </svg>
+                )],
+              ] as const).map(([value, label, icon]) => (
                 <button
                   key={value}
                   type="button"
                   role="option"
                   aria-selected={theme === value}
+                  className="wp-theme-opt"
+                  data-active={theme === value ? '1' : '0'}
                   onClick={() => {
                     onThemeChange(value);
                     setThemeOpen(false);
                   }}
-                  style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', padding: '6px 8px', borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--text-primary)', fontSize: 12, cursor: 'pointer' }}
                 >
-                  <span>{t(label)}</span>
-                  {theme === value ? <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent-pink)' }} /> : null}
+                  <span className="wp-theme-opt__left">
+                    {icon}
+                    <span>{t(label)}</span>
+                  </span>
+                  {theme === value ? (
+                    <svg className="wp-theme-opt__check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  ) : null}
                 </button>
               ))}
             </div>
