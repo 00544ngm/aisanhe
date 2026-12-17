@@ -1265,9 +1265,9 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
-              onGenerated={(urls) => {
+              onGenerated={(urls, p) => {
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: '', model, kind: 'image' })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image' })),
                   ...prev,
                 ]);
               }}

@@ -280,7 +280,7 @@ export function SuitePlanPanel({
             references: refs,
           });
           const urls = made.map((m) => m.url).filter(Boolean);
-          if (urls.length) onGenerated(urls, plan.type);
+          if (urls.length) onGenerated(urls, finalPrompt);
         } catch (e) {
           notify(`「${plan.type}」出图失败：${e instanceof Error ? e.message : String(e)}`);
         } finally {
@@ -330,7 +330,7 @@ export function SuitePlanPanel({
             references: productImgs.slice(0, 3),
           });
           const urls = made.map((m) => m.url).filter(Boolean);
-          if (urls.length) onGenerated(urls, scene);
+          if (urls.length) onGenerated(urls, prompt);
         } catch (e) {
           notify(`「${scene}」裂变失败：${e instanceof Error ? e.message : String(e)}`);
         } finally {

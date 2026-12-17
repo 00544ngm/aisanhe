@@ -203,7 +203,7 @@ export function ImitatePanel({
   ratioOptions?: string[];
   onModel: (id: string) => void;
   notify: (msg: string) => void;
-  onGenerated: (urls: string[]) => void;
+  onGenerated: (urls: string[], prompt?: string) => void;
   /** 提交出图时立刻在画布上放一张「生成中」卡片，别让用户以为没反应 */
   onPending?: (info: { id: string; name: string }) => void;
   onPendingDone?: (id: string) => void;
@@ -428,7 +428,7 @@ export function ImitatePanel({
         made.forEach((m) => { if (m.url) urls.push(m.url); });
       }
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'done' } : p)));
-      if (urls.length) onGenerated(urls);
+      if (urls.length) onGenerated(urls, finalPrompt);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'error', error: msg } : p)));
