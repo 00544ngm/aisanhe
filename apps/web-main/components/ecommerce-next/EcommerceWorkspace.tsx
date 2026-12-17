@@ -365,6 +365,7 @@ export default function EcommerceWorkspace() {
   const [reverseBusy, setReverseBusy] = React.useState(false);
 
   const [optKeepAngle, setOptKeepAngle] = React.useState(true);
+  const [optBrandOpen, setOptBrandOpen] = React.useState(false);
   const optKeep = useKeepRefs<string>('ecommerce.opt', optRefs, setOptRefs, OPT_REF_MAX);
   const comboAKeep = useKeepRefs<string>('ecommerce.comboA', comboA, setComboA, 4, { flagScope: 'ecommerce.combo' });
   useKeepRefs<string>('ecommerce.comboB', comboB, setComboB, 4, { flagScope: 'ecommerce.combo', keep: comboAKeep.keep });
@@ -1417,18 +1418,17 @@ export default function EcommerceWorkspace() {
               />
               {tab === 'optimize' ? (
                 <>
-                  <Section
-                    title="商品原图"
-                    extra={
+                  <section className="generate-control-section">
+                    <div className="generate-section-row">
+                      <span className="generate-control-label">
+                        <span className="ec-req-star" aria-hidden="true">*</span>
+                        商品原图
+                      </span>
                       <span className="generate-reference-meta" style={{ gap: 6 }}>
                         <KeepRefsPill keep={optKeep.keep} onToggle={optKeep.toggle} />
                         <span className="generate-reference-multiselect-badge">可多选</span>
                         <span className="generate-reference-count">{optRefs.length}/{OPT_REF_MAX}</span>
                       </span>
-                    }
-                  >
-                    <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 8 }}>
-                      每张独立优化一遍；只改配色、文案与质感，产品本身保持不变
                     </div>
                     <TiltRefDock
                       images={optRefs}
@@ -1439,6 +1439,9 @@ export default function EcommerceWorkspace() {
                       onRemove={removeOptRef}
                       onClear={() => setOptRefs([])}
                     />
+                    <div className="ec-upload-subhint">
+                      每张独立优化一遍；只改配色、文案与质感，产品本身保持不变
+                    </div>
                     {optRefs.length > 1 ? (
                       <>
                         <div className="ec-card-hint" style={{ marginTop: 6 }}>
@@ -1450,7 +1453,7 @@ export default function EcommerceWorkspace() {
                         </label>
                       </>
                     ) : null}
-                  </Section>
+                  </section>
                   <Section title="人群定位说明">
                     <textarea
                       className="ec-textarea"
@@ -1459,19 +1462,39 @@ export default function EcommerceWorkspace() {
                       onChange={(e) => setOptTarget(e.target.value)}
                       placeholder="例如：25–35 岁都市白领，租房小户型，注重收纳与颜值，客单价 100–200 元"
                     />
-                  </Section>
-                  <Section title="品牌名（可选）">
-                    <input
-                      className="ec-input"
-                      value={optBrand}
-                      onChange={(e) => setOptBrand(e.target.value)}
-                      placeholder="填写后模板会改为「保留该品牌名」"
-                    />
                     <label className="ec-switch" style={{ marginTop: 8 }}>
                       <input type="checkbox" checked={optKeepAngle} onChange={(e) => setOptKeepAngle(e.target.checked)} />
                       <span>保持原产品角度（取消勾选则允许适度优化视角）</span>
                     </label>
                   </Section>
+                  <section className="generate-control-section" style={{ gap: 0 }}>
+                    <div className="ec-fold">
+                      <button
+                        type="button"
+                        className="ec-fold-head"
+                        data-open={optBrandOpen ? '1' : '0'}
+                        onClick={() => setOptBrandOpen((v) => !v)}
+                      >
+                        <span className="ec-fold-head__left">
+                          <span>品牌名</span>
+                          {optBrand.trim() ? <i className="ec-fold-dot" aria-hidden="true" /> : null}
+                        </span>
+                        <svg className="ec-fold-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                      </button>
+                      {optBrandOpen ? (
+                        <div className="ec-fold-body">
+                          <input
+                            className="ec-input"
+                            value={optBrand}
+                            onChange={(e) => setOptBrand(e.target.value)}
+                            placeholder="填写后模板会改为「保留该品牌名」"
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                  </section>
                   <Section title="提示词">
                     <details className="ec-prompt-details">
                       <summary>查看实际提示词（{optPromptPreview.length} 字，模板 {IMAGE_OPTIMIZATION_TEMPLATE_LENGTH} 字）</summary>

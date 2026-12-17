@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Section, SubmitBar, ModelPicker } from './Panels';
+import { PARAM_ICON_COUNT, PARAM_ICON_RATIO, PARAM_ICON_RES, Section, SubmitBar, ModelPicker } from './Panels';
 import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { KeepRefsPill, useKeepRefs } from './useKeepRefs';
@@ -20,24 +20,31 @@ const SIZES = [
   { value: '2048x2048', label: '2K（2048×2048）' },
 ];
 
-const PARAM_ICON_COUNT = (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="8" y="8" width="12" height="12" rx="2.5" />
-    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-  </svg>
-);
-const PARAM_ICON_RATIO = (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="4" y="4" width="16" height="16" rx="2.5" />
-  </svg>
-);
-const PARAM_ICON_RES = (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="4" width="18" height="12" rx="2" />
-    <path d="M8 20h8" />
-    <path d="M12 16v4" />
-  </svg>
-);
+function FoldField({
+  label,
+  filled,
+  children,
+}: {
+  label: string;
+  filled?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className="ec-fold">
+      <button type="button" className="ec-fold-head" data-open={open ? '1' : '0'} onClick={() => setOpen((v) => !v)}>
+        <span className="ec-fold-head__left">
+          <span>{label}</span>
+          {filled ? <i className="ec-fold-dot" aria-hidden="true" /> : null}
+        </span>
+        <svg className="ec-fold-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open ? <div className="ec-fold-body">{children}</div> : null}
+    </div>
+  );
+}
 
 export function SingleToolsPanel({
   model,
@@ -63,18 +70,18 @@ export function SingleToolsPanel({
   onPendingDone?: (id: string) => void;
 }) {
   const [tool, setTool] = React.useState<SingleToolKey>('translate');
-  const [refs, setRefs] = React.useState<string[]>([]);
+  const [mainRefs, setMainRefs] = React.useState<string[]>([]);
+  const [assistRefs, setAssistRefs] = React.useState<string[]>([]);
   const [modelRefs, setModelRefs] = React.useState<string[]>([]);
 
-  const refsKeep = useKeepRefs<string>('singleTools.refs', refs, setRefs, 6, { flagScope: 'singleTools' });
-  useKeepRefs<string>('singleTools.modelRefs', modelRefs, setModelRefs, 2, {
-    flagScope: 'singleTools',
-    keep: refsKeep.keep,
-  });
+  const refsKeep = useKeepRefs<string>('singleTools.main', mainRefs, setMainRefs, 1, { flagScope: 'singleTools' });
+  useKeepRefs<string>('singleTools.assist', assistRefs, setAssistRefs, 2, { flagScope: 'singleTools', keep: refsKeep.keep });
+  useKeepRefs<string>('singleTools.modelRefs', modelRefs, setModelRefs, 1, { flagScope: 'singleTools', keep: refsKeep.keep });
 
-  const [productInfo, setProductInfo] = React.useState('');
+  const [productInfo, setProductInfo] = React.useState('商品名称：\n长宽高(cm)：');
   const [targetLang, setTargetLang] = React.useState(TRANSLATE_LANGUAGES[0].value);
-  const [copyHeadline, setCopyHeadline] = React.useState('');
+  const [sellingPoint, setSellingPoint] = React.useState('');
+  const [brandName, setBrandName] = React.useState('');
   const [extra, setExtra] = React.useState('');
 
   const [count, setCount] = React.useState(1);
@@ -95,18 +102,25 @@ export function SingleToolsPanel({
     files: FileList | null,
     current: string[],
     max: number,
-    setter: (v: string[]) => void,
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
   ) => {
     if (!files?.length) return;
     const picked = Array.from(files).slice(0, Math.max(0, max - current.length));
     if (!picked.length) return;
     const encoded = await Promise.all(picked.map((f) => fileToDataUrl(f)));
-    setter([...current, ...encoded].slice(0, max));
+    setter((prev) => [...prev, ...encoded].slice(0, max));
   };
+
+  const canRun = Boolean(
+    mainRefs.length > 0 &&
+    !running &&
+    (meta.sellingPointMode !== 'required' || sellingPoint.trim().length > 0),
+  );
 
   const run = async () => {
     if (running) return;
-    if (!refs.length) return notify('请先上传商品图 / 原图');
+    if (!mainRefs.length) return notify('请先上传商品主参考图 / 原图');
+    if (meta.sellingPointMode === 'required' && !sellingPoint.trim()) return notify('请先填写商品卖点');
     if (!model) return notify('请先选择模型');
 
     setRunning(true);
@@ -114,13 +128,18 @@ export function SingleToolsPanel({
       tool,
       productInfo,
       targetLang,
-      copyHeadline,
+      sellingPoint,
+      brandName: meta.hasBrand ? brandName : '',
       extra,
       hasModelRef: Boolean(meta.hasModelRef && modelRefs.length > 0),
     });
-    const sendRefs = meta.hasModelRef && modelRefs.length ? [...refs, ...modelRefs] : refs;
+    const sendRefs = [
+      ...mainRefs,
+      ...(meta.hasAssistRef ? assistRefs : []),
+      ...(meta.hasModelRef ? modelRefs : []),
+    ];
     const pendingId = `single-${Date.now()}`;
-    onPending?.({ id: pendingId, name: `${meta.label}` });
+    onPending?.({ id: pendingId, name: meta.label });
 
     try {
       const res = await submitImage({
@@ -153,7 +172,7 @@ export function SingleToolsPanel({
           options={SINGLE_TOOLS.map((t) => ({ value: t.key, label: t.label }))}
           onChange={(v) => setTool(v as SingleToolKey)}
         />
-        <div className="ec-card-hint" style={{ marginTop: 6 }}>{meta.desc}</div>
+        <div className="ec-upload-subhint">{meta.desc}</div>
       </Section>
 
       <ModelPicker
@@ -164,48 +183,74 @@ export function SingleToolsPanel({
         modelSpecs={modelSpecs}
       />
 
-      <Section
-        title={tool === 'translate' || tool === 'upscale_hd' ? '待处理原图' : '商品参考图'}
-        extra={
+      <section className="generate-control-section">
+        <div className="generate-section-row">
+          <span className="generate-control-label">
+            <span className="ec-req-star" aria-hidden="true">*</span>
+            {tool === 'translate' || tool === 'upscale_hd' ? '待处理原图' : '商品主参考图'}
+          </span>
           <span className="generate-reference-meta" style={{ gap: 6 }}>
             <KeepRefsPill keep={refsKeep.keep} onToggle={refsKeep.toggle} />
-            <span className="generate-reference-multiselect-badge">可多选</span>
-            <span className="generate-reference-count">{refs.length}/6</span>
+            <span className="generate-reference-count">{mainRefs.length}/1</span>
           </span>
-        }
-      >
+        </div>
         <TiltRefDock
-          images={refs}
-          max={6}
+          images={mainRefs}
+          max={1}
           enablePaste
-          altPrefix="商品图"
-          onAdd={(f) => void addFiles(f, refs, 6, setRefs)}
-          onRemove={(i) => setRefs((prev) => prev.filter((_, k) => k !== i))}
-          onClear={() => setRefs([])}
+          altPrefix="主参考图"
+          onAdd={(f) => void addFiles(f, mainRefs, 1, setMainRefs)}
+          onRemove={(i) => setMainRefs((prev) => prev.filter((_, k) => k !== i))}
+          onClear={() => setMainRefs([])}
         />
-      </Section>
+        <div className="ec-upload-subhint">
+          {tool === 'translate'
+            ? '1 张需要翻译文案的电商原图'
+            : tool === 'upscale_hd'
+              ? '1 张需要提升清晰度的原图'
+              : '1 张商品白底图供 AI 主要参考'}
+        </div>
+      </section>
+
+      {meta.hasAssistRef ? (
+        <section className="generate-control-section">
+          <div className="generate-section-row">
+            <span className="generate-control-label">商品辅助图</span>
+            <span className="generate-reference-meta" style={{ gap: 6 }}>
+              <span className="generate-reference-multiselect-badge">可多选</span>
+              <span className="generate-reference-count">{assistRefs.length}/2</span>
+            </span>
+          </div>
+          <TiltRefDock
+            images={assistRefs}
+            max={2}
+            altPrefix="商品辅助图"
+            onAdd={(f) => void addFiles(f, assistRefs, 2, setAssistRefs)}
+            onRemove={(i) => setAssistRefs((prev) => prev.filter((_, k) => k !== i))}
+            onClear={() => setAssistRefs([])}
+          />
+          <div className="ec-upload-subhint">0–2 张其他角度的商品图辅助 AI 强化理解</div>
+        </section>
+      ) : null}
 
       {meta.hasModelRef ? (
-        <Section
-          title="模特参考图（可选）"
-          extra={
+        <section className="generate-control-section">
+          <div className="generate-section-row">
+            <span className="generate-control-label">模特参考图</span>
             <span className="generate-reference-meta" style={{ gap: 6 }}>
-              <span className="generate-reference-count">{modelRefs.length}/2</span>
+              <span className="generate-reference-count">{modelRefs.length}/1</span>
             </span>
-          }
-        >
-          <div className="ec-card-hint" style={{ marginTop: 0, marginBottom: 6 }}>
-            不传则由 AI 自动匹配契合商品的模特
           </div>
           <TiltRefDock
             images={modelRefs}
-            max={2}
+            max={1}
             altPrefix="模特图"
-            onAdd={(f) => void addFiles(f, modelRefs, 2, setModelRefs)}
+            onAdd={(f) => void addFiles(f, modelRefs, 1, setModelRefs)}
             onRemove={(i) => setModelRefs((prev) => prev.filter((_, k) => k !== i))}
             onClear={() => setModelRefs([])}
           />
-        </Section>
+          <div className="ec-upload-subhint">可选，不传则由 AI 自动匹配契合商品的模特</div>
+        </section>
       ) : null}
 
       {meta.hasLanguage ? (
@@ -221,37 +266,61 @@ export function SingleToolsPanel({
       ) : null}
 
       {meta.needsProductInfo ? (
-        <Section title="商品信息（可选）">
+        <section className="generate-control-section">
+          <div className="generate-section-row">
+            <span className="generate-control-label">
+              <span className="ec-req-star" aria-hidden="true">*</span>
+              商品基础信息（输入生图更精准）
+            </span>
+          </div>
           <textarea
             className="ec-textarea"
-            rows={2}
+            style={{ minHeight: 62 }}
             value={productInfo}
             onChange={(e) => setProductInfo(e.target.value)}
-            placeholder="商品名称、大致尺寸（cm）及用途，填写后比例更精准"
+            placeholder={'商品名称：\n长宽高(cm)：'}
           />
-        </Section>
+        </section>
       ) : null}
 
-      {meta.hasCopy ? (
-        <Section title="卖点文案（可选）">
+      {meta.sellingPointMode ? (
+        <section className="generate-control-section">
+          <div className="generate-section-row">
+            <span className="generate-control-label">
+              {meta.sellingPointMode === 'required' ? <span className="ec-req-star" aria-hidden="true">*</span> : null}
+              商品卖点{meta.sellingPointMode === 'optional' ? '（选填）' : ''}
+            </span>
+          </div>
           <input
             className="ec-input"
-            value={copyHeadline}
-            onChange={(e) => setCopyHeadline(e.target.value)}
-            placeholder="例如：主标题「手工陶艺」｜副标题「釉面细腻 · 匠心之作」"
+            value={sellingPoint}
+            onChange={(e) => setSellingPoint(e.target.value)}
+            placeholder={meta.sellingPointMode === 'required' ? '如：安全无污染、持久稳固' : '请输入卖点（可选）'}
           />
-        </Section>
+        </section>
       ) : null}
 
-      <Section title="画面 / 风格要求（可选）">
-        <textarea
-          className="ec-textarea"
-          rows={3}
-          value={extra}
-          onChange={(e) => setExtra(e.target.value)}
-          placeholder={meta.defaultExtraPlaceholder}
-        />
-      </Section>
+      <section className="generate-control-section" style={{ gap: 0 }}>
+        <FoldField label={tool === 'translate' || tool === 'upscale_hd' ? '补充要求' : '生成要求'} filled={Boolean(extra.trim())}>
+          <textarea
+            className="ec-textarea"
+            style={{ minHeight: 56 }}
+            value={extra}
+            onChange={(e) => setExtra(e.target.value)}
+            placeholder={meta.defaultExtraPlaceholder}
+          />
+        </FoldField>
+        {meta.hasBrand ? (
+          <FoldField label="品牌名" filled={Boolean(brandName.trim())}>
+            <input
+              className="ec-input"
+              value={brandName}
+              onChange={(e) => setBrandName(e.target.value)}
+              placeholder="可输入品牌名"
+            />
+          </FoldField>
+        ) : null}
+      </section>
 
       <div className="ec-footer-dock">
         <div className="ec-seg-params">
@@ -293,7 +362,7 @@ export function SingleToolsPanel({
         <SubmitBar
           label={`${meta.label} · 立即生成`}
           busy={running}
-          disabled={!refs.length}
+          disabled={!canRun}
           onRun={() => void run()}
         />
       </div>
