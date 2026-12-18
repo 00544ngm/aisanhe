@@ -32,6 +32,8 @@ export type GenImage = {
   kind?: 'image' | 'video';
   /** 生成该图时使用的原图/参考图（用于大图弹窗 1:1 等宽原图对比） */
   sourceRefs?: string[];
+  /** 生成时间（时间戳或 ISO 串，用于画布卡片展示与区分批次） */
+  createdAt?: string | number;
 };
 
 export type VideoTask = {
@@ -231,7 +233,7 @@ export async function submitImage(input: SubmitImageInput): Promise<GenImage[]> 
     { method: 'POST', body: JSON.stringify(body), signal: input.signal },
   );
   if (!first.pending || !first.generationId) {
-    return (first.data || []).map((d) => ({ url: d.url, prompt: input.prompt, model: input.model, id: first.generationId }));
+    return (first.data || []).map((d) => ({ url: d.url, prompt: input.prompt, model: input.model, id: first.generationId, createdAt: Date.now() }));
   }
   const started = Date.now();
   while (Date.now() - started < 240_000) {
@@ -243,7 +245,7 @@ export async function submitImage(input: SubmitImageInput): Promise<GenImage[]> 
       { signal: input.signal },
     );
     if (r.status === 'done') {
-      return (r.data || []).map((d) => ({ url: d.url, prompt: input.prompt, model: input.model, id: first.generationId }));
+      return (r.data || []).map((d) => ({ url: d.url, prompt: input.prompt, model: input.model, id: first.generationId, createdAt: Date.now() }));
     }
     if (r.status === 'failed') throw new Error(r.error || '生成失败');
   }

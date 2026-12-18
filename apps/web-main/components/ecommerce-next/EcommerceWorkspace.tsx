@@ -457,6 +457,7 @@ export default function EcommerceWorkspace() {
               status: 'failed',
               error: item.error || '生成失败',
               kind: 'image',
+              createdAt: item.createdAt,
             });
             return;
           }
@@ -469,6 +470,7 @@ export default function EcommerceWorkspace() {
               model: item.model,
               status: 'done',
               kind: /\.mp4(\?|$)/i.test(url) ? 'video' : 'image',
+              createdAt: item.createdAt,
             });
           });
         });
@@ -1267,15 +1269,16 @@ export default function EcommerceWorkspace() {
               onPending={({ id, name }) => {
                 /* 点「出图」立刻在画布上摆一张生成中卡片，别让人干等几十秒没反应 */
                 setTiles((prev) => [
-                  { id, url: '', status: 'pending', prompt: name, model, kind: 'image' } as GenImage,
+                  { id, url: '', status: 'pending', prompt: name, model, kind: 'image', createdAt: Date.now() } as GenImage,
                   ...prev,
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
               onGenerated={(urls, p, sourceRefs) => {
                 if (sourceRefs?.length) urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs); });
+                const now = Date.now();
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, createdAt: now })),
                   ...prev,
                 ]);
               }}
@@ -1292,15 +1295,16 @@ export default function EcommerceWorkspace() {
               notify={notify}
               onPending={({ id, name }) => {
                 setTiles((prev) => [
-                  { id, url: '', status: 'pending', prompt: name, model, kind: 'image' } as GenImage,
+                  { id, url: '', status: 'pending', prompt: name, model, kind: 'image', createdAt: Date.now() } as GenImage,
                   ...prev,
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
               onGenerated={(urls, p, sourceRefs) => {
                 if (sourceRefs?.length) urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs); });
+                const now = Date.now();
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, createdAt: now })),
                   ...prev,
                 ]);
               }}
@@ -1317,15 +1321,16 @@ export default function EcommerceWorkspace() {
               notify={notify}
               onPending={({ id, name }) => {
                 setTiles((prev) => [
-                  { id, url: '', status: 'pending', prompt: name, model, kind: 'image' } as GenImage,
+                  { id, url: '', status: 'pending', prompt: name, model, kind: 'image', createdAt: Date.now() } as GenImage,
                   ...prev,
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
               onGenerated={(urls, p, sourceRefs) => {
                 if (sourceRefs?.length) urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs); });
+                const now = Date.now();
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, createdAt: now })),
                   ...prev,
                 ]);
               }}

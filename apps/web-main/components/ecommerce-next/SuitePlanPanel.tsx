@@ -255,8 +255,13 @@ export function SuitePlanPanel({
 
     let done = 0;
     const modName = mode === 'detail_set' ? 'detailed_set_pictures' : 'commerce_pictures';
-    await Promise.all(
-      valid.map(async (plan, idx) => {
+    let cursor = 0;
+    const workers = Math.min(5, valid.length);
+    const runWorker = async () => {
+      for (;;) {
+        const idx = cursor++;
+        if (idx >= valid.length) return;
+        const plan = valid[idx];
         const pendingId = `${mode}-pending-${plan.id}-${Date.now()}-${idx}`;
         onPending?.({ id: pendingId, name: plan.type });
         try {
@@ -288,8 +293,9 @@ export function SuitePlanPanel({
           done += 1;
           setStatusMsg(`已完成 ${done}/${valid.length} 张`);
         }
-      }),
-    );
+      }
+    };
+    await Promise.all(Array.from({ length: workers }, () => runWorker()));
     setRunning(false);
     setStatusMsg(`套图出图完成（共 ${valid.length} 张）`);
   };

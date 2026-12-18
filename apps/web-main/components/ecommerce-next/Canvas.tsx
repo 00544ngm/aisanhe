@@ -44,6 +44,46 @@ function formatShortModel(model?: string): string {
   return cleaned || model;
 }
 
+function formatTileTime(raw?: string | number): string {
+  if (raw == null || raw === '') return '';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return sameDay ? hm : `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`;
+}
+
+function formatFullTime(raw?: string | number): string {
+  if (raw == null || raw === '') return '';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function PendingTimer({ startedAt, busy }: { startedAt?: string | number; busy: boolean }) {
+  const startMs = React.useMemo(() => {
+    if (startedAt != null && startedAt !== '') {
+      const t = new Date(startedAt).getTime();
+      if (!Number.isNaN(t)) return t;
+    }
+    return Date.now();
+  }, [startedAt]);
+  const [sec, setSec] = React.useState(() => Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
+  React.useEffect(() => {
+    const id = window.setInterval(() => {
+      setSec(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [startMs]);
+  return <>{busy ? `正在生成 ${sec}s…` : `排队生成中 ${sec}s…`}</>;
+}
+
 export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onFeedback, feedbackMap, onQuickAction }: Props) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const stageRef = React.useRef<HTMLDivElement | null>(null);
@@ -448,14 +488,29 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
             >
               <header className="ec-tile-head">
                 <span
-                  title={tile.model || ''}
-                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 auto' }}
+                  title={tile.createdAt ? `${tile.model || ''} · ${formatFullTime(tile.createdAt)}` : tile.model || ''}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}
                 >
-                  {tile.status === 'pending'
-                    ? tile.kind === 'video' ? '视频生成中' : '生成中'
-                    : tile.status === 'failed'
-                    ? '生成失败'
-                    : formatShortModel(tile.model) || (tile.kind === 'video' ? '生成视频' : '生成图片')}
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+                    {tile.status === 'pending'
+                      ? tile.kind === 'video' ? '视频生成中' : '生成中'
+                      : tile.status === 'failed'
+                      ? '生成失败'
+                      : formatShortModel(tile.model) || (tile.kind === 'video' ? '生成视频' : '生成图片')}
+                  </span>
+                  {tile.createdAt && tile.status !== 'pending' ? (
+                    <span
+                      style={{
+                        flex: '0 0 auto',
+                        fontSize: 10.5,
+                        color: 'var(--text-muted, #8a8d94)',
+                        fontVariantNumeric: 'tabular-nums',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {formatTileTime(tile.createdAt)}
+                    </span>
+                  ) : null}
                 </span>
                 <span style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                   {tile.status !== 'pending' && onFeedback ? (
@@ -514,7 +569,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                     <div className="ec-curtain-glow" />
                     <div className="ec-curtain-brand">SanHe</div>
                     <div className="ec-curtain-bar"><span /></div>
-                    <div className="ec-curtain-text">{busy ? '正在生成…' : '排队中…'}</div>
+                    <div className="ec-curtain-text"><PendingTimer startedAt={tile.createdAt} busy={busy} /></div>
                   </div>
                 ) : tile.status === 'failed' ? (
                   <div className="ec-tile-pending" style={{ color: '#c62828' }}>{tile.error || '生成失败'}</div>
@@ -963,7 +1018,14 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 </div>
                 <div className="explore-detail-author-copy">
                   <strong>{formatShortModel(openTile.model) || '作品详情'}</strong>
-                  <span>{openTile.model && openTile.model !== formatShortModel(openTile.model) ? openTile.model : '电商生成作品'}</span>
+                  <span>
+                    {[
+                      openTile.model && openTile.model !== formatShortModel(openTile.model) ? openTile.model : '电商生成作品',
+                      openTile.createdAt ? formatFullTime(openTile.createdAt) : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
                 </div>
               </div>
 

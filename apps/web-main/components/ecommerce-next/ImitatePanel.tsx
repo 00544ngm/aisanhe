@@ -29,15 +29,58 @@ import {
   type SavedPlanRecord,
 } from './planHistoryStore';
 import { assembleFinalSuitePrompt, type SuitePlanItem } from './suitePrompts';
-import { submitImage, fileToDataUrl, type ModelOption } from './api';
+import { submitImage, fileToDataUrl, urlToDataUrl, type ModelOption } from './api';
 import {
   IMITATION_SYSTEM_PROMPT,
   ORIGINAL_RECOMPOSE_SYSTEM_PROMPT,
+  TWO_STEP_REWRITE_SYSTEM_PROMPT,
   buildImitationInstruction,
   buildOriginalRecomposeInstruction,
+  buildTwoStepRewriteInstruction,
+  buildProductSwapPrompt,
   buildImitationPlanName,
   type ImitationMode,
 } from './imitatePrompt';
+
+/** 滑动并发池：始终维持最多 `limit` 个任务并行，任意一个完成立刻补下一个，彻底避免撞上后端 5 并发 429 */
+async function runWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  let cursor = 0;
+  const n = Math.max(1, Math.min(limit, items.length));
+  const loop = async () => {
+    for (;;) {
+      const idx = cursor++;
+      if (idx >= items.length) return;
+      await worker(items[idx], idx);
+    }
+  };
+  await Promise.all(Array.from({ length: n }, () => loop()));
+}
+
+/** 遇后端并发限流（429 / 不能超过 N 个）时自动退避重试，避免偶发少图 */
+async function submitImageWithRetry(
+  input: Parameters<typeof submitImage>[0],
+  maxRetry = 3,
+): Promise<Awaited<ReturnType<typeof submitImage>>> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= maxRetry; attempt += 1) {
+    try {
+      return await submitImage(input);
+    } catch (e) {
+      lastErr = e;
+      const msg = e instanceof Error ? e.message : String(e);
+      if (attempt < maxRetry && /429|不能超过|并发|太快/.test(msg)) {
+        await new Promise((r) => setTimeout(r, 3500 + attempt * 2000));
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastErr;
+}
 
 export type ImitatePlan = {
   id: string;
@@ -330,16 +373,38 @@ export function ImitatePanel({
       hasMock: true,
       ratio,
     };
-    const instruction =
+    const isTwoStep = imitateMode === 'two_step' || imitateMode === 'recompose_swap';
+    const baseInstruction =
       imitateMode === 'recompose'
         ? buildOriginalRecomposeInstruction(instructionInput)
         : buildImitationInstruction(instructionInput);
-    const sysPrompt =
+    const baseSysPrompt =
       imitateMode === 'recompose' ? ORIGINAL_RECOMPOSE_SYSTEM_PROMPT : IMITATION_SYSTEM_PROMPT;
 
     setMessage('正在压缩识别图片…');
     const productForVision = await Promise.all(productImages.map((u) => shrinkForReverse(u)));
     const mockForVision = await Promise.all(mockRefs.map((m) => shrinkForReverse(m.url)));
+
+    const callReverse = async (images: string[], instructionTemplate: string, systemPrompt: string) => {
+      const res = await fetch('/api/reverse', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          images,
+          instructionTemplate,
+          systemPrompt,
+          model: visionModel,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { prompt?: string; error?: string } | null;
+      if (!res.ok) {
+        if (res.status === 502 || res.status === 504) {
+          throw new Error('识图超时：参考图太多或网络较慢，可减少辅助参考图，或换用「豆包 2.0 Mini」');
+        }
+        throw new Error(data?.error || `识图失败（HTTP ${res.status}）`);
+      }
+      return String(data?.prompt || '').trim();
+    };
 
     const queue = [...seeds];
     const result: Array<{ plan: SuitePlanItem; mockIndex: number }> = [];
@@ -348,30 +413,23 @@ export function ImitatePanel({
         const entry = queue.shift();
         if (!entry) return;
         try {
-          const res = await fetch('/api/reverse', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              images: [...productForVision, mockForVision[entry.mockIndex]],
-              instructionTemplate: instruction,
-              systemPrompt: sysPrompt,
-              model: visionModel,
-            }),
-          });
-          const data = (await res.json().catch(() => null)) as { prompt?: string; error?: string } | null;
-          if (!res.ok) {
-            if (res.status === 502 || res.status === 504) {
-              throw new Error('识图超时：参考图太多或网络较慢，可减少辅助参考图，或换用「豆包 2.0 Mini」');
-            }
-            throw new Error(data?.error || `识图失败（HTTP ${res.status}）`);
+          const imgs = [...productForVision, mockForVision[entry.mockIndex]];
+          let finalDraft = await callReverse(imgs, baseInstruction, baseSysPrompt);
+          if (isTwoStep && finalDraft) {
+            const rewriteInstruction = buildTwoStepRewriteInstruction({
+              ...instructionInput,
+              draftPrompt: finalDraft,
+            });
+            const rewritten = await callReverse(imgs, rewriteInstruction, TWO_STEP_REWRITE_SYSTEM_PROMPT);
+            if (rewritten) finalDraft = rewritten;
           }
           result.push({
             mockIndex: entry.mockIndex,
             plan: {
               ...entry.plan,
-              prompt: data?.prompt || '',
-              status: data?.prompt ? 'done' : 'error',
-              error: data?.prompt ? '' : '上游返回空内容',
+              prompt: finalDraft,
+              status: finalDraft ? 'done' : 'error',
+              error: finalDraft ? '' : '上游返回空内容',
             },
           });
         } catch (e) {
@@ -409,10 +467,17 @@ export function ImitatePanel({
     if (!body) return;
     if (!model) return notify('请先选择出图模型');
 
-    const antiInfringeExtra =
-      imitateMode === 'recompose'
-        ? [extra.trim(), '严格原创构图，严禁出现任何第三方商标、Logo 或水印，仅保持我方产品本体 100% 一致'].filter(Boolean).join('；')
-        : extra;
+    const isAntiInfringe = imitateMode !== 'exact';
+    const antiInfringeExtra = isAntiInfringe
+      ? [
+          extra.trim(),
+          imitateMode === 'recompose_swap'
+            ? '严格原创构图，严禁出现任何第三方商标、Logo 或水印'
+            : '参考图仅用于提取核心产品本体的外形、颜色与材质，严禁照搬白底参考图的拼贴构图或无关配件；严格原创构图，严禁出现任何第三方商标、Logo 或水印',
+        ]
+          .filter(Boolean)
+          .join('；')
+      : extra;
     const finalPrompt = assembleFinalSuitePrompt({
       productInfo,
       extra: antiInfringeExtra,
@@ -428,20 +493,56 @@ export function ImitatePanel({
     const pendingId = `imit-pending-${plan.id}-${Date.now()}`;
     onPending?.({ id: pendingId, name: plan.type });
     const urls: string[] = [];
+    const stage1Urls: string[] = [];
     try {
       for (let i = 0; i < Math.max(1, count); i += 1) {
-        const made = await submitImage({
-          module: 'image_imitation',
-          model,
-          prompt: finalPrompt,
-          ratio: plan.ratio || ratio,
-          size,
-          references: goodsRefs,
-        });
-        made.forEach((m) => { if (m.url) urls.push(m.url); });
+        if (imitateMode === 'recompose_swap' && plan.needProduct && goodsRefs.length) {
+          // 做法 B 第 1 步：纯文生全新原创底图（不喂白底主图，彻底摆脱主图构图惯性）
+          const baseMade = await submitImageWithRetry({
+            module: 'image_imitation',
+            model,
+            prompt: finalPrompt,
+            ratio: plan.ratio || ratio,
+            size,
+            references: [],
+          });
+          const baseUrl = baseMade.find((m) => m.url)?.url;
+          if (!baseUrl) throw new Error('第一步原创底图未返回图片');
+          stage1Urls.push(baseUrl);
+          // 做法 B 第 2 步：把底图里的产品 100% 精准替换成我方真实商品
+          const baseRef = await urlToDataUrl(baseUrl).catch(() => baseUrl);
+          const swapPrompt = buildProductSwapPrompt({
+            goodsCount: goodsRefs.length,
+            productInfo,
+            brandName,
+            extra,
+            ratio: plan.ratio || ratio,
+          });
+          const swapped = await submitImageWithRetry({
+            module: 'image_imitation',
+            model,
+            prompt: swapPrompt,
+            ratio: plan.ratio || ratio,
+            size,
+            references: [...goodsRefs, baseRef],
+          });
+          swapped.forEach((m) => { if (m.url) urls.push(m.url); });
+        } else {
+          const made = await submitImageWithRetry({
+            module: 'image_imitation',
+            model,
+            prompt: finalPrompt,
+            ratio: plan.ratio || ratio,
+            size,
+            references: goodsRefs,
+          });
+          made.forEach((m) => { if (m.url) urls.push(m.url); });
+        }
       }
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'done' } : p)));
-      const compareRefs = Array.from(new Set([plan.referenceImage, ...goodsRefs].filter(Boolean) as string[]));
+      const compareRefs = Array.from(
+        new Set([plan.referenceImage, ...goodsRefs, ...stage1Urls].filter(Boolean) as string[]),
+      );
       if (urls.length) onGenerated(urls, finalPrompt, compareRefs);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -459,14 +560,13 @@ export function ImitatePanel({
     setRunning(true);
     setRunPhase('generating');
     let finished = 0;
-    setMessage(`正在同时并发出图（0/${runnable.length}）…`);
-    await Promise.all(
-      runnable.map(async (plan) => {
-        await runPlan(plan);
-        finished += 1;
-        setMessage(`正在同时并发出图（${finished}/${runnable.length}）…`);
-      }),
-    );
+    const concurrency = Math.min(5, runnable.length);
+    setMessage(`正在并发出图（0/${runnable.length}，${concurrency} 路并行）…`);
+    await runWithConcurrency(runnable, 5, async (plan) => {
+      await runPlan(plan);
+      finished += 1;
+      setMessage(`正在并发出图（${finished}/${runnable.length}）…`);
+    });
     setMessage(`全部方案出图完成（共 ${runnable.length} 张）`);
     setRunning(false);
     setRunPhase('idle');
@@ -527,14 +627,14 @@ export function ImitatePanel({
       </Section>
 
       <Section title="创作模式">
-        <div className="ec-bgseg">
+        <div className="ec-bgseg ec-bgseg--grid2">
           <button
             type="button"
             data-on={imitateMode === 'recompose'}
             onClick={() => setImitateMode('recompose')}
           >
             <span>防侵权重构</span>
-            <em>原创构图 · 推荐</em>
+            <em>单步重构 · 1 次出图</em>
           </button>
           <button
             type="button"
@@ -544,11 +644,31 @@ export function ImitatePanel({
             <span>精准复刻</span>
             <em>1:1 构图</em>
           </button>
+          <button
+            type="button"
+            data-on={imitateMode === 'two_step'}
+            onClick={() => setImitateMode('two_step')}
+          >
+            <span>两步重构</span>
+            <em>先反推再重构 · 1 次图</em>
+          </button>
+          <button
+            type="button"
+            data-on={imitateMode === 'recompose_swap'}
+            onClick={() => setImitateMode('recompose_swap')}
+          >
+            <span>先构图后换品</span>
+            <em>原创底图 · 2 次出图</em>
+          </button>
         </div>
         <div className="ec-upload-subhint">
           {imitateMode === 'recompose'
-            ? '保留每张图的功能类型（步骤图仍是步骤图、场景图仍是场景图），全面重构构图、场景、人物/动物与版式，规避侵权'
-            : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
+            ? '单步反推重构：保留每张图的功能类型，全面重构构图、场景、人物与版式，1 次出图'
+            : imitateMode === 'two_step'
+              ? '两步重构（做法 A）：先 100% 精准反推竞品骨架，再逐项做防侵权改写，不丢功能点且不额外耗积分'
+              : imitateMode === 'recompose_swap'
+                ? '先构图后换品（做法 B）：第 1 步纯文生全新原创底图摆脱主图惯性，第 2 步把我方商品 100% 换进底图（每条耗 2 次生图）'
+                : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
         </div>
       </Section>
 
@@ -699,7 +819,15 @@ export function ImitatePanel({
 
       <PlanEditorModal
         open={modalOpen}
-        title={imitateMode === 'recompose' ? '编辑方案 · 防侵权原创重构' : '编辑方案 · 模仿设计套图'}
+        title={
+          imitateMode === 'exact'
+            ? '编辑方案 · 精准复刻套图'
+            : imitateMode === 'two_step'
+              ? '编辑方案 · 两步防侵权重构'
+              : imitateMode === 'recompose_swap'
+                ? '编辑方案 · 先构图后换品（2 步出图）'
+                : '编辑方案 · 防侵权原创重构'
+        }
         productImages={modalProductImages}
         plans={plans}
         perPlanCount={count}

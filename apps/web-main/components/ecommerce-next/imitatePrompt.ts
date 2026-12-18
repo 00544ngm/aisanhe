@@ -106,7 +106,7 @@ export function buildImitationInstruction(input: ImitationInstructionInput): str
   return lines.join('\n');
 }
 
-export type ImitationMode = 'recompose' | 'exact';
+export type ImitationMode = 'recompose' | 'exact' | 'two_step' | 'recompose_swap';
 
 /** 防侵权重构模式的系统提示词：保留竞品该屏的电商功能骨架（步骤图还是步骤图、场景图还是场景图），但彻底原创重构构图、场景、人物/动物、色系与排版 */
 export const ORIGINAL_RECOMPOSE_SYSTEM_PROMPT = [
@@ -180,9 +180,110 @@ export function buildOriginalRecomposeInstruction(input: ImitationInstructionInp
   return lines.join('\n');
 }
 
+/**
+ * 做法 A / B 的第二步策划系统提示词：
+ * 输入包含「第一步原样反推出来的竞品完整拆解稿」+「参考竞品图」+「我方白底产品图」，
+ * 专门负责在 100% 锁死原图功能骨架（步骤图仍是步骤图、双屏对比仍是双屏对比、人物场景仍是人物场景）的前提下，
+ * 逐项改写构图、机位、场景、人物/动物、色系与文案版式，彻底防侵权且绝不丢功能点。
+ */
+export const TWO_STEP_REWRITE_SYSTEM_PROMPT = [
+  '你是资深跨境电商防侵权视觉重构总监。',
+  '用户会给你：【我的白底产品图】、【参考竞品图】，以及第一步已经精准拆解好的【竞品原图反推稿】。',
+  '',
+  '你的唯一任务：',
+  '以【竞品原图反推稿】为功能骨架清单，**逐项保留它要传达的全部电商功能与卖点结构**，但把里面的视觉表现**全部替换成 100% 原创、与竞品毫无构图/版权雷同的全新画面描述**。',
+  '',
+  '【逐项保留 vs 逐项换新清单】',
+  '1. 功能骨架 100% 保留：',
+  '   - 原稿是「多步安装步骤图」→ 新稿必须仍是多步步骤图（但把 2×3 六格改成 2×2 四格或三联横向步骤条，步骤文字重新精炼改写）；',
+  '   - 原稿是「开灯/关灯或前后对比图」→ 新稿必须仍是清晰双屏对比图（把斜框/交叠改为干净左右对半或上下分屏，换全新房间与家具）；',
+  '   - 原稿是「人物/宠物使用场景图」→ 新稿必须仍是真实人物/宠物使用产品的完整居家场景（彻底换模特年龄/性别/发型/穿搭/动作或宠物品种，换全新客厅/卧室装修风格，产品按真实比例自然融入场景）；',
+  '   - 原稿是「结构/适配对照图(✔/✖)」→ 新稿必须仍是结构适配对照信息图（换分区布局、色系、图标风格与文案）；',
+  '   - 原稿是「尺寸标注图」→ 新稿必须仍是尺寸标注图（换背景色系、产品左右摆位、标注线样式与小图方位）；',
+  '   - 原稿是「细节特写 / 全家福图」→ 新稿保留同等图型定位，全面换机位与背景。',
+  '2. 视觉元素 100% 换新（防侵权红线）：',
+  '   - 打破原稿坐标与机位角度；彻底更换空间风格、家具道具、台面材质与主辅色调；',
+  '   - 彻底更换所有人物与宠物外貌/姿态；',
+  '   - 用自然地道的全新表达重写全部文字文案并换新排版位置；彻底清零竞品商标、Logo 与水印；',
+  '   - 仅描述【我的白底产品图】中真实存在的产品本体与配件，严禁凭空多编不存在的铁丝/零件，严禁配件重复穿帮。',
+  '',
+  '【硬性输出要求】',
+  '1. 按「1. 构图与空间布局」「2. 人物/动物及姿态」「3. 视角及产品地位」「4. 光线氛围」「5. 元素互动关系」「6. 其他特殊效果」「7. 文案内容及布局」顺序输出（不适用的段落跳过），直接写**重构后的全新画面**，不要出现"原图是…改为…"这类对比说明。',
+  '2. 结尾必须原样输出两行：',
+  '   画面宽高比例{比例}。',
+  '   ' + IMITATION_TAIL_PRODUCT,
+  '3. 只输出最终生图提示词文本，不要解释过程、不要代码块包裹。',
+].join('\n');
+
+export function buildTwoStepRewriteInstruction(
+  input: ImitationInstructionInput & { draftPrompt: string },
+): string {
+  const ratio = (input.ratio || '1:1').trim() || '1:1';
+  const lines: string[] = [];
+
+  lines.push('【图片说明】');
+  lines.push(
+    `本次共 ${input.productCount + 1} 张图：前 ${input.productCount} 张是【我的白底产品图】，最后 1 张是【参考竞品图】。`,
+  );
+  lines.push('');
+  lines.push('【第一步：竞品原图精准反推稿（仅用于对齐功能图型与卖点结构，视觉元素必须全部重构换新）】');
+  lines.push(input.draftPrompt.trim());
+  lines.push('');
+  lines.push(
+    '【重构要求】请严格保留上面反推稿的电商功能图型（步骤图仍是步骤图、双屏对比仍是双屏对比、人物场景仍是人物场景、适配对照仍是适配对照、尺寸图仍是尺寸图），但把构图排布、拍摄机位、房间场景、人物/动物、色系与文案版式全部原创换新，主体锁死为我的产品图，0 侵权、0 配件穿帮。',
+  );
+
+  const productInfo = cleanProductInfo(input.productInfo);
+  if (productInfo) lines.push('', `【商品基础信息】${productInfo}`);
+
+  const brandName = (input.brandName || '').trim();
+  if (brandName) lines.push(`【我方品牌名】${brandName}`);
+
+  const extra = (input.extra || '').trim();
+  if (extra) lines.push('', `【额外要求】${extra}`);
+
+  lines.push('', `【画面宽高比例】${ratio}`, '', '【输出格式】只输出最终原创重构后的生图提示词文本，不要解释过程。');
+  return lines.join('\n');
+}
+
+/** 做法 B（先构图后换品）第二步：把底图里的产品 100% 精准替换成我方产品，其余构图/场景/人物/文字原封不动 */
+export function buildProductSwapPrompt(input: {
+  goodsCount: number;
+  productInfo?: string;
+  brandName?: string;
+  extra?: string;
+  ratio?: string;
+}): string {
+  const ratio = (input.ratio || '1:1').trim() || '1:1';
+  const info = cleanProductInfo(input.productInfo);
+  const brand = (input.brandName || '').trim();
+  const extra = (input.extra || '').trim();
+  const lines = [
+    `共提供 ${input.goodsCount + 1} 张参考图：前 ${input.goodsCount} 张为【我方真实商品图】，最后 1 张为【全新原创构图底图】。`,
+    '任务：精准商品替换融合。请 100% 保留最后一张【全新原创构图底图】的整体构图、房间场景、人物/手部姿态、光影氛围、分屏/步骤排版与全部文字设计不变，仅将底图中对应的商品本体精准替换为前几张【我方真实商品图】里的真实产品。',
+    '要求：',
+    '1. 我方产品的外观造型、材质纹理、颜色、比例与核心结构必须 100% 忠实于【我方真实商品图】，无变形、无多余穿帮配件；',
+    '2. 产品融入底图后的透视角度、真实物理大小、受光方向、色温反光与投影必须与底图环境自然融为一体；',
+    '3. 严禁把白底商品图的白色背景或无关拼贴元素带入画面，严禁出现任何第三方商标或水印。',
+  ];
+  if (info) lines.push(`商品基础信息：${info}`);
+  if (brand) lines.push(`品牌名：${brand}`);
+  if (extra) lines.push(`补充要求：${extra}`);
+  lines.push(`画面宽高比例${ratio}。`);
+  lines.push(IMITATION_TAIL_PRODUCT);
+  return lines.join('\n');
+}
+
 /** 方案默认名 */
 export function buildImitationPlanName(index: number, mockName?: string, mode: ImitationMode = 'recompose'): string {
   const n = index + 1;
-  const prefix = mode === 'recompose' ? '原创重构' : '模仿方案';
+  const prefix =
+    mode === 'exact'
+      ? '精准复刻'
+      : mode === 'two_step'
+        ? '两步重构'
+        : mode === 'recompose_swap'
+          ? '先构图后换品'
+          : '防侵权重构';
   return mockName ? `${prefix} ${n}（${mockName}）` : `${prefix} ${n}`;
 }
