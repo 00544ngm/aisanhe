@@ -104,8 +104,75 @@ export function buildImitationInstruction(input: ImitationInstructionInput): str
   return lines.join('\n');
 }
 
+export type ImitationMode = 'recompose' | 'exact';
+
+/** 防侵权重构模式的系统提示词：只借鉴竞品卖点意图，强制全维度原创重构构图、场景、人物、动物与版式，严防版权/TRO 雷同 */
+export const ORIGINAL_RECOMPOSE_SYSTEM_PROMPT = [
+  '你是资深跨境电商原创视觉总监兼商业摄影师，专精「防侵权原创重构（规避 Amazon/Walmart 构图实质性相似与视觉版权/TRO 投诉）」。',
+  '用户会给你【我的白底产品图】和一张【参考竞品图】。',
+  '',
+  '你的核心任务：',
+  '只读取【参考竞品图】想传达的「核心卖点主题与功能意图」（例如：尺寸规格说明 / 客厅氛围展示 / 材质细节特写 / 安装方式演示），',
+  '然后以【我的白底产品图】为唯一绝对主体，**彻底原创重构一张在构图、场景、人物/动物、光影和版式上都与竞品完全不同的全新商业电商图**。',
+  '',
+  '【防侵权最高红线（必须严格执行）】',
+  '1. 严禁构图雷同：必须主动改变产品在画面中的构图法、位置（左/右/上/下/对角错开）、拍摄视角（平拍/微俯拍/低角度/侧斜角）与景别，绝不能照搬竞品的机位和摆位。',
+  '2. 严禁场景与道具雷同：必须彻底更换空间风格、背景建筑/家具、台面材质、装饰道具与主辅色调，绝不复用竞品的背景陈设。',
+  '3. 严禁人物与动物雷同：如果竞品图里有人物或宠物，必须彻底更换人物的年龄、性别、发型、穿搭、动作姿态与表情，或更换宠物种类/姿态（也可以改为无人物的纯静物/局部手部特写），绝不出现相似的人像或动物动作。',
+  '4. 严禁文案与版式雷同：如果该屏需要文字卖点，严禁照抄竞品原句、图标样式和文字位置；必须围绕同一卖点用全新措辞原创改写，并重新安排到新的负空间区域与新的排版风格。',
+  '5. 严禁出现竞品商标/Logo/包装字样/特征装饰：彻底去标，画面中不得残留任何竞品元素。',
+  '6. 100% 锁死我方产品本体：画面中的核心产品必须严格忠实于【我的白底产品图】的外观、形状、结构、材质、配色与真实物理比例，绝不改变我方产品任何细节。',
+  '',
+  '【硬性输出要求】',
+  '1. 严格按下面的段落顺序输出，每段独立成行，以「序号. 标题」开头，直接描述**重构后的全新原创画面**（不要提"竞品原来是…"、"区别于原图…"这类对比废话）。',
+  '2. 不适用的段落直接跳过（不要写"无人物""无文案"这类占位）。',
+  '3. 描述必须具体到可直接生图：全新的场景地点、背景元素、台面材质、道具、主体全新摆放位置与占比；全新的光线方向/色温(K)/光型/阴影与主辅色调；全新的景别、视角与景深；若含文案则给出全新原创措辞、字体风格、颜色与新位置。',
+  '4. 结尾必须原样输出两行：',
+  '   画面宽高比例{比例}。',
+  '   ' + IMITATION_TAIL_PRODUCT,
+  '',
+  '【段落清单】',
+  '1. 构图与空间布局 —— 全新原创场景、全新机位构图、台面材质、主体新位置与留白占比',
+  '2. 人物/动物及姿态 —— 全新更换后的人物/动物外貌、着装与自然动作（仅当新构图需要时）',
+  '3. 视角及产品地位 —— 全新景别、视角、主体占比与景深',
+  '4. 光线氛围 —— 全新主光方向、色温、光影层次与原创主辅配色',
+  '5. 元素互动关系 —— 新场景道具如何自然烘托我方产品的同一核心卖点',
+  '6. 其他特殊效果 —— 景深虚化、材质反光与商业摄影通透感',
+  '7. 文案内容及布局 —— 全新改写的原创卖点文案、字体风格、配色与新排版位置（仅当该屏适合带文案时）',
+  '',
+  '【输出】只输出这段全新的原创生图描述文本本身，不要解释过程、不要前言、不要代码块包裹。',
+].join('\n');
+
+export function buildOriginalRecomposeInstruction(input: ImitationInstructionInput): string {
+  const ratio = (input.ratio || '1:1').trim() || '1:1';
+  const lines: string[] = [];
+
+  lines.push('【图片说明】');
+  if (input.hasMock) {
+    lines.push(
+      `本次共 ${input.productCount + 1} 张图：前 ${input.productCount} 张是【我的白底产品图】，最后 1 张是【仅用于提取卖点意图的参考竞品图】。`
+    );
+    lines.push('请先提炼最后一张竞品图要表达的卖点主题，再以我的产品图为主体，彻底原创重构一张构图、机位、场景、人物/动物、色调与排版都完全不同的新图（绝不抄竞品构图，严禁带入竞品商标与元素）。');
+  } else {
+    lines.push(`本次共 ${input.productCount} 张【我的白底产品图】，请原创策划一张高转化电商商业图。`);
+  }
+
+  const productInfo = (input.productInfo || '').trim();
+  if (productInfo) lines.push('', `【商品基础信息】${productInfo}`);
+
+  const brandName = (input.brandName || '').trim();
+  if (brandName) lines.push(`【我方品牌名】${brandName}`);
+
+  const extra = (input.extra || '').trim();
+  if (extra) lines.push('', `【额外要求】${extra}`);
+
+  lines.push('', `【画面宽高比例】${ratio}`, '', '【输出格式】只输出最终原创生图提示词文本，不要解释过程。');
+  return lines.join('\n');
+}
+
 /** 方案默认名 */
-export function buildImitationPlanName(index: number, mockName?: string): string {
+export function buildImitationPlanName(index: number, mockName?: string, mode: ImitationMode = 'recompose'): string {
   const n = index + 1;
-  return mockName ? `模仿方案 ${n}（${mockName}）` : `模仿方案 ${n}`;
+  const prefix = mode === 'recompose' ? '原创重构' : '模仿方案';
+  return mockName ? `${prefix} ${n}（${mockName}）` : `${prefix} ${n}`;
 }

@@ -32,8 +32,11 @@ import { assembleFinalSuitePrompt, type SuitePlanItem } from './suitePrompts';
 import { submitImage, fileToDataUrl, type ModelOption } from './api';
 import {
   IMITATION_SYSTEM_PROMPT,
+  ORIGINAL_RECOMPOSE_SYSTEM_PROMPT,
   buildImitationInstruction,
+  buildOriginalRecomposeInstruction,
   buildImitationPlanName,
+  type ImitationMode,
 } from './imitatePrompt';
 
 export type ImitatePlan = {
@@ -217,6 +220,7 @@ export function ImitatePanel({
   useKeepRefs<{ url: string; name: string }>('imitate.mock', mockRefs, setMockRefs, 20, { flagScope: 'imitate', keep: mainKeep.keep });
 
   /* ---- 专属参数 ---- */
+  const [imitateMode, setImitateMode] = React.useState<ImitationMode>('recompose');
   const [productInfo, setProductInfo] = React.useState('商品名称：\n长宽高(cm)：');
   const [brandName, setBrandName] = React.useState('');
   const [extra, setExtra] = React.useState('');
@@ -307,7 +311,7 @@ export function ImitatePanel({
       mockIndex: i,
       plan: {
         id: `imit-${stamp}-${i}`,
-        type: buildImitationPlanName(i, mock.name),
+        type: buildImitationPlanName(i, mock.name, imitateMode),
         referenceImage: mock.url,
         prompt: '',
         needProduct: true,
@@ -319,14 +323,20 @@ export function ImitatePanel({
     setPlans(seeds.map((s) => s.plan));
 
     const productImages = [...mainRefs, ...assistRefs];
-    const instruction = buildImitationInstruction({
+    const instructionInput = {
       productInfo,
       brandName,
       extra,
       productCount: productImages.length,
       hasMock: true,
       ratio,
-    });
+    };
+    const instruction =
+      imitateMode === 'recompose'
+        ? buildOriginalRecomposeInstruction(instructionInput)
+        : buildImitationInstruction(instructionInput);
+    const sysPrompt =
+      imitateMode === 'recompose' ? ORIGINAL_RECOMPOSE_SYSTEM_PROMPT : IMITATION_SYSTEM_PROMPT;
 
     setMessage('正在压缩识别图片…');
     const productForVision = await Promise.all(productImages.map((u) => shrinkForReverse(u)));
@@ -345,7 +355,7 @@ export function ImitatePanel({
             body: JSON.stringify({
               images: [...productForVision, mockForVision[entry.mockIndex]],
               instructionTemplate: instruction,
-              systemPrompt: IMITATION_SYSTEM_PROMPT,
+              systemPrompt: sysPrompt,
               model: visionModel,
             }),
           });
@@ -400,9 +410,13 @@ export function ImitatePanel({
     if (!body) return;
     if (!model) return notify('请先选择出图模型');
 
+    const antiInfringeExtra =
+      imitateMode === 'recompose'
+        ? [extra.trim(), '严格原创构图，严禁出现任何第三方商标、Logo 或水印，仅保持我方产品本体 100% 一致'].filter(Boolean).join('；')
+        : extra;
     const finalPrompt = assembleFinalSuitePrompt({
       productInfo,
-      extra,
+      extra: antiInfringeExtra,
       planPrompt: body,
       brandName,
     });
@@ -511,6 +525,32 @@ export function ImitatePanel({
           options={models.map((m) => ({ value: m.id, label: m.displayName || m.id }))}
           onChange={onModel}
         />
+      </Section>
+
+      <Section title="创作模式">
+        <div className="ec-bgseg">
+          <button
+            type="button"
+            data-on={imitateMode === 'recompose'}
+            onClick={() => setImitateMode('recompose')}
+          >
+            <span>防侵权重构</span>
+            <em>原创构图 · 推荐</em>
+          </button>
+          <button
+            type="button"
+            data-on={imitateMode === 'exact'}
+            onClick={() => setImitateMode('exact')}
+          >
+            <span>精准复刻</span>
+            <em>1:1 构图</em>
+          </button>
+        </div>
+        <div className="ec-upload-subhint">
+          {imitateMode === 'recompose'
+            ? '只借鉴竞品卖点意图，强制重构构图、场景、人物/动物与版式，规避构图与商标侵权'
+            : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
+        </div>
       </Section>
 
       <UploadZone
@@ -660,7 +700,7 @@ export function ImitatePanel({
 
       <PlanEditorModal
         open={modalOpen}
-        title="编辑方案 · 模仿设计套图"
+        title={imitateMode === 'recompose' ? '编辑方案 · 防侵权原创重构' : '编辑方案 · 模仿设计套图'}
         productImages={modalProductImages}
         plans={plans}
         perPlanCount={count}
