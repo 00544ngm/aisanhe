@@ -54,6 +54,36 @@ function persistEditDataUrl(dataUrl) {
   return `/media-cache/${name}`;
 }
 
+/** 原图对比用的参考图：按内容 sha256 去重落盘到 media-cache，随作品保留 7 天 */
+function persistCompareRef(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^data:image\/(png|jpe?g|webp);base64,/i.test(s)) {
+    const m = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=\s]+)$/i.exec(s);
+    if (!m) return '';
+    const buf = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+    if (!buf.length || buf.length > 12 * 1024 * 1024) return '';
+    const ext = m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase();
+    const hash = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32);
+    const dir = path.join(VAR_DIR, 'media-cache');
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `cmp-${hash}.${ext}`;
+    const target = path.join(dir, name);
+    if (!fs.existsSync(target)) fs.writeFileSync(target, buf);
+    return `/media-cache/${name}`;
+  }
+  const clean = s.replace(/^https?:\/\/[^/]+/i, '').split('#')[0].split('?')[0];
+  if (clean.startsWith('/media-cache/') || clean.startsWith('/uploads/')) return clean;
+  if (/^https?:\/\//i.test(s)) return s;
+  return '';
+}
+
+function normalizeMediaKey(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  return s.replace(/^https?:\/\/[^/]+/i, '').split('#')[0].split('?')[0];
+}
+
 /**
  * 电商模块（vendor 形状）兼容层。
  * 前端来自原 sanhe-aigc 项目，接口形状与本站不同：
@@ -248,8 +278,73 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     });
   });
 
+  /** 确保原图对比元数据表存在（按 url_path 关联，自动保留 7 天，SQLite / Postgres 通用） */
+  let compareTableReady = null;
+  const ensureCompareTable = () => {
+    if (!compareTableReady) {
+      compareTableReady = q(
+        `CREATE TABLE IF NOT EXISTS generation_compare_meta (
+           url_path TEXT PRIMARY KEY,
+           user_id TEXT NOT NULL,
+           refs_json TEXT NOT NULL,
+           mode_label TEXT,
+           expires_at TEXT NOT NULL,
+           created_at TEXT NOT NULL
+         )`,
+      ).catch(() => {});
+    }
+    return compareTableReady;
+  };
+
+  /** POST /api/ecomm/compare-meta —— 保存作品的「原图对比 + 模式标签」，服务端保留 7 天 */
+  r.post('/ecomm/compare-meta', requireAuth, async (req, res) => {
+    await ensureCompareTable();
+    const urlPath = normalizeMediaKey(req.body?.resultUrl || req.body?.url);
+    if (!urlPath) return err(res, 400, '缺少 resultUrl');
+    const rawRefs = Array.isArray(req.body?.refs) ? req.body.refs : [];
+    const savedRefs = Array.from(new Set(rawRefs.map(persistCompareRef).filter(Boolean))).slice(0, 6);
+    const modeLabel = String(req.body?.modeLabel || '').trim().slice(0, 40) || null;
+    if (!savedRefs.length && !modeLabel) return send(res, 200, { ok: true, refs: [], modeLabel: null });
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const retentionDays = Math.max(1, Number(process.env.MEDIA_RETENTION_DAYS || 7));
+    const expiresIso = new Date(now.getTime() + retentionDays * 86400_000).toISOString();
+
+    const existing = (
+      await q('SELECT refs_json, mode_label FROM generation_compare_meta WHERE url_path = $1 AND user_id = $2', [
+        urlPath,
+        req.user.id,
+      ])
+    ).rows[0];
+    let mergedRefs = savedRefs;
+    if (!mergedRefs.length && existing?.refs_json) {
+      try {
+        const prev = JSON.parse(existing.refs_json);
+        if (Array.isArray(prev)) mergedRefs = prev;
+      } catch {}
+    }
+    const mergedLabel = modeLabel || existing?.mode_label || null;
+
+    await q(
+      `INSERT INTO generation_compare_meta (url_path, user_id, refs_json, mode_label, expires_at, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT(url_path) DO UPDATE SET
+         refs_json = EXCLUDED.refs_json,
+         mode_label = EXCLUDED.mode_label,
+         expires_at = EXCLUDED.expires_at`,
+      [urlPath, req.user.id, JSON.stringify(mergedRefs), mergedLabel, expiresIso, nowIso],
+    );
+    // 顺手清理过期记录
+    q('DELETE FROM generation_compare_meta WHERE expires_at < $1', [nowIso]).catch(() => {});
+
+    const signedRefs = mergedRefs.map((u) => (u.startsWith('/media-cache/') ? signedUrl(req, u) : u));
+    send(res, 200, { ok: true, refs: signedRefs, modeLabel: mergedLabel });
+  });
+
   /** GET /api/history —— 把本站 generations 映射成原项目的历史记录形状 */
   r.get('/history', requireAuth, async (req, res) => {
+    await ensureCompareTable();
     /* 这里要**连失败记录一起返回**。
        以前只查 status='done'，于是：用户点一次生成 → 上游失败（如 ArtCat 返回占位图）
        → 画布上的失败卡片在刷新后就没了，历史里也查不到，看起来像「凭空消失」，
@@ -266,6 +361,29 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
         LIMIT 60`,
       [req.user.id, nowIso]
     );
+    const metaMap = new Map();
+    try {
+      const metaRows = (
+        await q(
+          `SELECT url_path, refs_json, mode_label
+             FROM generation_compare_meta
+            WHERE user_id = $1 AND expires_at > $2`,
+          [req.user.id, nowIso],
+        )
+      ).rows;
+      for (const mr of metaRows) {
+        let refs = [];
+        try {
+          const parsed = JSON.parse(mr.refs_json || '[]');
+          if (Array.isArray(parsed)) {
+            refs = parsed
+              .filter((u) => typeof u === 'string' && (!u.startsWith('/media-cache/') || localMediaExists(u, VAR_DIR)))
+              .map((u) => (u.startsWith('/media-cache/') ? signedUrl(req, u) : u));
+          }
+        } catch {}
+        metaMap.set(mr.url_path, { refs, modeLabel: mr.mode_label || undefined });
+      }
+    } catch {}
     const aliveRows = filterAliveGenerations(rows, { q, nowIso, varDir: VAR_DIR, onlyCheckDone: true });
     const toItem = (row) => {
       const urls = [];
@@ -274,27 +392,35 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
         const list = JSON.parse(row.result_urls || '[]');
         if (Array.isArray(list)) urls.push(...list.filter((u) => localMediaExists(u, VAR_DIR)));
       } catch {}
+      const uniqUrls = [...new Set(urls)];
+      const firstMeta = uniqUrls.map((u) => metaMap.get(normalizeMediaKey(u))).find(Boolean);
       return {
         id: row.id,
         created_at: row.created_at,
         username: req.user.email || null,
         action: row.type || 'image',
         model: modelDisplayName(row.model),
-        image_count: urls.length,
+        image_count: uniqUrls.length,
         status: row.status,
         error: row.error || null,
-        metadata: { images: [...new Set(urls)].map((url) => signedUrl(req, url)), prompt: row.prompt || '', summary: row.prompt || '' },
+        metadata: {
+          images: uniqUrls.map((url) => signedUrl(req, url)),
+          prompt: row.prompt || '',
+          summary: row.prompt || '',
+          sourceRefs: firstMeta?.refs?.length ? firstMeta.refs : undefined,
+          modeLabel: firstMeta?.modeLabel || undefined,
+        },
       };
     };
     const items = aliveRows.map(toItem);
     send(res, 200, {
       ok: true,
-      promptHistory: items.filter((item) => item.action !== 'video' && item.metadata.prompt).slice(0, 20),
+      promptHistory: items.filter((item) => item.action !== 'video' && item.metadata.prompt).slice(0, 40),
       /* imageHistory 只放有图的（done）；失败的单列 failedHistory，
          前端可以把它们显示成「失败」卡片，而不是刷新后凭空消失。 */
-      imageHistory: items.filter((item) => item.action !== 'video' && item.metadata.images.length).slice(0, 20),
+      imageHistory: items.filter((item) => item.action !== 'video' && item.metadata.images.length).slice(0, 40),
       failedHistory: items.filter((item) => item.status === 'failed').slice(0, 20),
-      retentionHours: 0,
+      retentionHours: Math.max(1, Number(process.env.MEDIA_RETENTION_DAYS || 7)) * 24,
     });
   });
 

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { fileToDataUrl, type GenImage } from './api';
-import { loadAllModeLabels, loadSourceRefs, saveSourceRefs } from './sourceRefStore';
+import { loadAllModeLabels, loadSourceRefs, normalizeSourceKey, saveSourceRefs } from './sourceRefStore';
 import { DownloadWithFormatButton, FormatSelectPill, useDownloadFormat } from '@/components/ui/DownloadFormatMenu';
 import { downloadFilesAsZip } from '@/lib/zip-download';
 import { downloadMediaWithFormat } from '@/lib/image-download';
@@ -139,7 +139,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
 
   const modeOfTile = (t: GenImage): string => {
     if (t.modeLabel) return t.modeLabel;
-    const key = String(t.url || '').trim().split('#')[0];
+    const key = normalizeSourceKey(t.url);
     return (key && modeLabelMap[key]) || '';
   };
 

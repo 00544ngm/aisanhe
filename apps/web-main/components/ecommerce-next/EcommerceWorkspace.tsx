@@ -471,6 +471,8 @@ export default function EcommerceWorkspace() {
               status: 'done',
               kind: /\.mp4(\?|$)/i.test(url) ? 'video' : 'image',
               createdAt: item.createdAt,
+              sourceRefs: item.sourceRefs,
+              modeLabel: item.modeLabel,
             });
           });
         });

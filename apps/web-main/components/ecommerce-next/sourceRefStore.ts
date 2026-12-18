@@ -30,8 +30,33 @@ function openDb(): Promise<IDBDatabase | null> {
   });
 }
 
+export function normalizeSourceKey(url: string): string {
+  return String(url || '')
+    .trim()
+    .replace(/^https?:\/\/[^/]+/i, '')
+    .split('#')[0]
+    .split('?')[0];
+}
+
 function normalizeKey(url: string): string {
-  return String(url || '').trim().split('#')[0];
+  return normalizeSourceKey(url);
+}
+
+/** 同步到服务端留存 7 天（静默失败不阻塞主流程） */
+function syncCompareMetaToServer(genUrl: string, refs: string[], modeLabel?: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    void fetch('/api/ecomm/compare-meta', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        resultUrl: genUrl,
+        refs: refs.slice(0, 6),
+        modeLabel: modeLabel || undefined,
+      }),
+    }).catch(() => {});
+  } catch { /* ignore */ }
 }
 
 export async function saveSourceRefs(genUrl: string, refs: string[], modeLabel?: string): Promise<void> {
@@ -39,6 +64,7 @@ export async function saveSourceRefs(genUrl: string, refs: string[], modeLabel?:
   const clean = Array.from(new Set((refs || []).map((r) => String(r || '').trim()).filter(Boolean))).slice(0, 6);
   const label = String(modeLabel || '').trim() || undefined;
   if (!key || (!clean.length && !label)) return;
+  syncCompareMetaToServer(key, clean, label);
   const db = await openDb();
   if (!db) return;
   await new Promise<void>((resolve) => {
@@ -87,13 +113,27 @@ export async function loadSourceMeta(genUrl: string): Promise<{ refs: string[]; 
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get(key);
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.get(key);
       req.onsuccess = () => {
         const row = req.result as RefRow | undefined;
-        resolve({
-          refs: Array.isArray(row?.refs) ? row.refs : [],
-          modeLabel: row?.modeLabel,
-        });
+        if (row && (row.refs?.length || row.modeLabel)) {
+          return resolve({
+            refs: Array.isArray(row.refs) ? row.refs : [],
+            modeLabel: row.modeLabel,
+          });
+        }
+        // 兼容旧版带 ?sig= 签名存下来的 IndexedDB 记录，按去签名路径回溯匹配
+        const allReq = store.getAll();
+        allReq.onsuccess = () => {
+          const all = Array.isArray(allReq.result) ? (allReq.result as RefRow[]) : [];
+          const hit = all.find((r) => normalizeKey(r?.url) === key && (r?.refs?.length || r?.modeLabel));
+          resolve({
+            refs: Array.isArray(hit?.refs) ? hit!.refs : [],
+            modeLabel: hit?.modeLabel,
+          });
+        };
+        allReq.onerror = () => resolve({ refs: [] });
       };
       req.onerror = () => resolve({ refs: [] });
     } catch {
@@ -113,7 +153,8 @@ export async function loadAllModeLabels(): Promise<Record<string, string>> {
         const out: Record<string, string> = {};
         const rows = Array.isArray(req.result) ? (req.result as RefRow[]) : [];
         for (const r of rows) {
-          if (r?.url && r?.modeLabel) out[r.url] = r.modeLabel;
+          const k = normalizeKey(r?.url);
+          if (k && r?.modeLabel) out[k] = r.modeLabel;
         }
         resolve(out);
       };

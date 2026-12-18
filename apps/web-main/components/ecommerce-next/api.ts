@@ -311,6 +311,8 @@ export type HistoryItem = {
   /** 'failed' 的历史项没有图，但有错误原因 —— 用来在画布上继续显示失败卡片 */
   status?: string;
   error?: string | null;
+  sourceRefs?: string[];
+  modeLabel?: string;
 };
 
 type RawHistoryItem = {
@@ -320,7 +322,7 @@ type RawHistoryItem = {
   model?: string;
   status?: string;
   error?: string | null;
-  metadata?: { images?: string[]; prompt?: string; summary?: string };
+  metadata?: { images?: string[]; prompt?: string; summary?: string; sourceRefs?: string[]; modeLabel?: string };
 };
 
 export async function loadHistory(): Promise<HistoryItem[]> {
@@ -343,6 +345,8 @@ export async function loadHistory(): Promise<HistoryItem[]> {
       images: it.metadata?.images || [],
       status: it.status,
       error: it.error ?? null,
+      sourceRefs: it.metadata?.sourceRefs,
+      modeLabel: it.metadata?.modeLabel,
     }));
 }
 
