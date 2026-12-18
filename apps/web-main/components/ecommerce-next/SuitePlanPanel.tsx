@@ -108,7 +108,7 @@ export function SuitePlanPanel({
   onModel: (m: string) => void;
   onPending?: (info: { id: string; name: string }) => void;
   onPendingDone?: (id: string) => void;
-  onGenerated: (urls: string[], prompt?: string, sourceRefs?: string[]) => void;
+  onGenerated: (urls: string[], prompt?: string, sourceRefs?: string[], modeLabel?: string) => void;
   notify: (msg: string) => void;
 }) {
   const [mainImgs, setMainImgs] = React.useState<string[]>([]);
@@ -131,6 +131,7 @@ export function SuitePlanPanel({
   const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
   const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
   const [savedProductImgs, setSavedProductImgs] = React.useState<string[]>([]);
+  const [usingSavedPlan, setUsingSavedPlan] = React.useState(false);
   const [planHistory, setPlanHistory] = React.useState<SavedPlanRecord[]>([]);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
@@ -140,6 +141,7 @@ export function SuitePlanPanel({
     setPlans([]);
     setActivePlanId(null);
     setSavedProductImgs([]);
+    setUsingSavedPlan(false);
     setModalOpen(false);
     setStatusMsg('');
     if (mode === 'detail_set' || mode === 'material_set') {
@@ -150,8 +152,8 @@ export function SuitePlanPanel({
   }, [mode]);
 
   const modalProductImages = React.useMemo(
-    () => (productImgs.length ? productImgs : savedProductImgs),
-    [productImgs, savedProductImgs],
+    () => (usingSavedPlan && savedProductImgs.length ? savedProductImgs : productImgs.length ? productImgs : savedProductImgs),
+    [usingSavedPlan, productImgs, savedProductImgs],
   );
 
   const persistCurrentPlan = React.useCallback(
@@ -232,6 +234,7 @@ export function SuitePlanPanel({
       setPlans(parsed);
       setActivePlanId(recId);
       setSavedProductImgs(productImgs);
+      setUsingSavedPlan(false);
       void persistCurrentPlan(recId, parsed, productImgs);
       setStatusMsg(`已生成 ${parsed.length} 条方案并存入历史，可在弹窗中审核编辑后一键出图。`);
       setModalOpen(true);
@@ -255,15 +258,22 @@ export function SuitePlanPanel({
 
     let done = 0;
     const modName = mode === 'detail_set' ? 'detailed_set_pictures' : 'commerce_pictures';
+    const modeTag = mode === 'detail_set' ? '详情套图' : '素材套图';
+    const stamp = Date.now();
+    const entries = valid.map((plan, idx) => ({
+      plan,
+      pendingId: `${mode}-pending-${plan.id}-${stamp}-${idx}`,
+    }));
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      onPending?.({ id: entries[i].pendingId, name: entries[i].plan.type });
+    }
     let cursor = 0;
-    const workers = Math.min(5, valid.length);
+    const workers = Math.min(5, entries.length);
     const runWorker = async () => {
       for (;;) {
         const idx = cursor++;
-        if (idx >= valid.length) return;
-        const plan = valid[idx];
-        const pendingId = `${mode}-pending-${plan.id}-${Date.now()}-${idx}`;
-        onPending?.({ id: pendingId, name: plan.type });
+        if (idx >= entries.length) return;
+        const { plan, pendingId } = entries[idx];
         try {
           const finalPrompt = assembleFinalSuitePrompt({
             productInfo,
@@ -285,7 +295,7 @@ export function SuitePlanPanel({
             references: refs,
           });
           const urls = made.map((m) => m.url).filter(Boolean);
-          if (urls.length) onGenerated(urls, finalPrompt, refs.length ? refs : modalProductImages.slice(0, 3));
+          if (urls.length) onGenerated(urls, finalPrompt, refs.length ? refs : modalProductImages.slice(0, 3), modeTag);
         } catch (e) {
           notify(`「${plan.type}」出图失败：${e instanceof Error ? e.message : String(e)}`);
         } finally {
@@ -336,7 +346,7 @@ export function SuitePlanPanel({
             references: productImgs.slice(0, 3),
           });
           const urls = made.map((m) => m.url).filter(Boolean);
-          if (urls.length) onGenerated(urls, prompt, productImgs.slice(0, 3));
+          if (urls.length) onGenerated(urls, prompt, productImgs.slice(0, 3), '场景裂变');
         } catch (e) {
           notify(`「${scene}」裂变失败：${e instanceof Error ? e.message : String(e)}`);
         } finally {
@@ -494,6 +504,7 @@ export function SuitePlanPanel({
             setPlans(rec.plans);
             setActivePlanId(rec.id);
             setSavedProductImgs(rec.productImages || []);
+            setUsingSavedPlan(true);
             if (rec.ratio) setRatio(rec.ratio);
             if (rec.size) setSize(rec.size);
             setModalOpen(true);

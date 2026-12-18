@@ -248,7 +248,7 @@ export function ImitatePanel({
   ratioOptions?: string[];
   onModel: (id: string) => void;
   notify: (msg: string) => void;
-  onGenerated: (urls: string[], prompt?: string, sourceRefs?: string[]) => void;
+  onGenerated: (urls: string[], prompt?: string, sourceRefs?: string[], modeLabel?: string) => void;
   /** 提交出图时立刻在画布上放一张「生成中」卡片，别让用户以为没反应 */
   onPending?: (info: { id: string; name: string }) => void;
   onPendingDone?: (id: string) => void;
@@ -276,6 +276,7 @@ export function ImitatePanel({
   const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
   const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
   const [savedProductImgs, setSavedProductImgs] = React.useState<string[]>([]);
+  const [usingSavedPlan, setUsingSavedPlan] = React.useState(false);
   const [planHistory, setPlanHistory] = React.useState<SavedPlanRecord[]>([]);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
@@ -287,9 +288,10 @@ export function ImitatePanel({
   }, []);
 
   const modalProductImages = React.useMemo(() => {
+    if (usingSavedPlan && savedProductImgs.length) return savedProductImgs;
     const live = [...mainRefs, ...assistRefs];
     return live.length ? live : savedProductImgs;
-  }, [mainRefs, assistRefs, savedProductImgs]);
+  }, [usingSavedPlan, mainRefs, assistRefs, savedProductImgs]);
 
   const persistCurrentPlan = React.useCallback(
     async (id: string, nextPlans: SuitePlanItem[], prodImgs: string[]) => {
@@ -347,6 +349,7 @@ export function ImitatePanel({
 
     setRunning(true);
     setRunPhase('planning');
+    setUsingSavedPlan(false);
     setMessage('正在构思方案…');
     const stamp = Date.now();
     const seeds: Array<{ plan: SuitePlanItem; mockIndex: number }> = mockRefs.map((mock, i) => ({
@@ -461,8 +464,17 @@ export function ImitatePanel({
     if (ok > 0) setModalOpen(true);
   };
 
+  const modeLabelOf = (m: ImitationMode) =>
+    m === 'exact'
+      ? '精准复刻'
+      : m === 'two_step'
+        ? '两步重构'
+        : m === 'recompose_swap'
+          ? '先构图后换品'
+          : '防侵权重构';
+
   /** 第二步：按审核后的方案并发出图（支持单条手动指定商品图 & needProduct 开关） */
-  const runPlan = async (plan: SuitePlanItem) => {
+  const runPlan = async (plan: SuitePlanItem, prePendingId?: string) => {
     const body = plan.prompt.trim();
     if (!body) return;
     if (!model) return notify('请先选择出图模型');
@@ -484,14 +496,19 @@ export function ImitatePanel({
       planPrompt: body,
       brandName,
     });
-    const fallbackGoods = mainRefs.length ? mainRefs : savedProductImgs.slice(0, 4);
+    const fallbackGoods =
+      usingSavedPlan && savedProductImgs.length
+        ? savedProductImgs.slice(0, 4)
+        : mainRefs.length
+          ? mainRefs
+          : savedProductImgs.slice(0, 4);
     const goodsRefs = plan.needProduct
       ? (plan.selectedGoods.length ? plan.selectedGoods : fallbackGoods)
       : (plan.referenceImage ? [plan.referenceImage] : fallbackGoods);
 
     setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'running', error: '' } : p)));
-    const pendingId = `imit-pending-${plan.id}-${Date.now()}`;
-    onPending?.({ id: pendingId, name: plan.type });
+    const pendingId = prePendingId || `imit-pending-${plan.id}-${Date.now()}`;
+    if (!prePendingId) onPending?.({ id: pendingId, name: plan.type });
     const urls: string[] = [];
     const stage1Urls: string[] = [];
     try {
@@ -543,7 +560,7 @@ export function ImitatePanel({
       const compareRefs = Array.from(
         new Set([plan.referenceImage, ...goodsRefs, ...stage1Urls].filter(Boolean) as string[]),
       );
-      if (urls.length) onGenerated(urls, finalPrompt, compareRefs);
+      if (urls.length) onGenerated(urls, finalPrompt, compareRefs, modeLabelOf(imitateMode));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'error', error: msg } : p)));
@@ -562,8 +579,17 @@ export function ImitatePanel({
     let finished = 0;
     const concurrency = Math.min(5, runnable.length);
     setMessage(`正在并发出图（0/${runnable.length}，${concurrency} 路并行）…`);
-    await runWithConcurrency(runnable, 5, async (plan) => {
-      await runPlan(plan);
+    // 点开始设计时一次性把全部 N 张占位卡摆上画布（不再只先显示 5 张、后 3 张凭空冒出来）
+    const stamp = Date.now();
+    const pendingEntries = runnable.map((plan, idx) => ({
+      plan,
+      pendingId: `imit-pending-${plan.id}-${stamp}-${idx}`,
+    }));
+    for (let i = pendingEntries.length - 1; i >= 0; i -= 1) {
+      onPending?.({ id: pendingEntries[i].pendingId, name: pendingEntries[i].plan.type });
+    }
+    await runWithConcurrency(pendingEntries, 5, async ({ plan, pendingId }) => {
+      await runPlan(plan, pendingId);
       finished += 1;
       setMessage(`正在并发出图（${finished}/${runnable.length}）…`);
     });
@@ -592,6 +618,7 @@ export function ImitatePanel({
     setPlans(rec.plans);
     setActivePlanId(rec.id);
     setSavedProductImgs(rec.productImages || []);
+    setUsingSavedPlan(true);
     if (rec.ratio) setRatio(rec.ratio);
     if (rec.size) setSize(rec.size);
     setModalOpen(true);

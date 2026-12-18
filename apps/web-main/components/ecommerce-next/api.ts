@@ -34,6 +34,8 @@ export type GenImage = {
   sourceRefs?: string[];
   /** 生成时间（时间戳或 ISO 串，用于画布卡片展示与区分批次） */
   createdAt?: string | number;
+  /** 生成模式标签（如 防侵权重构 / 两步重构 / 先构图后换品 / 精准复刻） */
+  modeLabel?: string;
 };
 
 export type VideoTask = {

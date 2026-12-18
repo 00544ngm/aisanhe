@@ -1274,11 +1274,13 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
-              onGenerated={(urls, p, sourceRefs) => {
-                if (sourceRefs?.length) urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs); });
+              onGenerated={(urls, p, sourceRefs, modeLabel) => {
+                if (sourceRefs?.length || modeLabel) {
+                  urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs || [], modeLabel); });
+                }
                 const now = Date.now();
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, createdAt: now })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, modeLabel, createdAt: now })),
                   ...prev,
                 ]);
               }}
@@ -1300,11 +1302,13 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
-              onGenerated={(urls, p, sourceRefs) => {
-                if (sourceRefs?.length) urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs); });
+              onGenerated={(urls, p, sourceRefs, modeLabel) => {
+                if (sourceRefs?.length || modeLabel) {
+                  urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs || [], modeLabel); });
+                }
                 const now = Date.now();
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, createdAt: now })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, modeLabel, createdAt: now })),
                   ...prev,
                 ]);
               }}
@@ -1326,11 +1330,13 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
-              onGenerated={(urls, p, sourceRefs) => {
-                if (sourceRefs?.length) urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs); });
+              onGenerated={(urls, p, sourceRefs, modeLabel) => {
+                if (sourceRefs?.length || modeLabel) {
+                  urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs || [], modeLabel); });
+                }
                 const now = Date.now();
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, createdAt: now })),
+                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, modeLabel, createdAt: now })),
                   ...prev,
                 ]);
               }}

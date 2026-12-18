@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { fileToDataUrl, type GenImage } from './api';
-import { loadSourceRefs, saveSourceRefs } from './sourceRefStore';
+import { loadAllModeLabels, loadSourceRefs, saveSourceRefs } from './sourceRefStore';
 import { DownloadWithFormatButton, FormatSelectPill, useDownloadFormat } from '@/components/ui/DownloadFormatMenu';
 import { downloadFilesAsZip } from '@/lib/zip-download';
 import { downloadMediaWithFormat } from '@/lib/image-download';
@@ -127,6 +127,21 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
 
   const [previewZoom, setPreviewZoom] = React.useState(1);
   const [copiedPrompt, setCopiedPrompt] = React.useState(false);
+  const [modeLabelMap, setModeLabelMap] = React.useState<Record<string, string>>({});
+
+  React.useEffect(() => {
+    let alive = true;
+    void loadAllModeLabels().then((m) => {
+      if (alive && Object.keys(m).length) setModeLabelMap(m);
+    });
+    return () => { alive = false; };
+  }, [tiles.length]);
+
+  const modeOfTile = (t: GenImage): string => {
+    if (t.modeLabel) return t.modeLabel;
+    const key = String(t.url || '').trim().split('#')[0];
+    return (key && modeLabelMap[key]) || '';
+  };
 
   React.useEffect(() => {
     setPreviewZoom(1);
@@ -498,6 +513,23 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                       ? '生成失败'
                       : formatShortModel(tile.model) || (tile.kind === 'video' ? '生成视频' : '生成图片')}
                   </span>
+                  {tile.status !== 'pending' && modeOfTile(tile) ? (
+                    <span
+                      style={{
+                        flex: '0 0 auto',
+                        fontSize: 10,
+                        lineHeight: 1.2,
+                        padding: '1px 5px',
+                        borderRadius: 5,
+                        background: 'color-mix(in srgb, var(--accent-pink, #ff58ae) 15%, var(--bg-secondary))',
+                        border: '1px solid color-mix(in srgb, var(--accent-pink, #ff58ae) 36%, var(--border))',
+                        color: 'var(--text-primary)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {modeOfTile(tile)}
+                    </span>
+                  ) : null}
                   {tile.createdAt && tile.status !== 'pending' ? (
                     <span
                       style={{
@@ -1017,7 +1049,25 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   <img alt="" loading="lazy" src="/logo.png" />
                 </div>
                 <div className="explore-detail-author-copy">
-                  <strong>{formatShortModel(openTile.model) || '作品详情'}</strong>
+                  <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span>{formatShortModel(openTile.model) || '作品详情'}</span>
+                    {modeOfTile(openTile) ? (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 600,
+                          lineHeight: 1.25,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: 'color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, var(--bg-secondary))',
+                          border: '1px solid color-mix(in srgb, var(--accent-pink, #ff58ae) 40%, var(--border))',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {modeOfTile(openTile)}
+                      </span>
+                    ) : null}
+                  </strong>
                   <span>
                     {[
                       openTile.model && openTile.model !== formatShortModel(openTile.model) ? openTile.model : '电商生成作品',

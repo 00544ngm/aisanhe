@@ -7,6 +7,7 @@ const MAX_ENTRIES = 200;
 type RefRow = {
   url: string;
   refs: string[];
+  modeLabel?: string;
   updatedAt: number;
 };
 
@@ -33,16 +34,27 @@ function normalizeKey(url: string): string {
   return String(url || '').trim().split('#')[0];
 }
 
-export async function saveSourceRefs(genUrl: string, refs: string[]): Promise<void> {
+export async function saveSourceRefs(genUrl: string, refs: string[], modeLabel?: string): Promise<void> {
   const key = normalizeKey(genUrl);
   const clean = Array.from(new Set((refs || []).map((r) => String(r || '').trim()).filter(Boolean))).slice(0, 6);
-  if (!key || !clean.length) return;
+  const label = String(modeLabel || '').trim() || undefined;
+  if (!key || (!clean.length && !label)) return;
   const db = await openDb();
   if (!db) return;
   await new Promise<void>((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put({ url: key, refs: clean, updatedAt: Date.now() } satisfies RefRow);
+      const store = tx.objectStore(STORE_NAME);
+      const getReq = store.get(key);
+      getReq.onsuccess = () => {
+        const existing = getReq.result as RefRow | undefined;
+        store.put({
+          url: key,
+          refs: clean.length ? clean : existing?.refs || [],
+          modeLabel: label || existing?.modeLabel,
+          updatedAt: Date.now(),
+        } satisfies RefRow);
+      };
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     } catch {
@@ -67,22 +79,52 @@ export async function saveSourceRefs(genUrl: string, refs: string[]): Promise<vo
   } catch { /* ignore */ }
 }
 
-export async function loadSourceRefs(genUrl: string): Promise<string[]> {
+export async function loadSourceMeta(genUrl: string): Promise<{ refs: string[]; modeLabel?: string }> {
   const key = normalizeKey(genUrl);
-  if (!key) return [];
+  if (!key) return { refs: [] };
   const db = await openDb();
-  if (!db) return [];
+  if (!db) return { refs: [] };
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get(key);
       req.onsuccess = () => {
         const row = req.result as RefRow | undefined;
-        resolve(Array.isArray(row?.refs) ? row.refs : []);
+        resolve({
+          refs: Array.isArray(row?.refs) ? row.refs : [],
+          modeLabel: row?.modeLabel,
+        });
       };
-      req.onerror = () => resolve([]);
+      req.onerror = () => resolve({ refs: [] });
     } catch {
-      resolve([]);
+      resolve({ refs: [] });
     }
   });
+}
+
+export async function loadAllModeLabels(): Promise<Record<string, string>> {
+  const db = await openDb();
+  if (!db) return {};
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = () => {
+        const out: Record<string, string> = {};
+        const rows = Array.isArray(req.result) ? (req.result as RefRow[]) : [];
+        for (const r of rows) {
+          if (r?.url && r?.modeLabel) out[r.url] = r.modeLabel;
+        }
+        resolve(out);
+      };
+      req.onerror = () => resolve({});
+    } catch {
+      resolve({});
+    }
+  });
+}
+
+export async function loadSourceRefs(genUrl: string): Promise<string[]> {
+  const meta = await loadSourceMeta(genUrl);
+  return meta.refs;
 }
