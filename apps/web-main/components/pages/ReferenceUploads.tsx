@@ -895,11 +895,24 @@ export function ReferenceUploads() {
     };
     document.addEventListener('click', guardSubmit, true);
 
+    const onAnyScroll = (e: Event) => {
+      if (!activePopover && !hoverPreviewEl) return;
+      const target = e.target as HTMLElement | null;
+      if (target && activePopover && activePopover.contains(target)) return;
+      closePopover();
+    };
+    const onResizeClose = () => {
+      if (activePopover || hoverPreviewEl) closePopover();
+    };
+    window.addEventListener('scroll', onAnyScroll, true);
+    window.addEventListener('resize', onResizeClose);
     document.addEventListener('click', resetOnTab, true);
 
     return () => {
       closePopover();
       mo.disconnect();
+      window.removeEventListener('scroll', onAnyScroll, true);
+      window.removeEventListener('resize', onResizeClose);
       document.removeEventListener('click', guardSubmit, true);
       document.removeEventListener('click', resetOnTab, true);
       window.removeEventListener('generate-submitted', onSubmitted);

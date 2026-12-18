@@ -145,6 +145,29 @@ export function TiltRefDock({
 
   React.useEffect(() => () => cancelClose(), []);
 
+  // 左侧栏或页面上下滚动 / 窗口尺寸变化时立刻收起悬浮条，防止 fixed 弹层脱节乱跑
+  React.useEffect(() => {
+    if (!open && !preview) return;
+    const onScroll = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('.wp-tilt-pop')) return;
+      cancelClose();
+      setOpen(false);
+      hidePreview();
+    };
+    const onResize = () => {
+      cancelClose();
+      setOpen(false);
+      hidePreview();
+    };
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open, preview]);
+
   // 支持 Ctrl+V 直接粘贴图片到参考图（纯文字粘贴照常进输入框，不拦截）
   React.useEffect(() => {
     if (!enablePaste) return;

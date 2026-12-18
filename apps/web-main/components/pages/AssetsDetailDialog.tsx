@@ -275,7 +275,7 @@ export function AssetsDetailDialog() {
             borderBottom: '1px solid var(--border-subtle, #2a3340)',
           }}
         >
-          <button type="button" aria-label="关闭" data-detail-act="close" onClick={() => setDetail(null)} style={{ ...btn, width: 32, padding: 0 }}>
+          <button type="button" aria-label="关闭" data-detail-act="close" onClick={() => setDetail(null)} style={{ ...btn, width: 32, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
             ×
           </button>
           <button
@@ -298,7 +298,7 @@ export function AssetsDetailDialog() {
           </button>
           <span style={{ flex: 1 }} />
           {toast ? <span style={{ fontSize: 12, color: 'var(--text-muted,#9aa6b2)' }}>{toast}</span> : null}
-          <button type="button" aria-label="删除" data-detail-act="delete" onClick={() => void remove()} disabled={busy} style={{ ...btn, width: 32, padding: 0, color: '#ff8787', borderColor: '#7a2e2e' }}>
+          <button type="button" aria-label="删除" data-detail-act="delete" onClick={() => void remove()} disabled={busy} style={{ ...btn, width: 32, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#ff8787', borderColor: 'rgba(255, 135, 135, 0.32)' }}>
             {/* 原来这里是 🗑 / ♥ / 🔖 三个 emoji，字体不带这些字形就渲染成空白按钮。
                 统一改成 SVG，任何环境都能画出来。 */}
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -312,7 +312,7 @@ export function AssetsDetailDialog() {
             onClick={() => void toggleFav()}
             disabled={busy}
             aria-pressed={fav}
-            style={{ ...btn, width: 32, padding: 0, color: fav ? '#ff5c8a' : 'inherit', borderColor: fav ? '#ff5c8a' : btn.border as string }}
+            style={{ ...btn, width: 32, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: fav ? '#ff5c8a' : 'inherit', borderColor: fav ? 'rgba(255, 92, 138, 0.55)' : 'var(--border-subtle, #2a3340)' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill={fav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
@@ -329,7 +329,7 @@ export function AssetsDetailDialog() {
               if (!url) return;
               void downloadMediaWithFormat(url, detail?.title || 'asset', detail?.video ? 'original' : getSavedDownloadFormat());
             }}
-            style={{ ...btn, width: 32, padding: 0 }}
+            style={{ ...btn, width: 32, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" />
