@@ -882,7 +882,9 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 }}
               >
                 <span className="wp-compare-badge">
-                  {compareRefs.length > 1 ? `参考原图 ${compareIdx + 1}/${compareRefs.length}` : '参考原图'}
+                  {compareRefs.length > 1
+                    ? `${compareIdx === 0 ? '对比原图' : '商品参考图'} ${compareIdx + 1}/${compareRefs.length}`
+                    : '参考原图'}
                 </span>
                 <input
                   ref={compareFileInputRef}

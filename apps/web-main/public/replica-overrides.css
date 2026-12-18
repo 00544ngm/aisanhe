@@ -2631,16 +2631,38 @@ html[data-theme='light'] .rapid-seg > button:not(.rapid-seg-inf)[aria-pressed='t
 
 /* 大图弹窗：1:1 等宽「提示词 | 原图对比」一键切换 */
 .explore-detail-shell[data-compare='1'] {
-  width: min(1240px, 92vw) !important;
-  max-width: 92vw !important;
+  width: min(1260px, 94vw) !important;
+  max-width: 94vw !important;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 14px !important;
+  padding: 56px 18px 18px 18px !important;
+}
+.explore-detail-shell[data-compare='1'] .explore-detail-stage {
+  grid-template-rows: minmax(0, 1fr) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-card) !important;
+}
+.explore-detail-shell[data-compare='1'] .explore-detail-media-frame {
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+.explore-detail-shell[data-compare='1'] .explore-detail-media {
+  max-width: 100% !important;
+  max-height: 100% !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  border-radius: 0 !important;
 }
 .wp-compare-stage {
   border-left: 1px solid var(--border) !important;
 }
 .wp-detail-mode-switch {
   position: absolute !important;
-  top: 14px !important;
+  top: 12px !important;
   left: 50% !important;
   transform: translateX(-50%) !important;
   z-index: 25 !important;

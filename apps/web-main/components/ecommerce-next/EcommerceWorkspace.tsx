@@ -1436,7 +1436,6 @@ export default function EcommerceWorkspace() {
                       </span>
                       <span className="generate-reference-meta" style={{ gap: 6 }}>
                         <KeepRefsPill keep={optKeep.keep} onToggle={optKeep.toggle} />
-                        <span className="generate-reference-multiselect-badge">可多选</span>
                         <span className="generate-reference-count">{optRefs.length}/{OPT_REF_MAX}</span>
                       </span>
                     </div>

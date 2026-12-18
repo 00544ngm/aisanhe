@@ -217,7 +217,6 @@ export function SingleToolsPanel({
           <div className="generate-section-row">
             <span className="generate-control-label">商品辅助图</span>
             <span className="generate-reference-meta" style={{ gap: 6 }}>
-              <span className="generate-reference-multiselect-badge">可多选</span>
               <span className="generate-reference-count">{assistRefs.length}/2</span>
             </span>
           </div>

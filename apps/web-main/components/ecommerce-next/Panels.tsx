@@ -268,7 +268,6 @@ export function ReferenceCard({
               <span>刷新保留</span>
             </button>
           ) : null}
-          {max > 1 ? <span className="generate-reference-multiselect-badge">可多选</span> : null}
           <span className="generate-reference-count">{images.length}/{max}</span>
         </span>
       }

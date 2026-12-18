@@ -385,7 +385,6 @@ export function SuitePlanPanel({
         <div className="generate-section-row">
           <span className="generate-control-label">商品辅助参考图</span>
           <span className="generate-reference-meta" style={{ gap: 6 }}>
-            <span className="generate-reference-multiselect-badge">可多选</span>
             <span className="generate-reference-count">{assistImgs.length}/5</span>
           </span>
         </div>

@@ -170,7 +170,6 @@ function UploadZone({
         </span>
         <span className="generate-reference-meta" style={{ gap: 6 }}>
           {onToggleKeep ? <KeepRefsPill keep={Boolean(keep)} onToggle={onToggleKeep} /> : null}
-          {max > 1 ? <span className="generate-reference-multiselect-badge">可多选</span> : null}
           <span className="generate-reference-count">{images.length}/{max}</span>
         </span>
       </div>
@@ -548,7 +547,7 @@ export function ImitatePanel({
         </div>
         <div className="ec-upload-subhint">
           {imitateMode === 'recompose'
-            ? '只借鉴竞品卖点意图，强制重构构图、场景、人物/动物与版式，规避构图与商标侵权'
+            ? '保留每张图的功能类型（步骤图仍是步骤图、场景图仍是场景图），全面重构构图、场景、人物/动物与版式，规避侵权'
             : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
         </div>
       </Section>

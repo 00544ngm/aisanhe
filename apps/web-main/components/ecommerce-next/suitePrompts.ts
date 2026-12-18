@@ -44,6 +44,23 @@ export function buildBrandSuffix(brandName?: string): string {
  *   {planPrompt}
  *   [；品牌角标后缀]
  */
+/**
+ * 清理「商品基础信息」里的空壳预填行（如只留着 `商品名称：` / `长宽高(cm)：` 后面没填内容），
+ * 避免把 `产品信息：【商品名称：\n长宽高(cm)：】` 这种空模板拼进生图提示词。
+ */
+export function cleanProductInfo(raw?: string): string {
+  const lines = String(raw || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => {
+      if (!l) return false;
+      // 只有「标签：」后面全空的行（如 "商品名称："、"长宽高(cm)："）视为未填写
+      if (/^[^:：]{1,16}[:：]\s*$/.test(l)) return false;
+      return true;
+    });
+  return lines.join('\n').trim();
+}
+
 export function assembleFinalSuitePrompt(input: {
   productInfo?: string;
   nation?: string;
@@ -53,7 +70,7 @@ export function assembleFinalSuitePrompt(input: {
   brandName?: string;
 }): string {
   const lines: string[] = [];
-  const info = String(input.productInfo || '').trim();
+  const info = cleanProductInfo(input.productInfo);
   const nation = String(input.nation || '').trim();
   const platform = String(input.platform || '').trim();
   const extra = String(input.extra || '').trim();
