@@ -62,6 +62,18 @@ export const IMITATION_SYSTEM_PROMPT = [
   '【输出】只输出这段描述文本本身，不要解释过程、不要前言、不要代码块包裹。',
 ].join('\n');
 
+export type TargetMarket = 'us' | 'cn' | 'auto';
+
+export function buildMarketDirective(market?: TargetMarket): string {
+  if (market === 'us') {
+    return '【目标市场：美国/欧美本土】画面中出现的所有人物、模特、手部必须为地道欧美/美国本土面孔（如欧美白人或多元化美国本土居民，严禁出现东亚/中国面孔）；居家场景与陈设采用地道美式/欧美现代家居风格；画面文字如非特别指定须为地道美式英文。';
+  }
+  if (market === 'cn') {
+    return '【目标市场：中国/亚洲本土】画面中出现的所有人物与模特采用自然亲和的亚洲/中国面孔，居家场景符合国内现代审美，文案采用自然中文。';
+  }
+  return '';
+}
+
 export type ImitationInstructionInput = {
   /** 商品基础信息（商品名称 / 长宽高） */
   productInfo?: string;
@@ -75,6 +87,8 @@ export type ImitationInstructionInput = {
   hasMock: boolean;
   /** 画面比例，写入收尾 */
   ratio?: string;
+  /** 目标市场（决定人物人种、家居风格与文案语种） */
+  market?: TargetMarket;
 };
 
 /** 拼装「反推」步骤的用户指令（原样照搬） */
@@ -101,6 +115,9 @@ export function buildImitationInstruction(input: ImitationInstructionInput): str
 
   const extra = (input.extra || '').trim();
   if (extra) lines.push('', `【前台补充要求】${extra}`);
+
+  const marketRule = buildMarketDirective(input.market);
+  if (marketRule) lines.push('', marketRule);
 
   lines.push('', `【画面宽高比例】${ratio}`, '', '【输出格式】只输出最终生图提示词文本，不要解释过程。');
   return lines.join('\n');
@@ -176,6 +193,9 @@ export function buildOriginalRecomposeInstruction(input: ImitationInstructionInp
   const extra = (input.extra || '').trim();
   if (extra) lines.push('', `【额外要求】${extra}`);
 
+  const marketRule = buildMarketDirective(input.market);
+  if (marketRule) lines.push('', marketRule);
+
   lines.push('', `【画面宽高比例】${ratio}`, '', '【输出格式】只输出最终原创生图提示词文本，不要解释过程。');
   return lines.join('\n');
 }
@@ -241,6 +261,9 @@ export function buildTwoStepRewriteInstruction(
 
   const extra = (input.extra || '').trim();
   if (extra) lines.push('', `【额外要求】${extra}`);
+
+  const marketRule = buildMarketDirective(input.market);
+  if (marketRule) lines.push('', marketRule);
 
   lines.push('', `【画面宽高比例】${ratio}`, '', '【输出格式】只输出最终原创重构后的生图提示词文本，不要解释过程。');
   return lines.join('\n');

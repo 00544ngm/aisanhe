@@ -39,7 +39,9 @@ import {
   buildTwoStepRewriteInstruction,
   buildProductSwapPrompt,
   buildImitationPlanName,
+  buildMarketDirective,
   type ImitationMode,
+  type TargetMarket,
 } from './imitatePrompt';
 
 /** 滑动并发池：始终维持最多 `limit` 个任务并行，任意一个完成立刻补下一个，彻底避免撞上后端 5 并发 429 */
@@ -263,6 +265,7 @@ export function ImitatePanel({
 
   /* ---- 专属参数 ---- */
   const [imitateMode, setImitateMode] = React.useState<ImitationMode>('recompose');
+  const [targetMarket, setTargetMarket] = React.useState<TargetMarket>('us');
   const [productInfo, setProductInfo] = React.useState('商品名称：\n长宽高(cm)：');
   const [brandName, setBrandName] = React.useState('');
   const [extra, setExtra] = React.useState('');
@@ -375,6 +378,7 @@ export function ImitatePanel({
       productCount: productImages.length,
       hasMock: true,
       ratio,
+      market: targetMarket,
     };
     const isTwoStep = imitateMode === 'two_step' || imitateMode === 'recompose_swap';
     const baseInstruction =
@@ -480,16 +484,18 @@ export function ImitatePanel({
     if (!model) return notify('请先选择出图模型');
 
     const isAntiInfringe = imitateMode !== 'exact';
-    const antiInfringeExtra = isAntiInfringe
-      ? [
-          extra.trim(),
-          imitateMode === 'recompose_swap'
-            ? '严格原创构图，严禁出现任何第三方商标、Logo 或水印'
-            : '参考图仅用于提取核心产品本体的外形、颜色与材质，严禁照搬白底参考图的拼贴构图或无关配件；严格原创构图，严禁出现任何第三方商标、Logo 或水印',
-        ]
-          .filter(Boolean)
-          .join('；')
-      : extra;
+    const marketGuard = buildMarketDirective(targetMarket);
+    const antiInfringeExtra = [
+      extra.trim(),
+      marketGuard,
+      isAntiInfringe
+        ? imitateMode === 'recompose_swap'
+          ? '严格原创构图，严禁出现任何第三方商标、Logo 或水印'
+          : '参考图仅用于提取核心产品本体的外形、颜色与材质，严禁照搬白底参考图的拼贴构图或无关配件；严格原创构图，严禁出现任何第三方商标、Logo 或水印'
+        : '',
+    ]
+      .filter(Boolean)
+      .join('；');
     const finalPrompt = assembleFinalSuitePrompt({
       productInfo,
       extra: antiInfringeExtra,
@@ -696,6 +702,35 @@ export function ImitatePanel({
               : imitateMode === 'recompose_swap'
                 ? '先构图后换品（做法 B）：第 1 步纯文生全新原创底图摆脱主图惯性，第 2 步把我方商品 100% 换进底图（每条耗 2 次生图）'
                 : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
+        </div>
+      </Section>
+
+      <Section title="目标市场 / 模特风格">
+        <div className="ec-bgseg">
+          <button
+            type="button"
+            data-on={targetMarket === 'us'}
+            onClick={() => setTargetMarket('us')}
+          >
+            <span>美国 / 欧美</span>
+            <em>欧美模特 · 英文</em>
+          </button>
+          <button
+            type="button"
+            data-on={targetMarket === 'cn'}
+            onClick={() => setTargetMarket('cn')}
+          >
+            <span>国内 / 亚洲</span>
+            <em>亚洲模特 · 中文</em>
+          </button>
+          <button
+            type="button"
+            data-on={targetMarket === 'auto'}
+            onClick={() => setTargetMarket('auto')}
+          >
+            <span>跟随原图</span>
+            <em>不限地区</em>
+          </button>
         </div>
       </Section>
 
