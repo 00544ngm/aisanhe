@@ -278,33 +278,41 @@ export function GenerateImageContent({ counts }: { counts?: ToolbarCounts } = {}
               </div>
             </section>
             <div className="generate-quick-controls" data-block="params" role="group" aria-label="生成参数">
-              <div className="generate-count-stepper generate-count-stepper-inline is-visible" role="group" aria-label="生成数量">
-                <button type="button" aria-label="减少数量" disabled>
-                  <svg xmlns="http://www.w3.org/2000/svg" width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-minus" aria-hidden="true">
-                    <path d="M5 12h14"></path>
+              <div className="generate-count-menu-wrap">
+                <button
+                  type="button"
+                  className="generate-aspect-button generate-count-pill"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-label="生成数量：1"
+                  title="生成数量（1~8 张）"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-copy" aria-hidden="true" style={{ flexShrink: 0 }}>
+                    <rect width={14} height={14} x="8" y="8" rx="2" ry="2"></rect>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
                   </svg>
-                </button>
-                <strong>1</strong>
-                <button type="button" aria-label="增加数量">
-                  <svg xmlns="http://www.w3.org/2000/svg" width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-plus" aria-hidden="true">
-                    <path d="M5 12h14"></path>
-                    <path d="M12 5v14"></path>
+                  1
+                  <svg xmlns="http://www.w3.org/2000/svg" width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: 0.6, flexShrink: 0 }}>
+                    <path d="m6 9 6 6 6-6"></path>
                   </svg>
                 </button>
               </div>
-              <button type="button" className="generate-resquality-button generate-count-pill generate-count-compact is-hidden" aria-haspopup="menu" aria-expanded="false" aria-label="生成数量：1" title="生成数量">
-                <svg xmlns="http://www.w3.org/2000/svg" width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-copy" aria-hidden="true">
-                  <rect width={14} height={14} x="8" y="8" rx="2" ry="2"></rect>
-                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
-                </svg>
-                1
-              </button>
               <div className="generate-aspect-menu-wrap">
                 <button className="generate-aspect-button" type="button" aria-haspopup="menu" aria-expanded="false">
                   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
                     <rect x="2" y="2" width={12} height={12} rx="2" stroke="currentColor" strokeWidth="1.6" fill="currentColor" fillOpacity="0.16"></rect>
                   </svg>
                   1:1
+                </button>
+              </div>
+              <div className="generate-resquality-wrap">
+                <button className="generate-resquality-button" type="button" aria-haspopup="menu" aria-expanded="false">
+                  <svg xmlns="http://www.w3.org/2000/svg" width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-monitor" aria-hidden="true" style={{ flexShrink: 0 }}>
+                    <rect width={20} height={14} x="2" y="3" rx="2"></rect>
+                    <line x1="8" x2="16" y1="21" y2="21"></line>
+                    <line x1="12" x2="12" y1="17" y2="21"></line>
+                  </svg>
+                  1K
                 </button>
               </div>
             </div>

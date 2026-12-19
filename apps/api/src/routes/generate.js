@@ -370,7 +370,7 @@ export function createGenerateRouter(ctx) {
           `SELECT count(*) AS n FROM generations WHERE user_id=$1 AND status='processing'`,
           [user.id],
         )).rows[0].n;
-        const limit = Math.max(1, Number(process.env.USER_GENERATION_CONCURRENCY || 5));
+        const limit = Math.max(1, Number(process.env.USER_GENERATION_CONCURRENCY || 10));
         if (Number(active) >= limit) {
           const error = new Error(`同时进行中的生成任务不能超过 ${limit} 个，请等待当前任务完成`);
           error.code = 'USER_GENERATION_LIMIT';
@@ -418,7 +418,7 @@ export function createGenerateRouter(ctx) {
   /** POST /api/generate —— 计费 precheck + 幂等 + 建任务 */
   r.post('/generate', requireAuth, async (req, res) => {
     // 生成层限流：余额能挡住「刷穷」，但挡不住短时间把上游打满，单独按用户限速。
-    const max = Math.max(1, Number(process.env.GENERATE_RATE_MAX || 30));
+    const max = Math.max(1, Number(process.env.GENERATE_RATE_MAX || 60));
     const windowMs = Math.max(1000, Number(process.env.GENERATE_RATE_WINDOW_MS || 5 * 60_000));
     if (rateLimit && !(await rateLimit('generate:user', req.user.id, max, windowMs))) {
       return err(res, 429, `提交太快了，请稍后再试（每 ${Math.round(windowMs / 60000)} 分钟最多 ${max} 次）`, { retryAfter: 30 });

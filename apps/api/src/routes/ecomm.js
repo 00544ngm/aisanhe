@@ -442,7 +442,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
    * 反推时模型看不到产品长什么样，只能凭空猜。
    */
   r.post('/reverse', requireAuth, async (req, res) => {
-    const revMax = Math.max(1, Number(process.env.REVERSE_RATE_MAX || 20));
+    const revMax = Math.max(1, Number(process.env.REVERSE_RATE_MAX || 60));
     const revWindowMs = Math.max(1000, Number(process.env.REVERSE_RATE_WINDOW_MS || 5 * 60_000));
     if (rateLimit && !(await rateLimit('reverse:user', req.user.id, revMax, revWindowMs))) {
       return err(res, 429, `识图请求太频繁，请稍后再试（每 ${Math.round(revWindowMs / 60000)} 分钟最多 ${revMax} 次）`);
@@ -719,7 +719,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
     const body = req.body || {};
     // 本站自己的生成请求带 modelId/outputType，交给后面的 /api/generate
     if (body.modelId && !body.module) return next();
-    const max = Math.max(1, Number(process.env.GENERATE_RATE_MAX || 30));
+    const max = Math.max(1, Number(process.env.GENERATE_RATE_MAX || 60));
     const windowMs = Math.max(1000, Number(process.env.GENERATE_RATE_WINDOW_MS || 5 * 60_000));
     if (rateLimit && !(await rateLimit('generate:user', req.user.id, max, windowMs))) {
       return err(res, 429, `提交太快了，请稍后再试（每 ${Math.round(windowMs / 60000)} 分钟最多 ${max} 次）`);

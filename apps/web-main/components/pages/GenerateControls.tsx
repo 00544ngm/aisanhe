@@ -61,7 +61,7 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
               }
             }
           }
-          if (typeof saved.count === 'number' && saved.count >= 1 && saved.count <= 4) {
+          if (typeof saved.count === 'number' && saved.count >= 1 && saved.count <= 8) {
             state.count = Math.round(saved.count);
           }
         }
@@ -713,6 +713,12 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       resetInputs(currentModel());
       syncLabels();
     });
+    const countWrap = main.querySelector<HTMLElement>('.generate-count-menu-wrap');
+    const countSelect = countWrap ? makeSelect(countWrap, '生成数量', (value) => {
+      const next = Math.max(1, Math.min(8, Number(value) || 1));
+      state.count = next;
+      syncLabels();
+    }) : null;
     const aspectWrap = main.querySelector<HTMLElement>('.generate-aspect-menu-wrap');
     const aspectSelect = aspectWrap ? makeSelect(aspectWrap, '画幅', (value) => {
       const field = (currentModel().inputs || []).find((item) => item.id === 'aspect_ratio' || item.id === 'ratio');
@@ -778,12 +784,18 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
         if (field?.options?.length) select.setOptions(field.options.map((value) => ({ label: `${value}${field.id === 'duration' ? 's' : ''}`, value })), String(state.inputs[field.id] || field.default || ''));
       });
 
+      if (countSelect) {
+        countSelect.setOptions(
+          [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ label: `${n} 张`, value: String(n) })),
+          String(state.count),
+        );
+      }
       const strong = main.querySelector('.generate-count-stepper strong');
       if (strong) strong.textContent = String(state.count);
       const decrease = main.querySelector<HTMLButtonElement>('button[aria-label="减少数量"]');
       const increase = main.querySelector<HTMLButtonElement>('button[aria-label="增加数量"]');
       if (decrease) decrease.disabled = state.count <= 1;
-      if (increase) increase.disabled = state.count >= 4;
+      if (increase) increase.disabled = state.count >= 8;
       const pill = main.querySelector<HTMLElement>('.generate-count-pill');
       if (pill) {
         setButtonText(pill, String(state.count));
@@ -927,7 +939,7 @@ export function GenerateControls({ models, tool = null, intent = null }: { model
       const increase = el.closest('button[aria-label="增加数量"]');
       if (decrease || increase) {
         event.preventDefault();
-        state.count = Math.max(1, Math.min(4, state.count + (increase ? 1 : -1)));
+        state.count = Math.max(1, Math.min(8, state.count + (increase ? 1 : -1)));
         syncLabels();
         return;
       }
