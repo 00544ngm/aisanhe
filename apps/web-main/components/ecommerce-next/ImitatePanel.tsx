@@ -264,7 +264,7 @@ export function ImitatePanel({
   useKeepRefs<{ url: string; name: string }>('imitate.mock', mockRefs, setMockRefs, 20, { flagScope: 'imitate', keep: mainKeep.keep });
 
   /* ---- 专属参数 ---- */
-  const [imitateMode, setImitateMode] = React.useState<ImitationMode>('recompose');
+  const [imitateMode, setImitateMode] = React.useState<ImitationMode>('two_step');
   const [targetMarket, setTargetMarket] = React.useState<TargetMarket>('us');
   const [productInfo, setProductInfo] = React.useState('商品名称：\n长宽高(cm)：');
   const [brandName, setBrandName] = React.useState('');
@@ -661,46 +661,44 @@ export function ImitatePanel({
 
       <Section title="创作模式">
         <div className="ec-bgseg ec-bgseg--grid2">
-          <button
-            type="button"
-            data-on={imitateMode === 'recompose'}
-            onClick={() => setImitateMode('recompose')}
-          >
-            <span>防侵权重构</span>
-            <em>单步重构 · 1 次出图</em>
-          </button>
-          <button
-            type="button"
-            data-on={imitateMode === 'exact'}
-            onClick={() => setImitateMode('exact')}
-          >
-            <span>精准复刻</span>
-            <em>1:1 构图</em>
-          </button>
-          <button
-            type="button"
-            data-on={imitateMode === 'two_step'}
-            onClick={() => setImitateMode('two_step')}
-          >
-            <span>两步重构</span>
-            <em>先反推再重构 · 1 次图</em>
-          </button>
-          <button
-            type="button"
-            data-on={imitateMode === 'recompose_swap'}
-            onClick={() => setImitateMode('recompose_swap')}
-          >
-            <span>先构图后换品</span>
-            <em>原创底图 · 2 次出图</em>
-          </button>
+          {([
+            { key: 'recompose', label: '防侵权重构', sub: '单步重构 · 1 次出图', locked: true },
+            { key: 'exact', label: '精准复刻', sub: '1:1 构图', locked: true },
+            { key: 'two_step', label: '两步重构', sub: '先反推再重构 · 1 次图', locked: false },
+            { key: 'recompose_swap', label: '先构图后换品', sub: '原创底图 · 2 次出图', locked: true },
+          ] as const).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              disabled={item.locked}
+              data-on={!item.locked && imitateMode === item.key}
+              data-locked={item.locked ? '1' : undefined}
+              title={item.locked ? '该模式暂未开放' : item.sub}
+              onClick={() => {
+                if (item.locked) return;
+                setImitateMode(item.key);
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                {item.locked ? (
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ opacity: 0.72, flexShrink: 0 }}>
+                    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                ) : null}
+                <span>{item.label}</span>
+              </span>
+              <em>{item.locked ? '暂未开放' : item.sub}</em>
+            </button>
+          ))}
         </div>
         <div className="ec-upload-subhint">
           {imitateMode === 'recompose'
             ? '单步反推重构：保留每张图的功能类型，全面重构构图、场景、人物与版式，1 次出图'
             : imitateMode === 'two_step'
-              ? '两步重构（做法 A）：先 100% 精准反推竞品骨架，再逐项做防侵权改写，不丢功能点且不额外耗积分'
+              ? '两步重构：先精准反推竞品骨架，再逐项做防侵权原创改写，保留功能图型且 1 次出图'
               : imitateMode === 'recompose_swap'
-                ? '先构图后换品（做法 B）：第 1 步纯文生全新原创底图摆脱主图惯性，第 2 步把我方商品 100% 换进底图（每条耗 2 次生图）'
+                ? '先构图后换品：第 1 步纯文生全新原创底图摆脱主图惯性，第 2 步把我方商品 100% 换进底图（每条耗 2 次生图）'
                 : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
         </div>
       </Section>

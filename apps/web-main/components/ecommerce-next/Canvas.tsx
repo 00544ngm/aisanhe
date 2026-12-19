@@ -501,99 +501,108 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 outlineOffset: isSel ? 2 : undefined,
               } : undefined}
             >
-              <header className="ec-tile-head">
-                <span
-                  title={tile.createdAt ? `${tile.model || ''} · ${formatFullTime(tile.createdAt)}` : tile.model || ''}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}
-                >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+              <header
+                className="ec-tile-head"
+                style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4, height: 'auto', padding: '7px 10px' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, minWidth: 0 }}>
+                  <span
+                    title={tile.createdAt ? `${tile.model || ''} · ${formatFullTime(tile.createdAt)}` : tile.model || ''}
+                    style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 auto', fontSize: 12, fontWeight: 500 }}
+                  >
                     {tile.status === 'pending'
                       ? tile.kind === 'video' ? '视频生成中' : '生成中'
                       : tile.status === 'failed'
                       ? '生成失败'
                       : formatShortModel(tile.model) || (tile.kind === 'video' ? '生成视频' : '生成图片')}
                   </span>
-                  {tile.status !== 'pending' && modeOfTile(tile) ? (
-                    <span
-                      style={{
-                        flex: '0 0 auto',
-                        fontSize: 10,
-                        lineHeight: 1.2,
-                        padding: '1px 5px',
-                        borderRadius: 5,
-                        background: 'color-mix(in srgb, var(--accent-pink, #ff58ae) 15%, var(--bg-secondary))',
-                        border: '1px solid color-mix(in srgb, var(--accent-pink, #ff58ae) 36%, var(--border))',
-                        color: 'var(--text-primary)',
-                        whiteSpace: 'nowrap',
-                      }}
+                  <span style={{ display: 'flex', gap: 2, alignItems: 'center', flexShrink: 0 }}>
+                    {tile.status !== 'pending' && onFeedback ? (
+                      <>
+                        <button
+                          type="button"
+                          className="ec-ghost"
+                          onClick={() => onFeedback(tile, 'up')}
+                          title="点赞（好用，可写备注或贴截图）"
+                          style={{
+                            padding: '0 5px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            color: feedbackMap?.[keyOf(tile)] === 'up' ? 'var(--text-primary)' : undefined,
+                            opacity: feedbackMap?.[keyOf(tile)] === 'up' ? 1 : 0.68,
+                          }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill={feedbackMap?.[keyOf(tile)] === 'up' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          className="ec-ghost"
+                          onClick={() => onFeedback(tile, 'down')}
+                          title="反馈问题（可写原因或 Ctrl+V 贴截图）"
+                          style={{
+                            padding: '0 5px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            color: feedbackMap?.[keyOf(tile)] === 'down' ? 'var(--text-primary)' : undefined,
+                            opacity: feedbackMap?.[keyOf(tile)] === 'down' ? 1 : 0.68,
+                          }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill={feedbackMap?.[keyOf(tile)] === 'down' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M17 14V2" /><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
+                          </svg>
+                        </button>
+                      </>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="ec-ghost"
+                      onClick={() => setFavs((m) => ({ ...m, [keyOf(tile)]: !m[keyOf(tile)] }))}
+                      title={favs[keyOf(tile)] ? '取消收藏' : '收藏'}
+                      style={{ color: favs[keyOf(tile)] ? '#ff2f92' : undefined }}
                     >
-                      {modeOfTile(tile)}
+                      {favs[keyOf(tile)] ? '♥' : '♡'}
+                    </button>
+                    <button type="button" className="ec-ghost" onClick={() => onRemove(keyOf(tile))} title="移除">×</button>
+                  </span>
+                </div>
+                {tile.status !== 'pending' && (modeOfTile(tile) || tile.createdAt) ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 17 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+                      {modeOfTile(tile) ? (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            lineHeight: 1.25,
+                            padding: '1px 6px',
+                            borderRadius: 5,
+                            background: 'color-mix(in srgb, var(--accent-pink, #ff58ae) 15%, var(--bg-secondary))',
+                            border: '1px solid color-mix(in srgb, var(--accent-pink, #ff58ae) 36%, var(--border))',
+                            color: 'var(--text-primary)',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {modeOfTile(tile)}
+                        </span>
+                      ) : null}
                     </span>
-                  ) : null}
-                  {tile.createdAt && tile.status !== 'pending' ? (
-                    <span
-                      style={{
-                        flex: '0 0 auto',
-                        fontSize: 10.5,
-                        color: 'var(--text-muted, #8a8d94)',
-                        fontVariantNumeric: 'tabular-nums',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {formatTileTime(tile.createdAt)}
-                    </span>
-                  ) : null}
-                </span>
-                <span style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                  {tile.status !== 'pending' && onFeedback ? (
-                    <>
-                      <button
-                        type="button"
-                        className="ec-ghost"
-                        onClick={() => onFeedback(tile, 'up')}
-                        title="点赞（好用，可写备注或贴截图）"
+                    {tile.createdAt ? (
+                      <span
+                        title={formatFullTime(tile.createdAt)}
                         style={{
-                          padding: '0 5px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          color: feedbackMap?.[keyOf(tile)] === 'up' ? 'var(--text-primary)' : undefined,
-                          opacity: feedbackMap?.[keyOf(tile)] === 'up' ? 1 : 0.68,
+                          flex: '0 0 auto',
+                          fontSize: 10.5,
+                          color: 'var(--text-muted, #8a8d94)',
+                          fontVariantNumeric: 'tabular-nums',
+                          whiteSpace: 'nowrap',
                         }}
                       >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill={feedbackMap?.[keyOf(tile)] === 'up' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
-                        className="ec-ghost"
-                        onClick={() => onFeedback(tile, 'down')}
-                        title="反馈问题（可写原因或 Ctrl+V 贴截图）"
-                        style={{
-                          padding: '0 5px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          color: feedbackMap?.[keyOf(tile)] === 'down' ? 'var(--text-primary)' : undefined,
-                          opacity: feedbackMap?.[keyOf(tile)] === 'down' ? 1 : 0.68,
-                        }}
-                      >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill={feedbackMap?.[keyOf(tile)] === 'down' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M17 14V2" /><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
-                        </svg>
-                      </button>
-                    </>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="ec-ghost"
-                    onClick={() => setFavs((m) => ({ ...m, [keyOf(tile)]: !m[keyOf(tile)] }))}
-                    title={favs[keyOf(tile)] ? '取消收藏' : '收藏'}
-                    style={{ color: favs[keyOf(tile)] ? '#ff2f92' : undefined }}
-                  >
-                    {favs[keyOf(tile)] ? '♥' : '♡'}
-                  </button>
-                  <button type="button" className="ec-ghost" onClick={() => onRemove(keyOf(tile))} title="移除">×</button>
-                </span>
+                        {formatTileTime(tile.createdAt)}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
               </header>
               <div className="ec-tile-media">
                 {tile.status === 'pending' ? (

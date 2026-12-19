@@ -1309,6 +1309,18 @@ html[data-theme='dark'] .ec-canvas .ec-tile .ec-ghost:hover {
   background: var(--bg-card-hover);
   color: var(--text-primary);
 }
+.ec-left .ec-bgseg button[data-locked='1'],
+.ec-left .ec-bgseg button:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+  background: transparent;
+  color: var(--text-muted, #8a8d94);
+}
+.ec-left .ec-bgseg button[data-locked='1']:hover,
+.ec-left .ec-bgseg button:disabled:hover {
+  background: transparent;
+  color: var(--text-muted, #8a8d94);
+}
 .ec-left .ec-bgseg button span {
   font-size: 12px;
   font-weight: 600;
