@@ -41,7 +41,11 @@ const COOKIE_NAME = 'wangpai_token';
 const API_BACKEND = process.env.API_BACKEND || 'http://127.0.0.1:3200';
 
 function loginRedirect(req: NextRequest) {
-  const url = new URL('/login', req.url);
+  const rawHost = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').split(',')[0].trim();
+  const rawProto = (req.headers.get('x-forwarded-proto') || '').split(',')[0].trim();
+  const isLocal = !rawHost || /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(rawHost);
+  const base = rawHost ? `${rawProto || (isLocal ? 'http' : 'https')}://${rawHost}` : req.url;
+  const url = new URL('/login', base);
   // 带上来源，登录成功后 LoginForm 仍固定去 /workspace，这里只是留个可回跳的线索
   url.searchParams.set('from', req.nextUrl.pathname);
   return NextResponse.redirect(url);
