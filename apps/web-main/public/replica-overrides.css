@@ -2809,3 +2809,14 @@ html[data-theme='light'] .rapid-seg > button:not(.rapid-seg-inf)[aria-pressed='t
   border-color: color-mix(in srgb, var(--accent-pink, #ff58ae) 58%, var(--border)) !important;
   background: var(--bg-card-hover) !important;
 }
+
+/* 图像生成网格卡片：防止超长提示词展开后穿透底栏叠压下一行卡片 */
+.generate-creation-tile-meta {
+  overflow: hidden !important;
+}
+.generate-creation-tile-meta .generate-creation-prompt.is-expanded {
+  max-height: 84px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding-right: 4px !important;
+}

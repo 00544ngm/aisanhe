@@ -501,58 +501,16 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 outlineOffset: isSel ? 2 : undefined,
               } : undefined}
             >
-              <header
-                className="ec-tile-head"
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: '8px 10px' }}
-              >
+              <header className="ec-tile-head">
                 <span
                   title={tile.createdAt ? `${tile.model || ''} · ${formatFullTime(tile.createdAt)}` : tile.model || ''}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    minWidth: 0,
-                    maxWidth: '100%',
-                    padding: '3px 9px 3px 7px',
-                    borderRadius: 999,
-                    background: 'color-mix(in srgb, var(--text-primary) 5%, var(--bg-secondary))',
-                    border: '1px solid color-mix(in srgb, var(--text-primary) 10%, var(--border))',
-                    boxShadow: 'inset 0 1px 0 color-mix(in srgb, var(--text-primary) 8%, transparent)',
-                    fontSize: 10.5,
-                    fontWeight: 500,
-                    letterSpacing: '0.01em',
-                    lineHeight: 1.2,
-                    color: 'var(--text-primary)',
-                  }}
+                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 auto' }}
                 >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 5,
-                      height: 5,
-                      borderRadius: '50%',
-                      flex: '0 0 auto',
-                      background:
-                        tile.status === 'failed'
-                          ? '#f87171'
-                          : tile.status === 'pending'
-                            ? '#fbbf24'
-                            : 'var(--accent-pink, #ff58ae)',
-                      boxShadow:
-                        tile.status === 'failed'
-                          ? '0 0 6px rgba(248, 113, 113, 0.55)'
-                          : tile.status === 'pending'
-                            ? '0 0 6px rgba(251, 191, 36, 0.5)'
-                            : '0 0 6px color-mix(in srgb, var(--accent-pink, #ff58ae) 65%, transparent)',
-                    }}
-                  />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
-                    {tile.status === 'pending'
-                      ? tile.kind === 'video' ? '视频生成中' : '生成中'
-                      : tile.status === 'failed'
-                      ? '生成失败'
-                      : formatShortModel(tile.model) || (tile.kind === 'video' ? '生成视频' : '生成图片')}
-                  </span>
+                  {tile.status === 'pending'
+                    ? tile.kind === 'video' ? '视频生成中' : '生成中'
+                    : tile.status === 'failed'
+                    ? '生成失败'
+                    : formatShortModel(tile.model) || (tile.kind === 'video' ? '生成视频' : '生成图片')}
                 </span>
                 <span style={{ display: 'flex', gap: 2, alignItems: 'center', flexShrink: 0 }}>
                   {tile.status !== 'pending' && onFeedback ? (
