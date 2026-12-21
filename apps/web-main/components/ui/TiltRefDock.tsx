@@ -3,6 +3,33 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
+/** 全局智能 Ctrl+V 粘贴路由：鼠标悬停或点击哪个上传框，粘贴图片就精准进入那个框（不再全跑进第一个框） */
+type PasteEntry = { id: symbol; enableDefault: boolean; onAdd: (files: FileList) => void };
+const pasteRegistry: PasteEntry[] = [];
+let activePasteId: symbol | null = null;
+let globalPasteWired = false;
+
+function handleGlobalImagePaste(e: ClipboardEvent) {
+  if (!pasteRegistry.length) return;
+  const files = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  const target =
+    (activePasteId ? pasteRegistry.find((entry) => entry.id === activePasteId) : null) ||
+    pasteRegistry.find((entry) => entry.enableDefault) ||
+    pasteRegistry[0];
+  if (!target) return;
+  e.preventDefault();
+  const dt = new DataTransfer();
+  for (const f of files) dt.items.add(f);
+  target.onAdd(dt.files);
+}
+
+function ensureGlobalPasteListener() {
+  if (globalPasteWired || typeof window === 'undefined') return;
+  window.addEventListener('paste', handleGlobalImagePaste);
+  globalPasteWired = true;
+}
+
 const PLUS_ICON = (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M5 12h14" />
@@ -74,8 +101,8 @@ export function TiltRefDock({
   const isFull = React.useMemo(() => {
     if (!images.length) return false;
     if (max >= 3 && images.length >= max) return true;
-    const thumbsW = images.length * 46 + Math.max(0, images.length - 1) * 6 + 4;
-    const actionsNormalW = canAdd ? 106 : 54;
+    const thumbsW = images.length * 58 + Math.max(0, images.length - 1) * 6 + 4;
+    const actionsNormalW = canAdd ? 116 : 58;
     return 14 + thumbsW + actionsNormalW > dockWidth;
   }, [dockWidth, images.length, max, canAdd]);
 
@@ -168,19 +195,23 @@ export function TiltRefDock({
     };
   }, [open, preview]);
 
-  // 支持 Ctrl+V 直接粘贴图片到参考图（纯文字粘贴照常进输入框，不拦截）
+  const pasteIdRef = React.useRef<symbol>(Symbol('tilt-ref-dock'));
+
+  // 注册到全局智能 Ctrl+V 路由：悬停/点击哪个上传框，粘贴图片就精准进入那个框
   React.useEffect(() => {
-    if (!enablePaste) return;
-    const onPaste = (e: ClipboardEvent) => {
-      const files = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'));
-      if (!files.length) return;
-      e.preventDefault();
-      const dt = new DataTransfer();
-      for (const f of files) dt.items.add(f);
-      onAddRef.current(dt.files);
+    ensureGlobalPasteListener();
+    const id = pasteIdRef.current;
+    const entry: PasteEntry = {
+      id,
+      enableDefault: enablePaste,
+      onAdd: (files) => onAddRef.current(files),
     };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
+    pasteRegistry.push(entry);
+    return () => {
+      const idx = pasteRegistry.findIndex((item) => item.id === id);
+      if (idx >= 0) pasteRegistry.splice(idx, 1);
+      if (activePasteId === id) activePasteId = null;
+    };
   }, [enablePaste]);
 
   const handleClear = () => {
@@ -203,10 +234,17 @@ export function TiltRefDock({
       data-inline={isFull ? '1' : '0'}
       data-compact={isFull ? '1' : '0'}
       data-drop={dragging ? '1' : undefined}
+      onPointerDown={() => {
+        activePasteId = pasteIdRef.current;
+      }}
       onClick={() => {
+        activePasteId = pasteIdRef.current;
         if (!isFull) inputRef.current?.click();
       }}
-      onMouseEnter={openPopover}
+      onMouseEnter={() => {
+        activePasteId = pasteIdRef.current;
+        openPopover();
+      }}
       onMouseLeave={scheduleClose}
       onDragOver={(e) => {
         if (!e.dataTransfer?.types?.includes('Files')) return;

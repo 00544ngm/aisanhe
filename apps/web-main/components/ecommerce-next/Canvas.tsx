@@ -21,6 +21,10 @@ type Props = {
   feedbackMap?: Record<string, 'up' | 'down'>;
   /** 卡片快捷动作条（常驻显示）。异步：需要先把图片转成 dataURL 再填到左栏。 */
   onQuickAction?: (tile: GenImage, action: 'upscale' | 'editText' | 'removeWatermark' | 'toTask' | 'zoom' | 'cutout') => void | Promise<void>;
+  /** 一键清屏（只清空当前画布视图，保留正在生成的占位卡，不删除服务端资产） */
+  onClearCanvas?: () => void;
+  /** 空画布时一键重新拉回历史作品 */
+  onReloadHistory?: () => void;
 };
 
 const TPL_KEY = 'ecommerce-templates-v1';
@@ -84,7 +88,7 @@ function PendingTimer({ startedAt, busy }: { startedAt?: string | number; busy: 
   return <>{busy ? `正在生成 ${sec}s…` : `排队生成中 ${sec}s…`}</>;
 }
 
-export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onFeedback, feedbackMap, onQuickAction }: Props) {
+export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onFeedback, feedbackMap, onQuickAction, onClearCanvas, onReloadHistory }: Props) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = React.useState(1);
@@ -409,6 +413,22 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
               }}
             />
           ) : null}
+          {onClearCanvas ? (
+            <button
+              type="button"
+              className="generate-toolbar-seg"
+              disabled={!tiles.some((t) => t.status !== 'pending')}
+              onClick={() => {
+                setSelectedKeys([]);
+                setSelecting(false);
+                onClearCanvas();
+              }}
+              title="一键清屏（只清空当前画布方便继续生图，不影响「我的资产」和「历史记录」）"
+              style={{ opacity: tiles.some((t) => t.status !== 'pending') ? 1 : 0.45 }}
+            >
+              清屏
+            </button>
+          ) : null}
           <button
             type="button"
             className={`generate-toolbar-seg${filter !== 'all' ? ' is-active' : ''}`}
@@ -477,12 +497,24 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
       >
         {!visible.length ? (
           <div className="ec-lib" style={{ pointerEvents: 'none' }}>
-            <div className="ec-lib-empty">
-              {!tiles.length
-                ? '还没有作品 — 左侧生成后，图片会出现在这里。'
-                : onlyFav
-                  ? '还没有收藏的作品 — 点作品卡右上角 ♡ 收藏后再看这里。'
-                  : `当前筛选是「${filter === 'done' ? '已完成' : '失败'}」，没有符合条件的作品，点顶部按钮切回「全部」。`}
+            <div className="ec-lib-empty" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <span>
+                {!tiles.length
+                  ? '还没有作品 — 左侧生成后，图片会出现在这里。'
+                  : onlyFav
+                    ? '还没有收藏的作品 — 点作品卡右上角 ♡ 收藏后再看这里。'
+                    : `当前筛选是「${filter === 'done' ? '已完成' : '失败'}」，没有符合条件的作品，点顶部按钮切回「全部」。`}
+              </span>
+              {!tiles.length && onReloadHistory ? (
+                <button
+                  type="button"
+                  className="ec-ghost"
+                  onClick={onReloadHistory}
+                  style={{ pointerEvents: 'auto', height: 28, padding: '0 12px', fontSize: 12 }}
+                >
+                  恢复历史作品
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}

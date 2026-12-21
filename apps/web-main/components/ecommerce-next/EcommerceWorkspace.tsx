@@ -1233,6 +1233,104 @@ export default function EcommerceWorkspace() {
     }
   };
 
+  const leftAsideRef = React.useRef<HTMLElement | null>(null);
+
+  // 拖着图片在左侧栏靠近上下边缘时自动平滑滚动，方便一路拖到底部上传框
+  React.useEffect(() => {
+    const el = leftAsideRef.current;
+    if (!el) return;
+    let rafId = 0;
+    let velocity = 0;
+    const step = () => {
+      if (!velocity) {
+        rafId = 0;
+        return;
+      }
+      el.scrollTop += velocity;
+      rafId = window.requestAnimationFrame(step);
+    };
+    const stop = () => {
+      velocity = 0;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      const rect = el.getBoundingClientRect();
+      const zone = 76;
+      const y = e.clientY;
+      if (y < rect.top + zone) {
+        const ratio = Math.max(0.2, Math.min(1, (rect.top + zone - y) / zone));
+        velocity = -Math.round(4 + ratio * 10);
+      } else if (y > rect.bottom - zone) {
+        const ratio = Math.max(0.2, Math.min(1, (y - (rect.bottom - zone)) / zone));
+        velocity = Math.round(4 + ratio * 10);
+      } else {
+        velocity = 0;
+      }
+      if (velocity && !rafId) rafId = window.requestAnimationFrame(step);
+    };
+    el.addEventListener('dragover', onDragOver);
+    el.addEventListener('dragleave', stop);
+    el.addEventListener('drop', stop);
+    window.addEventListener('dragend', stop);
+    return () => {
+      stop();
+      el.removeEventListener('dragover', onDragOver);
+      el.removeEventListener('dragleave', stop);
+      el.removeEventListener('drop', stop);
+      window.removeEventListener('dragend', stop);
+    };
+  }, []);
+
+  const reloadHistoryIntoCanvas = React.useCallback(() => {
+    void loadHistory()
+      .then((items) => {
+        const seeded: GenImage[] = [];
+        items.forEach((item) => {
+          if (item.status === 'failed') {
+            seeded.push({
+              id: `${item.id}-failed`,
+              url: '',
+              prompt: item.prompt || '',
+              model: item.model || '',
+              status: 'failed',
+              error: item.error || '生成失败',
+              kind: 'image',
+              createdAt: item.createdAt,
+            });
+            return;
+          }
+          (item.images || []).forEach((url, index) => {
+            if (!url) return;
+            seeded.push({
+              id: `${item.id}-${index}`,
+              url,
+              prompt: item.prompt,
+              model: item.model,
+              status: 'done',
+              kind: /\.mp4(\?|$)/i.test(url) ? 'video' : 'image',
+              createdAt: item.createdAt,
+              sourceRefs: item.sourceRefs,
+              modeLabel: item.modeLabel,
+            });
+          });
+        });
+        if (!seeded.length) {
+          notify('暂无可恢复的历史作品');
+          return;
+        }
+        setTiles((prev) => {
+          const keepPending = prev.filter((t) => t.status === 'pending');
+          return [...keepPending, ...seeded].slice(0, 120);
+        });
+        notify(`已恢复 ${seeded.length} 条历史作品`);
+      })
+      .catch(() => notify('恢复历史作品失败，请稍后重试'));
+  }, [notify]);
+
   return (
     <div className="ec-page">
       <nav className="ec-tabs" aria-label="电商功能">
@@ -1283,7 +1381,7 @@ export default function EcommerceWorkspace() {
       </nav>
 
       <div className="ec-body" data-wide={tab === 'history'}>
-        <aside className="ec-left">
+        <aside ref={leftAsideRef} className="ec-left">
           {/* 模仿套图是**两步式**工作流（先反推方案 → 审核 → 再出图），
               和其余 tab「填提示词直接出图」的结构完全不同，所以整块交给独立面板，
               这里直接短路掉后面的通用 PromptCard / ReferenceCard / ParamsCard。
@@ -1925,6 +2023,11 @@ export default function EcommerceWorkspace() {
             onFeedback={(tile, rating) => setFeedbackTarget({ tile, rating })}
             feedbackMap={feedbackMap}
             onRemove={(key) => setTiles((prev) => prev.filter((t) => (t.id || t.url) !== key))}
+            onClearCanvas={() => {
+              setTiles((prev) => prev.filter((t) => t.status === 'pending'));
+              notify('已清屏（原作品仍保留在「我的资产」与「历史记录」中）');
+            }}
+            onReloadHistory={reloadHistoryIntoCanvas}
             onReuse={reuse}
             onDownload={download}
             /* 卡片快捷动作：**必须把图一起带过去**，只填提示词等于没带（之前就是这个毛病）。
