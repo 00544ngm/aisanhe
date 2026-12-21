@@ -31,9 +31,12 @@ const SIZES = [
   { v: '2048x2048', label: '2K' },
 ];
 const VISION_MODELS = [
-  { value: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro（推荐）' },
-  { value: 'doubao-seed-2-0-mini-260215', label: '豆包 2.0 Mini（更快）' },
+  { value: 'doubao-seed-2-1-pro-260915', label: '豆包 2.1 Pro · 最细' },
+  { value: 'doubao-seed-2-1-lite-260915', label: '豆包 2.1 Lite · 推荐' },
+  { value: 'doubao-seed-2-0-mini-260428', label: '豆包 2.0 Mini · 极速' },
+  { value: 'grok-4.7-build-fast', label: 'Grok 4.7 · 快速' },
 ];
+const DEFAULT_VISION_MODEL = VISION_MODELS[1].value;
 const NATIONS = ['中国', '美国', '英国', '德国', '日本', '东南亚'];
 const PLATFORMS = ['淘宝/天猫', '抖音电商', '拼多多', 'Amazon', 'Walmart', 'TikTok Shop'];
 
@@ -127,7 +130,7 @@ export function SuitePlanPanel({
 
   const [ratio, setRatio] = React.useState('1:1');
   const [size, setSize] = React.useState('1024x1024');
-  const [visionModel, setVisionModel] = React.useState(VISION_MODELS[0].value);
+  const [visionModel, setVisionModel] = React.useState(DEFAULT_VISION_MODEL);
   const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
   const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
   const [savedProductImgs, setSavedProductImgs] = React.useState<string[]>([]);
