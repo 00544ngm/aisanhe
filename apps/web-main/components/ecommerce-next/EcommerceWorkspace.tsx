@@ -250,6 +250,7 @@ export default function EcommerceWorkspace() {
   const [editMode, setEditMode] = React.useState<EditMode>('brush');
   const [editRect, setEditRect] = React.useState<EditRect | null>(null);
   const [editStrokes, setEditStrokes] = React.useState<BrushStroke[]>([]);
+  const [editSwapRefs, setEditSwapRefs] = React.useState<string[]>([]);
   const [ratio, setRatio] = React.useState('1:1');
   const [imageCount, setImageCount] = React.useState(1);
   // 主图优化（对齐压缩包原版）：独立原图 / 人群定位 / 品牌名 / 比例 / 清晰度 / 1–10 张
@@ -847,27 +848,46 @@ export default function EcommerceWorkspace() {
             '保持参考图中的产品主体完全不变：外形、结构、比例、颜色、材质、logo、包装文字与排版都不得改动；只按提示词调整场景、背景、光线与构图。',
           ]
         : [];
+    const swapRef = tab === 'edit' ? editSwapRefs[0] || '' : '';
     const finalPrompt = isBrushEdit
       ? [
           prompt.trim(),
-          '参考图中用彩色画笔圈出/标记的区域是需要修改的位置。请只按上述要求修改被标记的区域，未标记的背景、产品其他部分、光影与透视保持与原图完全一致；最终成图中必须彻底清除所有彩色画笔标记线条。',
+          swapRef
+            ? '共提供 2 张参考图：图 1 是带彩色画笔标记的原始场景图，图 2 是要换入的新商品图。请将图 1 中彩色画笔标记的区域自然替换为图 2 中的商品，100% 保持图 2 商品外观、颜色、材质与细节不变；根据图 1 的环境光方向、色温与台面材质自然生成接触阴影与反光，绝不出现生硬贴图感；严格保持未标记的背景、人物、其他物品与全部文字与图 1 完全一致，并彻底清除所有彩色画笔标记线条。'
+            : '参考图中用彩色画笔圈出/标记的区域是需要修改的位置。请只按上述要求修改被标记的区域，未标记的背景、产品其他部分、光影与透视保持与原图完全一致；最终成图中必须彻底清除所有彩色画笔标记线条。',
         ]
           .filter(Boolean)
           .join('\n')
       : isRectEdit
         ? [
             prompt.trim(),
-            '这是从原图裁剪出的局部区域，只修改这块区域；保持与原图一致的风格、光线、材质、清晰度与透视，不要添加选区外的内容。',
+            swapRef
+              ? '共提供 2 张参考图：图 1 是从原图裁剪出的局部区域，图 2 是要换入的新商品图。请将图 1 中的原物品替换为图 2 中的商品，100% 保持图 2 商品外观、颜色与细节不变，并完全匹配图 1 的光线方向、接触阴影、材质、清晰度与透视，边缘自然过渡。'
+              : '这是从原图裁剪出的局部区域，只修改这块区域；保持与原图一致的风格、光线、材质、清晰度与透视，不要添加选区外的内容。',
           ]
             .filter(Boolean)
             .join('\n')
-        : [prompt.trim(), ...moduleLines, ...lockLines, ...whiteBgLines, extra].filter(Boolean).join('\n');
+        : tab === 'edit' && swapRef
+          ? [
+              prompt.trim(),
+              '共提供 2 张参考图：图 1 是原始场景图，图 2 是要换入的新商品图。请完全保留图 1 的背景、场景、构图、人物、光影与全部文字不变，仅将图 1 中的原商品自然替换为图 2 中的商品，100% 保持图 2 商品的外观、颜色与细节不变，并自然融合环境光影与投影。',
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : [prompt.trim(), ...moduleLines, ...lockLines, ...whiteBgLines, extra].filter(Boolean).join('\n');
     const controller = new AbortController();
     abortRef.current = controller;
     // 生成数量：逐张提交，一张一个任务（上游 n 固定为 1）。
-    // 每次只带一张参考图：多张参考图一起传会被上游合成一张四宫格/拼图。
+    // 每次只带一张参考图：多张参考图一起传会被上游合成一张四宫格/拼图（局部修改传了替换商品图时除外）。
     const total = isLocalEdit ? 1 : Math.max(1, Math.min(MAX_IMAGE_COUNT, imageCount || 1));
-    const refFor = (i: number) => (isLocalEdit ? [localEditInput] : refs.length ? [refs[i % refs.length]] : []);
+    const refFor = (i: number) =>
+      isLocalEdit
+        ? swapRef
+          ? [localEditInput, swapRef]
+          : [localEditInput]
+        : refs.length
+          ? [refs[i % refs.length]]
+          : [];
     const pendings: GenImage[] = Array.from({ length: total }, (_, i) => ({
       id: `pending-${Date.now()}-${i}`,
       url: '',
@@ -936,9 +956,17 @@ export default function EcommerceWorkspace() {
               }),
             );
           }
-          const tileRefs = tab === 'batch' ? (refs[i] ? [refs[i]] : []) : refs;
-          const withRefs = made.map((m) => (tileRefs.length ? { ...m, sourceRefs: tileRefs } : m));
-          if (tileRefs.length) withRefs.forEach((m) => { if (m.url) void saveSourceRefs(m.url, tileRefs); });
+          const tileRefs =
+            tab === 'batch'
+              ? (refs[i] ? [refs[i]] : [])
+              : tab === 'edit' && swapRef
+                ? [refs[0], swapRef].filter(Boolean)
+                : refs;
+          const editModeTag = tab === 'edit' ? (swapRef ? '局部换品' : '局部修改') : undefined;
+          const withRefs = made.map((m) => (tileRefs.length || editModeTag ? { ...m, sourceRefs: tileRefs, modeLabel: editModeTag } : m));
+          if (tileRefs.length || editModeTag) {
+            withRefs.forEach((m) => { if (m.url) void saveSourceRefs(m.url, tileRefs, editModeTag); });
+          }
           setTiles((prev) => [...withRefs, ...prev.filter((t) => t.id !== pending.id)]);
           if (made.length) madeAny = true;
         } catch (e) {
@@ -1603,6 +1631,31 @@ export default function EcommerceWorkspace() {
                   <div className="ec-card-hint">先上传 1 张要修改的原图，再在图上圈画或框选修改区域。</div>
                 )
               ) : null}
+              {tab === 'edit' ? (
+                <section className="generate-control-section">
+                  <div className="generate-section-row">
+                    <span className="generate-control-label">替换参考图（选填）</span>
+                    <span className="generate-reference-meta" style={{ gap: 6 }}>
+                      <span className="generate-reference-count">{editSwapRefs.length}/1</span>
+                    </span>
+                  </div>
+                  <TiltRefDock
+                    images={editSwapRefs}
+                    max={1}
+                    altPrefix="替换商品图"
+                    onAdd={async (files) => {
+                      if (!files?.length) return;
+                      const encoded = await fileToDataUrl(files[0]);
+                      setEditSwapRefs([encoded]);
+                    }}
+                    onRemove={() => setEditSwapRefs([])}
+                    onClear={() => setEditSwapRefs([])}
+                  />
+                  <div className="ec-upload-subhint">
+                    上传你的新商品图，AI 会把涂抹/框选区域自然替换为该商品并融入原图光影（留空则按文字修改）
+                  </div>
+                </section>
+              ) : null}
               {presetList.length && tab !== 'image' && tab !== 'optimize' && tab !== 'batch' && tab !== 'combo' ? (
                 <Section title="内置提示词">
                   <div className="ec-chips">
@@ -1839,7 +1892,7 @@ export default function EcommerceWorkspace() {
                           : tab === 'whitebg'
                             ? !refs.length
                             : tab === 'edit'
-                              ? !refs.length || !prompt.trim()
+                              ? !refs.length || (!prompt.trim() && !editSwapRefs.length)
                               : !prompt.trim() && !refs.length
                     }
                     onRun={tab === 'batch' ? runBatch : tab === 'combo' ? runCombo : runImage}
