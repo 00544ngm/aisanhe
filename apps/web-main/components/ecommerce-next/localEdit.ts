@@ -70,6 +70,37 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/** 把画笔圈选的外接矩形裁出来作为高精替换参考图（自动向外多留少量呼吸边，避免切边） */
+export async function cropStrokesBounds(
+  src: string,
+  strokes: BrushStroke[],
+  padPct = 5,
+  maxEdge = 1024,
+): Promise<string> {
+  let minX = 100;
+  let minY = 100;
+  let maxX = 0;
+  let maxY = 0;
+  let count = 0;
+  for (const s of strokes) {
+    for (const p of s.points) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+      count += 1;
+    }
+  }
+  if (!count) return src;
+  const x = Math.max(0, minX - padPct);
+  const y = Math.max(0, minY - padPct);
+  const x2 = Math.min(100, maxX + padPct);
+  const y2 = Math.min(100, maxY + padPct);
+  const w = Math.max(8, x2 - x);
+  const h = Math.max(8, y2 - y);
+  return cropRegion(src, { x, y, w: Math.min(100 - x, w), h: Math.min(100 - y, h) }, maxEdge);
+}
+
 /** 把选中的局部裁出来交给模型，避免整张图重绘 */
 export async function cropRegion(src: string, rect: EditRect, maxEdge = 1024): Promise<string> {
   const img = await loadImage(src);

@@ -23,6 +23,7 @@ import { handoffMedia } from '@/lib/media-handoff';
 import { downloadFilesAsZip } from '@/lib/zip-download';
 import { addFavRef, loadFavRefs, removeFavRef, type FavRefItem } from '@/lib/fav-refs';
 import { FeedbackModal } from '@/components/ecommerce-next/FeedbackModal';
+import { UniversalImageLightbox } from '@/components/ecommerce-next/UniversalImageLightbox';
 import { downloadMediaWithFormat } from '@/lib/image-download';
 import { DownloadWithFormatButton, FormatSelectPill, useDownloadFormat } from '@/components/ui/DownloadFormatMenu';
 
@@ -1399,6 +1400,38 @@ function PreviewLayer({
   };
 
   const [zoom, setZoom] = React.useState(100);
+
+  /* 图片作品统一使用零遮挡新版大图弹窗（同步放大镜 + 原图对比 + 双图圈换局部修改 + 一键白底主图） */
+  if (media && !isVideo && !isAudio) {
+    return (
+      <UniversalImageLightbox
+        tile={{
+          id: item.id,
+          url: media,
+          kind: 'image',
+          status: item.status === 'failed' ? 'failed' : 'done',
+          prompt: item.prompt || '',
+          model: item.model || '',
+          createdAt: item.createdAt,
+        }}
+        onClose={onClose}
+        onReuse={(t, withImage) => {
+          reuseIntoWorkspace(
+            {
+              prompt: t.prompt || '',
+              imageUrl: withImage ? t.url : undefined,
+              model: t.model || '',
+            },
+            withImage ? 'result' : 'original',
+          );
+          onClose();
+        }}
+        onNewImage={() => {
+          window.dispatchEvent(new CustomEvent('wangpai:generation-created'));
+        }}
+      />
+    );
+  }
 
   return (
     <div

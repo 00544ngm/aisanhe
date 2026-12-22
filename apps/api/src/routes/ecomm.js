@@ -467,7 +467,16 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
 
     const customSystem = String(req.body?.systemPrompt || '').trim().slice(0, 8000);
     const template = String(req.body?.instructionTemplate || '').trim().slice(0, 8000);
+    const rawLabels = Array.isArray(req.body?.imageLabels) ? req.body.imageLabels : [];
     const useStructured = Boolean(customSystem);
+
+    /* 为每张图按需附加显式文字标签（防止多图平铺时视觉模型数错或把商品辅助图误认成竞品图） */
+    const imageParts = [];
+    images.forEach((url, idx) => {
+      const lbl = typeof rawLabels[idx] === 'string' ? rawLabels[idx].trim().slice(0, 200) : '';
+      if (lbl) imageParts.push({ type: 'text', text: lbl });
+      imageParts.push({ type: 'image_url', image_url: { url } });
+    });
 
     /* ---- 2. 组织消息：结构化模式下 system 原样送，不加工 ---- */
     let messages;
@@ -478,7 +487,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
           role: 'user',
           content: [
             { type: 'text', text: template || '请按要求分析这些图片并输出生图提示词。' },
-            ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+            ...imageParts,
           ],
         },
       ];
@@ -492,7 +501,7 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
         role: 'user',
         content: [
           { type: 'text', text: ask },
-          ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+          ...imageParts,
         ],
       }];
     }

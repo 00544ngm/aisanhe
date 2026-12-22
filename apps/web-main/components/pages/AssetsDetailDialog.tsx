@@ -4,6 +4,7 @@ import { askConfirm } from '@/lib/dialog';
 import { showToast } from '@/components/app/Toast';
 import { downloadMediaWithFormat, getSavedDownloadFormat } from '@/lib/image-download';
 import { DownloadWithFormatButton } from '@/components/ui/DownloadFormatMenu';
+import { UniversalImageLightbox } from '@/components/ecommerce-next/UniversalImageLightbox';
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
@@ -246,6 +247,26 @@ export function AssetsDetailDialog() {
   if (!detail || typeof document === 'undefined') return null;
 
   const isVideo = !!detail.video;
+
+  /* 图片资产统一使用新版大图弹窗（零遮挡顶栏 + 同步放大镜 + 原图对比 + 当场双图圈换局部修改 + 一键白底主图） */
+  if (!isVideo && detail.media) {
+    return (
+      <UniversalImageLightbox
+        tile={{
+          id: detail.id,
+          url: detail.media,
+          kind: 'image',
+          status: 'done',
+          prompt: detail.prompt || '',
+          model: detail.model || '',
+          createdAt: detail.date,
+        }}
+        onClose={() => setDetail(null)}
+        onReuse={() => reuse('image')}
+        onNewImage={() => router.refresh()}
+      />
+    );
+  }
 
   return createPortal(
     <div

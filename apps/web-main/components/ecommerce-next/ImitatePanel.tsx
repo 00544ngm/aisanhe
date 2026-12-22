@@ -33,13 +33,16 @@ import { submitImage, fileToDataUrl, urlToDataUrl, type ModelOption } from './ap
 import {
   IMITATION_SYSTEM_PROMPT,
   ORIGINAL_RECOMPOSE_SYSTEM_PROMPT,
+  SINGLE_MOCK_ANALYZE_SYSTEM_PROMPT,
   TWO_STEP_REWRITE_SYSTEM_PROMPT,
   buildImitationInstruction,
   buildOriginalRecomposeInstruction,
+  buildSingleMockAnalyzeInstruction,
   buildTwoStepRewriteInstruction,
   buildProductSwapPrompt,
   buildImitationPlanName,
   buildMarketDirective,
+  extractThemeTag,
   type ImitationMode,
   type TargetMarket,
 } from './imitatePrompt';
@@ -392,12 +395,18 @@ export function ImitatePanel({
     const productForVision = await Promise.all(productImages.map((u) => shrinkForReverse(u)));
     const mockForVision = await Promise.all(mockRefs.map((m) => shrinkForReverse(m.url)));
 
-    const callReverse = async (images: string[], instructionTemplate: string, systemPrompt: string) => {
+    const callReverse = async (
+      images: string[],
+      instructionTemplate: string,
+      systemPrompt: string,
+      imageLabels?: string[],
+    ) => {
       const res = await fetch('/api/reverse', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           images,
+          imageLabels,
           instructionTemplate,
           systemPrompt,
           model: visionModel,
@@ -413,6 +422,19 @@ export function ImitatePanel({
       return String(data?.prompt || '').trim();
     };
 
+    const buildLabeledImages = (mockImg: string) => {
+      const imgs = [...productForVision, mockImg];
+      const labels = [
+        ...productForVision.map((_, idx) =>
+          idx === 0
+            ? '【图 1：我方商品主图（仅用于提取我方产品本体的外形、颜色、材质与细节）】'
+            : `【图 ${idx + 1}：我方商品辅助参考图（仅用于补充我方产品多角度/配件细节，严禁把此图里的场景、人物、图表或文字带入本次主题！）】`,
+        ),
+        `【图 ${productForVision.length + 1}（最后一张）：本次唯一要模仿的竞品设计图（严格以这张图的主题和功能骨架为准）】`,
+      ];
+      return { imgs, labels };
+    };
+
     const queue = [...seeds];
     const result: Array<{ plan: SuitePlanItem; mockIndex: number }> = [];
     const worker = async () => {
@@ -420,20 +442,41 @@ export function ImitatePanel({
         const entry = queue.shift();
         if (!entry) return;
         try {
-          const imgs = [...productForVision, mockForVision[entry.mockIndex]];
-          let finalDraft = await callReverse(imgs, baseInstruction, baseSysPrompt);
-          if (isTwoStep && finalDraft) {
-            const rewriteInstruction = buildTwoStepRewriteInstruction({
-              ...instructionInput,
-              draftPrompt: finalDraft,
-            });
-            const rewritten = await callReverse(imgs, rewriteInstruction, TWO_STEP_REWRITE_SYSTEM_PROMPT);
-            if (rewritten) finalDraft = rewritten;
+          const mockImg = mockForVision[entry.mockIndex];
+          const { imgs, labels } = buildLabeledImages(mockImg);
+          let finalDraft = '';
+          let themeTag = '';
+          if (isTwoStep) {
+            // 第一步：只传 1 张竞品图（零干扰），100% 锁死该竞品图的主题与功能骨架，彻底根治跨图串主题
+            const step1Raw = await callReverse(
+              [mockImg],
+              buildSingleMockAnalyzeInstruction(ratio),
+              SINGLE_MOCK_ANALYZE_SYSTEM_PROMPT,
+              ['【本次唯一要拆解的竞品设计图】'],
+            );
+            const parsed = extractThemeTag(step1Raw);
+            themeTag = parsed.theme;
+            const step1Body = parsed.body || step1Raw;
+            if (step1Body) {
+              // 第二步：带身份标签传入我方商品图 + 竞品图，严格沿着第一步锁死的主题做防侵权改写与换品
+              const rewriteInstruction = buildTwoStepRewriteInstruction({
+                ...instructionInput,
+                draftPrompt: step1Body,
+                themeTag,
+              });
+              const rewritten = await callReverse(imgs, rewriteInstruction, TWO_STEP_REWRITE_SYSTEM_PROMPT, labels);
+              const cleaned2 = extractThemeTag(rewritten || step1Body);
+              finalDraft = cleaned2.body || rewritten || step1Body;
+              if (!themeTag && cleaned2.theme) themeTag = cleaned2.theme;
+            }
+          } else {
+            finalDraft = await callReverse(imgs, baseInstruction, baseSysPrompt, labels);
           }
           result.push({
             mockIndex: entry.mockIndex,
             plan: {
               ...entry.plan,
+              themeTag: themeTag || undefined,
               prompt: finalDraft,
               status: finalDraft ? 'done' : 'error',
               error: finalDraft ? '' : '上游返回空内容',

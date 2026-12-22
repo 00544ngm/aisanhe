@@ -11,6 +11,8 @@ export type SuitePlanItem = {
   id: string;
   /** 屏位/镜头名称（如「主图」「核心卖点图」「模仿方案 1」） */
   type: string;
+  /** 自动识别出的竞品图主题/功能图型标签（如「配件清单六宫格」「卖点数据对比·居家场景」） */
+  themeTag?: string;
   /** 设计目的（选填，详情套图/素材套图有） */
   purpose?: string;
   /** 对应的模仿参考图 URL（模仿套图有） */

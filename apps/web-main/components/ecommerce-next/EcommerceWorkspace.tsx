@@ -2030,10 +2030,15 @@ export default function EcommerceWorkspace() {
             onReloadHistory={reloadHistoryIntoCanvas}
             onReuse={reuse}
             onDownload={download}
+            onInlineEdited={(newTile) => {
+              setTiles((prev) => [newTile, ...prev]);
+              notify('局部修改完成，已切换至新图（可在「原图对比」查看前后差异）');
+            }}
             /* 卡片快捷动作：**必须把图一起带过去**，只填提示词等于没带（之前就是这个毛病）。
                不同 tab 读的图片状态不一样，所以这里按 tab 分别写：
                  主图优化  → optRef（单张「商品原图」）
                  局部修改  → refs[0]
+                 一键白底主图 → 直接原地发起纯白主图生成
                  其余      → reuse(tile, true) 走原来的复用逻辑
                转 dataURL 时先走 /api/image-to-base64，失败再退回浏览器端 fetch，
                避免一次接口异常就只剩提示词。 */
@@ -2069,6 +2074,59 @@ export default function EcommerceWorkspace() {
                 dataUrl = await toDataUrl();
               } catch (e) {
                 notify(`图片读取失败：${e instanceof Error ? e.message : e}`);
+                return;
+              }
+
+              if (action === 'whitebgHero') {
+                const chosenModel = tile.model || model;
+                if (!chosenModel) {
+                  notify('请先在左侧选择出图模型');
+                  return;
+                }
+                const heroPrompt =
+                  '电商合规纯白底主图：保持参考图中核心商品主体的外形、结构、比例、颜色、材质、Logo、包装文字与细节 100% 完全不变；彻底移除原有场景背景、人物、文字水印与无关道具，仅替换为纯白 #FFFFFF 纯色背景；商品正面微侧居中摆放，占画面约 80%~85%，柔和棚拍光，保留自然细腻的底部接触阴影，去除环境杂乱投影与倒影，边缘干净锐利，无文字、无水印、无边框。';
+                const pendingId = `pending-whitebg-${Date.now()}`;
+                setTiles((prev) => [
+                  {
+                    id: pendingId,
+                    url: '',
+                    status: 'pending',
+                    prompt: heroPrompt,
+                    model: chosenModel,
+                    kind: 'image',
+                    createdAt: new Date().toISOString(),
+                  },
+                  ...prev,
+                ]);
+                notify('正在一键生成纯白底主图…');
+                try {
+                  const results = await submitImage({
+                    module: 'whitebg',
+                    model: chosenModel,
+                    prompt: heroPrompt,
+                    ratio: '1:1',
+                    size: '1024x1024',
+                    quality: 'high',
+                    references: [dataUrl],
+                  });
+                  const made = results.map((r) => ({
+                    ...r,
+                    kind: 'image' as const,
+                    sourceRefs: [tile.url],
+                    modeLabel: '一键白底主图',
+                  }));
+                  made.forEach((m) => {
+                    if (m.url) void saveSourceRefs(m.url, [tile.url], '一键白底主图');
+                  });
+                  setTiles((prev) => [...made, ...prev.filter((t) => t.id !== pendingId)]);
+                  notify('一键白底主图已生成');
+                } catch (e) {
+                  const msg = e instanceof Error ? e.message : '生成失败';
+                  setTiles((prev) =>
+                    prev.map((t) => (t.id === pendingId ? { ...t, status: 'failed', error: msg } : t)),
+                  );
+                  notify(`一键白底主图失败：${msg}`);
+                }
                 return;
               }
 

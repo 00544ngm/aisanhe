@@ -148,13 +148,24 @@ export function PlanEditorModal({
                         <td className="ec-plan-td-center">{idx + 1}</td>
                         <td>
                           {plan.referenceImage ? (
-                            <div
-                              className="ec-plan-ref-thumb"
-                              onMouseEnter={(e) => showZoom(plan.referenceImage!, (e.currentTarget as HTMLElement).getBoundingClientRect())}
-                              onMouseLeave={() => setHoverPreview(null)}
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={plan.referenceImage} alt={plan.type} />
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                              <div
+                                className="ec-plan-ref-thumb"
+                                onMouseEnter={(e) => showZoom(plan.referenceImage!, (e.currentTarget as HTMLElement).getBoundingClientRect())}
+                                onMouseLeave={() => setHoverPreview(null)}
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={plan.referenceImage} alt={plan.type} />
+                              </div>
+                              {plan.themeTag ? (
+                                <span
+                                  className="ec-plan-type-pill"
+                                  title={`已锁定主题：${plan.themeTag}`}
+                                  style={{ maxWidth: 124, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11 }}
+                                >
+                                  {plan.themeTag}
+                                </span>
+                              ) : null}
                             </div>
                           ) : (
                             <div className="ec-plan-type-cell">
@@ -164,6 +175,28 @@ export function PlanEditorModal({
                           )}
                         </td>
                         <td>
+                          {plan.referenceImage ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                              <span style={{ fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>主题/场景：</span>
+                              <input
+                                type="text"
+                                value={plan.themeTag || ''}
+                                placeholder="自动识别的竞品图主题（可手动微调）"
+                                onChange={(e) => onChangePlan(plan.id, { themeTag: e.target.value })}
+                                style={{
+                                  flex: 1,
+                                  height: 24,
+                                  padding: '0 8px',
+                                  borderRadius: 6,
+                                  border: '1px solid var(--border)',
+                                  background: 'var(--bg-secondary)',
+                                  color: 'var(--text-primary)',
+                                  fontSize: 11.5,
+                                  outline: 'none',
+                                }}
+                              />
+                            </div>
+                          ) : null}
                           <textarea
                             className="ec-plan-textarea"
                             rows={4}

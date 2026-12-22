@@ -5,6 +5,7 @@ import * as React from 'react';
 import { showToast } from '@/components/app/Toast';
 import { askConfirm } from '@/lib/dialog';
 import { DownloadWithFormatButton } from '@/components/ui/DownloadFormatMenu';
+import { UniversalImageLightbox } from '@/components/ecommerce-next/UniversalImageLightbox';
 
 type Gen = {
   id: string;
@@ -147,7 +148,27 @@ export function HistoryWorksGrid({ works }: { works: Gen[] }) {
         })}
       </div>
 
-      {active ? (
+      {active ? (() => {
+        const activeMedia = active.resultUrl || active.thumbUrl || '';
+        const activeIsVideo =
+          /(\.mp4|\.mov|\.webm)/i.test(activeMedia) || String(active.outputType || '').includes('video');
+        if (!activeIsVideo && activeMedia) {
+          return (
+            <UniversalImageLightbox
+              tile={{
+                id: active.id,
+                url: activeMedia,
+                kind: 'image',
+                status: 'done',
+                prompt: active.prompt || '',
+                model: active.model || '',
+                createdAt: active.createdAt,
+              }}
+              onClose={() => setActive(null)}
+            />
+          );
+        }
+        return (
         <div
           role="dialog"
           aria-modal="true"
@@ -166,11 +187,7 @@ export function HistoryWorksGrid({ works }: { works: Gen[] }) {
             </button>
             <section className="explore-detail-stage">
               <div className="explore-detail-media-frame">
-                {/(\.mp4|\.mov|\.webm)/i.test(active.resultUrl || '') || String(active.outputType || '').includes('video') ? (
-                  <video className="explore-detail-media" src={active.resultUrl ?? undefined} controls autoPlay loop playsInline />
-                ) : (
-                  <img className="explore-detail-media" src={active.resultUrl || active.thumbUrl || ''} alt={active.prompt || active.id} />
-                )}
+                <video className="explore-detail-media" src={active.resultUrl ?? undefined} controls autoPlay loop playsInline />
               </div>
             </section>
 
@@ -188,21 +205,12 @@ export function HistoryWorksGrid({ works }: { works: Gen[] }) {
               <div className="explore-detail-panel-scroll">
                 <div className="explore-detail-engagement" style={{ gap: 12 }}>
                   {active.resultUrl ? (
-                    /(\.mp4|\.mov|\.webm)/i.test(active.resultUrl) || String(active.outputType || '').includes('video') ? (
-                      <a className="explore-detail-plain-action" href={active.resultUrl} download style={{ textDecoration: 'none' }}>
-                        <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
-                        </svg>
-                        下载
-                      </a>
-                    ) : (
-                      <DownloadWithFormatButton
-                        url={active.resultUrl}
-                        baseName={(active.prompt || active.id).slice(0, 28)}
-                        className="explore-detail-plain-action"
-                        onDone={(fmt) => showToast(`已按 ${fmt === 'original' ? '原图' : fmt.toUpperCase()} 格式下载`)}
-                      />
-                    )
+                    <a className="explore-detail-plain-action" href={active.resultUrl} download style={{ textDecoration: 'none' }}>
+                      <svg xmlns="http://www.w3.org/2000/svg" width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
+                      </svg>
+                      下载
+                    </a>
                   ) : null}
                   {active.resultUrl ? (
                     <a
@@ -245,7 +253,8 @@ export function HistoryWorksGrid({ works }: { works: Gen[] }) {
             </aside>
           </div>
         </div>
-      ) : null}
+        );
+      })() : null}
     </section>
   );
 }

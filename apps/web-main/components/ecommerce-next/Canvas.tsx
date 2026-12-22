@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { fileToDataUrl, type GenImage } from './api';
+import { LightboxModal } from './LightboxModal';
 import { loadAllModeLabels, loadSourceRefs, normalizeSourceKey, saveSourceRefs } from './sourceRefStore';
 import { DownloadWithFormatButton, FormatSelectPill, useDownloadFormat } from '@/components/ui/DownloadFormatMenu';
 import { downloadFilesAsZip } from '@/lib/zip-download';
@@ -20,7 +21,9 @@ type Props = {
   onFeedback?: (tile: GenImage, rating: 'up' | 'down') => void;
   feedbackMap?: Record<string, 'up' | 'down'>;
   /** 卡片快捷动作条（常驻显示）。异步：需要先把图片转成 dataURL 再填到左栏。 */
-  onQuickAction?: (tile: GenImage, action: 'upscale' | 'editText' | 'removeWatermark' | 'toTask' | 'zoom' | 'cutout') => void | Promise<void>;
+  onQuickAction?: (tile: GenImage, action: 'upscale' | 'editText' | 'removeWatermark' | 'toTask' | 'zoom' | 'cutout' | 'whitebgHero') => void | Promise<void>;
+  /** 弹窗内当场局部修改完成后，把新图插入画布并切换查看 */
+  onInlineEdited?: (newTile: GenImage) => void;
   /** 一键清屏（只清空当前画布视图，保留正在生成的占位卡，不删除服务端资产） */
   onClearCanvas?: () => void;
   /** 空画布时一键重新拉回历史作品 */
@@ -88,7 +91,7 @@ function PendingTimer({ startedAt, busy }: { startedAt?: string | number; busy: 
   return <>{busy ? `正在生成 ${sec}s…` : `排队生成中 ${sec}s…`}</>;
 }
 
-export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onFeedback, feedbackMap, onQuickAction, onClearCanvas, onReloadHistory }: Props) {
+export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onFeedback, feedbackMap, onQuickAction, onInlineEdited, onClearCanvas, onReloadHistory }: Props) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = React.useState(1);
@@ -129,8 +132,6 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
     try { localStorage.setItem(TPL_KEY, JSON.stringify(next)); } catch { /* ignore */ }
   };
 
-  const [previewZoom, setPreviewZoom] = React.useState(1);
-  const [copiedPrompt, setCopiedPrompt] = React.useState(false);
   const [modeLabelMap, setModeLabelMap] = React.useState<Record<string, string>>({});
 
   React.useEffect(() => {
@@ -147,19 +148,9 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
     return (key && modeLabelMap[key]) || '';
   };
 
-  React.useEffect(() => {
-    setPreviewZoom(1);
-    setCopiedPrompt(false);
-  }, [openTile]);
-
-  const [detailMode, setDetailMode] = React.useState<'prompt' | 'compare'>('prompt');
-  const [compareIdx, setCompareIdx] = React.useState(0);
   const [resolvedRefs, setResolvedRefs] = React.useState<string[]>([]);
-  const compareFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   React.useEffect(() => {
-    setDetailMode('prompt');
-    setCompareIdx(0);
     if (!openTile) {
       setResolvedRefs([]);
       return;
@@ -172,13 +163,8 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
         if (alive && saved.length) setResolvedRefs(saved);
       });
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenTile(null);
-    };
-    window.addEventListener('keydown', onKey);
     return () => {
       alive = false;
-      window.removeEventListener('keydown', onKey);
     };
   }, [openTile]);
 
@@ -192,7 +178,6 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
       void saveSourceRefs(openTile.url, next);
       return next;
     });
-    setCompareIdx(0);
   };
 
   const [expandedTools, setExpandedTools] = React.useState<Set<string>>(() => new Set());
@@ -695,6 +680,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
               {/* 快捷动作条按单张卡片独立展开/收起，默认收起保持卡片整齐利落 */}
               {tile.status === 'done' && tile.kind !== 'video' && onQuickAction && expandedTools.has(keyOf(tile)) ? (
                 <div className="ec-tile-quick" onClick={(e) => { if (selecting) e.stopPropagation(); }}>
+                  <button type="button" onClick={() => onQuickAction(tile, 'whitebgHero')}>一键白底主图</button>
                   <button type="button" onClick={() => onQuickAction(tile, 'cutout')}>抠图/PSD</button>
                   <button type="button" onClick={() => onQuickAction(tile, 'upscale')}>变高清</button>
                   <button type="button" onClick={() => onQuickAction(tile, 'editText')}>编辑文字</button>
@@ -815,378 +801,26 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
         </div>
       ) : null}
 
-      {/* 点图看大图：与全站统一的原生双栏详情弹窗（支持「提示词 / 1:1 原图对比」一键切换） */}
-      {openTile ? (() => {
-        const compareRefs = openTile.kind !== 'video' ? resolvedRefs : [];
-        const canCompare = openTile.kind !== 'video';
-        const isCompare = canCompare && detailMode === 'compare';
-        const activeRef = compareRefs[Math.min(compareIdx, Math.max(0, compareRefs.length - 1))] || '';
-        return (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="作品预览"
-          className="explore-detail-backdrop"
-          style={{ opacity: 1, zIndex: 3000 }}
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setOpenTile(null);
+      {/* 点图看大图：零遮挡顶栏 + 同步放大镜 + 当场局部修改 + 一键白底主图 */}
+      {openTile ? (
+        <LightboxModal
+          tile={openTile}
+          modeLabel={modeOfTile(openTile)}
+          activeModel={modelLabel}
+          resolvedRefs={resolvedRefs}
+          onClose={() => setOpenTile(null)}
+          onReuse={onReuse}
+          onDownload={onDownload}
+          onAnnotate={onAnnotate}
+          onQuickAction={onQuickAction}
+          onAddLocalRefs={addLocalCompareFile}
+          onInlineEdited={(newTile) => {
+            onInlineEdited?.(newTile);
+            setOpenTile(newTile);
+            if (newTile.sourceRefs?.length) setResolvedRefs(newTile.sourceRefs);
           }}
-        >
-          <div
-            className="explore-detail-shell"
-            data-compare={isCompare ? '1' : '0'}
-            style={{ opacity: 1, transform: 'none', position: 'relative' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {canCompare ? (
-              <div className="wp-detail-mode-switch" role="tablist" aria-label="详情视图切换">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!isCompare}
-                  data-active={!isCompare ? '1' : '0'}
-                  onClick={() => setDetailMode('prompt')}
-                >
-                  提示词
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isCompare}
-                  data-active={isCompare ? '1' : '0'}
-                  onClick={() => setDetailMode('compare')}
-                >
-                  原图对比
-                </button>
-              </div>
-            ) : null}
-            <button
-              type="button"
-              className="explore-detail-close"
-              aria-label="关闭"
-              title="关闭 (Esc)"
-              onClick={() => setOpenTile(null)}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
-            </button>
-            <section
-              className="explore-detail-stage"
-              style={{ position: 'relative' }}
-              onWheel={(e) => {
-                if (openTile.kind === 'video') return;
-                e.preventDefault();
-                setPreviewZoom((z) => Math.max(0.5, Math.min(2.5, Number((z + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2)))));
-              }}
-            >
-              {isCompare ? <span className="wp-compare-badge">生成图</span> : null}
-              <div className="explore-detail-media-frame" style={{ overflow: 'hidden' }}>
-                {openTile.kind === 'video' ? (
-                  <video className="explore-detail-media" src={openTile.url} controls autoPlay loop playsInline />
-                ) : (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    className="explore-detail-media"
-                    src={openTile.url}
-                    alt={openTile.prompt || '生成结果'}
-                    style={{
-                      transform: `scale(${previewZoom})`,
-                      transition: 'transform .14s ease',
-                    }}
-                  />
-                )}
-              </div>
-              {openTile.kind !== 'video' ? (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: '50%',
-                    bottom: 14,
-                    transform: 'translateX(-50%)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '4px 10px',
-                    borderRadius: 999,
-                    background: 'rgba(15, 18, 24, .72)',
-                    backdropFilter: 'blur(10px)',
-                    border: '1px solid rgba(255, 255, 255, .14)',
-                    color: '#fff',
-                    fontSize: 12,
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setPreviewZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-                    style={{ border: 0, background: 'transparent', color: '#fff', cursor: 'pointer', padding: '0 4px', fontSize: 14 }}
-                    aria-label="缩小"
-                  >
-                    −
-                  </button>
-                  <span style={{ minWidth: 42, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
-                    {Math.round(previewZoom * 100)}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
-                    style={{ border: 0, background: 'transparent', color: '#fff', cursor: 'pointer', padding: '0 4px', fontSize: 14 }}
-                    aria-label="放大"
-                  >
-                    +
-                  </button>
-                  {previewZoom !== 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewZoom(1)}
-                      style={{ border: 0, background: 'rgba(255,255,255,.14)', color: '#fff', cursor: 'pointer', padding: '1px 7px', borderRadius: 999, fontSize: 11 }}
-                    >
-                      重置
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-            </section>
-
-            {isCompare ? (
-              <section
-                className="explore-detail-stage wp-compare-stage"
-                style={{ position: 'relative' }}
-                onWheel={(e) => {
-                  if (!activeRef) return;
-                  e.preventDefault();
-                  setPreviewZoom((z) => Math.max(0.5, Math.min(2.5, Number((z + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2)))));
-                }}
-                onDragOver={(e) => {
-                  if (!e.dataTransfer?.types?.includes('Files')) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'copy';
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  void addLocalCompareFile(e.dataTransfer?.files || null);
-                }}
-              >
-                <span className="wp-compare-badge">
-                  {compareRefs.length > 1
-                    ? `${compareIdx === 0 ? '对比原图' : '商品参考图'} ${compareIdx + 1}/${compareRefs.length}`
-                    : '参考原图'}
-                </span>
-                <input
-                  ref={compareFileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden
-                  onChange={(e) => {
-                    void addLocalCompareFile(e.target.files);
-                    e.currentTarget.value = '';
-                  }}
-                />
-                {activeRef ? (
-                  <div className="explore-detail-media-frame" style={{ overflow: 'hidden' }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      className="explore-detail-media"
-                      src={activeRef}
-                      alt="参考原图"
-                      style={{
-                        transform: `scale(${previewZoom})`,
-                        transition: 'transform .14s ease',
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <div className="wp-compare-empty">
-                    <button
-                      type="button"
-                      className="wp-compare-pick-btn"
-                      onClick={() => compareFileInputRef.current?.click()}
-                    >
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <rect x="3" y="3" width="18" height="18" rx="3" />
-                        <circle cx="9" cy="9" r="2" />
-                        <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
-                      </svg>
-                      <span>选择或拖入原图进行 1:1 对比</span>
-                      <small>历史旧图未记录原图时可手动关联，之后自动记住</small>
-                    </button>
-                  </div>
-                )}
-                {activeRef ? (
-                  <div className="wp-compare-thumbs">
-                    {compareRefs.map((refUrl, idx) => (
-                      <button
-                        key={`${idx}-${refUrl.slice(-14)}`}
-                        type="button"
-                        className="wp-compare-thumb"
-                        data-active={idx === compareIdx ? '1' : '0'}
-                        onClick={() => setCompareIdx(idx)}
-                        title={`切换参考图 ${idx + 1}`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={refUrl} alt={`参考图 ${idx + 1}`} />
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      className="wp-compare-thumb wp-compare-thumb--add"
-                      onClick={() => compareFileInputRef.current?.click()}
-                      title="添加本地原图对比"
-                      aria-label="添加本地原图对比"
-                    >
-                      +
-                    </button>
-                  </div>
-                ) : null}
-              </section>
-            ) : (
-            <aside className="explore-detail-panel">
-              <div className="explore-detail-author">
-                <div className="explore-detail-avatar">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img alt="" loading="lazy" src="/logo.png" />
-                </div>
-                <div className="explore-detail-author-copy">
-                  <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span>{formatShortModel(openTile.model) || '作品详情'}</span>
-                    {modeOfTile(openTile) ? (
-                      <span
-                        style={{
-                          fontSize: 10.5,
-                          fontWeight: 600,
-                          lineHeight: 1.25,
-                          padding: '2px 7px',
-                          borderRadius: 999,
-                          background: 'color-mix(in srgb, var(--accent-pink, #ff58ae) 16%, var(--bg-secondary))',
-                          border: '1px solid color-mix(in srgb, var(--accent-pink, #ff58ae) 40%, var(--border))',
-                          color: 'var(--text-primary)',
-                        }}
-                      >
-                        {modeOfTile(openTile)}
-                      </span>
-                    ) : null}
-                  </strong>
-                  <span>
-                    {[
-                      openTile.model && openTile.model !== formatShortModel(openTile.model) ? openTile.model : '电商生成作品',
-                      openTile.createdAt ? formatFullTime(openTile.createdAt) : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </div>
-              </div>
-
-              <div className="explore-detail-panel-scroll">
-                <div className="explore-detail-engagement" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  {openTile.kind !== 'video' && openTile.url ? (
-                    <DownloadWithFormatButton
-                      url={openTile.url}
-                      baseName={(openTile.prompt || openTile.id || 'ecommerce').slice(0, 28)}
-                      className="explore-detail-plain-action"
-                      label="下载"
-                      align="left"
-                    />
-                  ) : (
-                    <button type="button" className="explore-detail-plain-action" onClick={() => onDownload(openTile)}>
-                      下载
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="explore-detail-plain-action"
-                    onClick={() => {
-                      onReuse(openTile, false);
-                      setOpenTile(null);
-                    }}
-                  >
-                    复用提示词
-                  </button>
-                  <button
-                    type="button"
-                    className="explore-detail-plain-action"
-                    onClick={() => {
-                      onReuse(openTile, true);
-                      setOpenTile(null);
-                    }}
-                  >
-                    +当参考
-                  </button>
-                  {openTile.kind !== 'video' && onAnnotate ? (
-                    <button
-                      type="button"
-                      className="explore-detail-plain-action"
-                      onClick={() => {
-                        onAnnotate(openTile);
-                        setOpenTile(null);
-                      }}
-                    >
-                      标注
-                    </button>
-                  ) : null}
-                </div>
-
-                {openTile.prompt ? (
-                  <section className="explore-detail-section">
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <h3 style={{ margin: 0 }}>提示词</h3>
-                      <button
-                        type="button"
-                        className="ec-ghost"
-                        style={{ height: 24, padding: '0 8px', fontSize: 11.5 }}
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(openTile.prompt || '');
-                            setCopiedPrompt(true);
-                            window.setTimeout(() => setCopiedPrompt(false), 1600);
-                          } catch { /* ignore */ }
-                        }}
-                      >
-                        {copiedPrompt ? '已复制' : '复制'}
-                      </button>
-                    </div>
-                    <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.65, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                      {openTile.prompt}
-                    </p>
-                  </section>
-                ) : null}
-
-                {openTile.status === 'done' && openTile.kind !== 'video' && onQuickAction ? (
-                  <section className="explore-detail-section">
-                    <h3>快捷工具</h3>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {([
-                        ['cutout', '抠图/PSD'],
-                        ['upscale', '变高清'],
-                        ['editText', '编辑文字'],
-                        ['removeWatermark', '去除水印'],
-                        ['toTask', '添加到左侧任务'],
-                      ] as const).map(([act, label]) => (
-                        <button
-                          key={act}
-                          type="button"
-                          className="ec-ghost"
-                          style={{ height: 28, padding: '0 10px', fontSize: 12 }}
-                          onClick={() => {
-                            onQuickAction(openTile, act);
-                            setOpenTile(null);
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                ) : null}
-              </div>
-            </aside>
-            )}
-          </div>
-        </div>
-        );
-      })() : null}
+        />
+      ) : null}
     </section>
   );
 }
