@@ -24,6 +24,10 @@ type Props = {
   showEcommerceTools?: boolean;
   /** 点击「一键白底主图」后是否保持弹窗打开（供非电商页直接原地查看结果） */
   keepOpenOnWhitebg?: boolean;
+  /** 支持键盘 ← / → 与顶部按钮切换上一张/下一张作品 */
+  onPrev?: () => void;
+  onNext?: () => void;
+  indexLabel?: string;
 };
 
 function formatShortModel(model?: string): string {
@@ -99,6 +103,7 @@ function StageImageViewport({
   zoom,
   side,
   magnifierOn,
+  magScale = 1.8,
   loupe,
   onLoupeChange,
   drawActive,
@@ -112,6 +117,7 @@ function StageImageViewport({
   zoom: number;
   side: 'left' | 'right';
   magnifierOn: boolean;
+  magScale?: number;
   loupe: LoupeState;
   onLoupeChange: (next: LoupeState) => void;
   drawActive: boolean;
@@ -207,8 +213,8 @@ function StageImageViewport({
     setDrawing(null);
   };
 
-  const LOUPE_SIZE = 186;
-  const MAG = 2.6;
+  const LOUPE_SIZE = 172;
+  const MAG = magScale;
 
   const allStrokes = drawing ? [...strokes, drawing] : strokes;
 
@@ -336,14 +342,36 @@ export function LightboxModal({
   onAddLocalRefs,
   onInlineEdited,
   showEcommerceTools = true,
-  keepOpenOnWhitebg = false,
+  keepOpenOnWhitebg = true,
+  onPrev,
+  onNext,
+  indexLabel,
 }: Props) {
   const [detailMode, setDetailMode] = React.useState<'prompt' | 'compare'>('prompt');
+  const [compareLayout, setCompareLayout] = React.useState<'side' | 'curtain'>('side');
+  const [curtainPct, setCurtainPct] = React.useState(50);
   const [compareIdx, setCompareIdx] = React.useState(0);
   const [previewZoom, setPreviewZoom] = React.useState(1);
   const [copiedPrompt, setCopiedPrompt] = React.useState(false);
   const [magnifierOn, setMagnifierOn] = React.useState(false);
+  const [magScale, setMagScale] = React.useState<number>(1.8);
   const [loupe, setLoupe] = React.useState<LoupeState>(null);
+
+  /* 弹窗内当场生成进度（局部替换 / 一键白底主图共用实时阶段+计时器） */
+  const [inlineJob, setInlineJob] = React.useState<{ label: string; stage: string; startedAt: number } | null>(null);
+  const [jobElapsed, setJobElapsed] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!inlineJob) {
+      setJobElapsed(0);
+      return;
+    }
+    setJobElapsed(0);
+    const id = window.setInterval(() => {
+      setJobElapsed(Math.max(0, Math.floor((Date.now() - inlineJob.startedAt) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [inlineJob]);
 
   /* 弹窗内当场局部修改状态：左图永远是「要被修改的生成图」，右图（或自传图）是「替换源」
      统一历史栈记录左右两图每一笔顺序，支持 Ctrl+Z 撤回 / Ctrl+Y 重做 */
@@ -424,14 +452,26 @@ export function LightboxModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (localEditOpen) setLocalEditOpen(false);
-        else onClose();
+        else if (!inlineJob) onClose();
         return;
       }
-      if (!localEditOpen) return;
       const target = e.target as HTMLElement | null;
       const typing =
         target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       if (typing) return;
+      if (!localEditOpen && !inlineJob) {
+        if (e.key === 'ArrowLeft' && onPrev) {
+          e.preventDefault();
+          onPrev();
+          return;
+        }
+        if (e.key === 'ArrowRight' && onNext) {
+          e.preventDefault();
+          onNext();
+          return;
+        }
+      }
+      if (!localEditOpen) return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -444,7 +484,7 @@ export function LightboxModal({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [localEditOpen, onClose, undoStroke, redoStroke]);
+  }, [localEditOpen, inlineJob, onClose, onPrev, onNext, undoStroke, redoStroke]);
 
   /* 局部修改模式下支持 Ctrl+V 直接粘贴替换参考图 */
   React.useEffect(() => {
@@ -497,8 +537,56 @@ export function LightboxModal({
     };
   }, [hasRightCropSource, activeRef, rightStrokes]);
 
+  const runInlineWhitebg = async () => {
+    if (editBusy || inlineJob || !tile.url) return;
+    const chosenModel = tile.model || activeModel;
+    if (!chosenModel) return setEditErr('请先在左侧选择出图模型');
+    setEditBusy(true);
+    setEditErr('');
+    setLocalEditOpen(false);
+    setInlineJob({ label: '一键白底主图', stage: '正在读取商品原图并识别比例…', startedAt: Date.now() });
+    try {
+      const baseDataUrl = /^data:image\//i.test(tile.url) ? tile.url : await urlToDataUrl(tile.url);
+      const detectedRatio = await detectClosestRatio(baseDataUrl);
+      const heroPrompt =
+        '电商合规纯白底主图：保持参考图中核心商品主体的外形、结构、比例、颜色、材质、Logo、包装文字与细节 100% 完全不变；彻底移除原有场景背景、人物、文字水印与无关道具，仅替换为纯白 #FFFFFF 纯色背景；商品正面微侧居中摆放，占画面约 80%~85%，柔和棚拍光，保留自然细腻的底部接触阴影，去除环境杂乱投影与倒影，边缘干净锐利，无文字、无水印、无边框。';
+      setInlineJob((prev) => (prev ? { ...prev, stage: 'AI 棚拍纯白主图渲染中…' } : null));
+      const results = await submitImage({
+        module: 'whitebg',
+        model: chosenModel,
+        prompt: heroPrompt,
+        ratio: detectedRatio,
+        size: '1024x1024',
+        quality: 'high',
+        references: [baseDataUrl],
+      });
+      const first = results.find((r) => r.url);
+      if (!first?.url) throw new Error('模型未返回白底主图');
+      const nextRefs = Array.from(new Set([tile.url, ...compareRefs].filter(Boolean))).slice(0, 6);
+      void saveSourceRefs(first.url, nextRefs, '一键白底主图');
+      const newTile: GenImage = {
+        ...first,
+        kind: 'image',
+        status: 'done',
+        prompt: heroPrompt,
+        model: chosenModel,
+        sourceRefs: nextRefs,
+        modeLabel: '一键白底主图',
+        createdAt: new Date().toISOString(),
+      };
+      setDetailMode('compare');
+      setCompareIdx(0);
+      onInlineEdited?.(newTile);
+    } catch (e) {
+      setEditErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setEditBusy(false);
+      setInlineJob(null);
+    }
+  };
+
   const runInlineLocalEdit = async () => {
-    if (editBusy) return;
+    if (editBusy || inlineJob) return;
     if (!tile.url) return setEditErr('未找到可修改的生成图');
     if (!leftStrokes.length) return setEditErr('请先在左侧「生成图」上圈出要修改/替换的位置');
     if (!editPrompt.trim() && !swapRefUrl && !hasRightCropSource) {
@@ -509,6 +597,7 @@ export function LightboxModal({
 
     setEditBusy(true);
     setEditErr('');
+    setInlineJob({ label: '当场局部替换', stage: '正在合成画笔标记与裁切替换源…', startedAt: Date.now() });
     try {
       // 图 1：永远是左侧生成图 + 左图画笔标记，并自动匹配当前生成图的真实宽高比
       const baseDataUrl = /^data:image\//i.test(tile.url) ? tile.url : await urlToDataUrl(tile.url);
@@ -535,6 +624,7 @@ export function LightboxModal({
         .filter(Boolean)
         .join('\n');
 
+      setInlineJob((prev) => (prev ? { ...prev, stage: 'AI 局部融合渲染中…' } : null));
       const results = await submitImage({
         module: 'edit',
         model: chosenModel,
@@ -571,6 +661,7 @@ export function LightboxModal({
       setEditErr(e instanceof Error ? e.message : String(e));
     } finally {
       setEditBusy(false);
+      setInlineJob(null);
     }
   };
 
@@ -612,10 +703,25 @@ export function LightboxModal({
                   </svg>
                   <span>放大镜</span>
                 </button>
+                {magnifierOn && !localEditOpen ? (
+                  <div className="wp-inline-edit-seg" role="group" aria-label="放大镜倍率">
+                    {[1.5, 1.8, 2.5].map((scale) => (
+                      <button
+                        key={scale}
+                        type="button"
+                        data-active={magScale === scale ? '1' : '0'}
+                        onClick={() => setMagScale(scale)}
+                      >
+                        {scale}x
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   className="wp-detail-tool-btn"
                   data-active={localEditOpen ? '1' : '0'}
+                  disabled={Boolean(inlineJob)}
                   onClick={() => {
                     setLocalEditOpen((v) => {
                       const next = !v;
@@ -623,6 +729,7 @@ export function LightboxModal({
                         setMagnifierOn(false);
                         setLoupe(null);
                         setPreviewZoom(1);
+                        setCompareLayout('side');
                       }
                       return next;
                     });
@@ -634,20 +741,25 @@ export function LightboxModal({
                   </svg>
                   <span>{localEditOpen ? '退出修改' : '当场局部修改'}</span>
                 </button>
-                {tile.status === 'done' && onQuickAction ? (
+                {tile.status === 'done' && (onInlineEdited || onQuickAction) ? (
                   <button
                     type="button"
                     className="wp-detail-tool-btn"
+                    disabled={Boolean(inlineJob)}
                     onClick={() => {
-                      void onQuickAction(tile, 'whitebgHero');
-                      if (!keepOpenOnWhitebg) onClose();
+                      if (onInlineEdited && keepOpenOnWhitebg) {
+                        void runInlineWhitebg();
+                      } else if (onQuickAction) {
+                        void onQuickAction(tile, 'whitebgHero');
+                        if (!keepOpenOnWhitebg) onClose();
+                      }
                     }}
-                    title="把当前图一键做成 Amazon/Walmart 纯白底主图（保留商品本体与自然阴影）"
+                    title="原地一键生成 Amazon/Walmart 纯白底主图（完成后直接在弹窗内对比查看）"
                   >
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <rect x="3" y="3" width="18" height="18" rx="3" /><path d="M9 12h6" /><path d="M12 9v6" />
                     </svg>
-                    <span>一键白底主图</span>
+                    <span>{inlineJob?.label === '一键白底主图' ? `白底生成中 ${jobElapsed}s…` : '一键白底主图'}</span>
                   </button>
                 ) : null}
               </>
@@ -655,29 +767,58 @@ export function LightboxModal({
           </div>
 
           {canCompare ? (
-            <div className="wp-detail-mode-switch-inline" role="tablist" aria-label="详情视图切换">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!isCompare}
-                data-active={!isCompare ? '1' : '0'}
-                onClick={() => setDetailMode('prompt')}
-              >
-                提示词
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isCompare}
-                data-active={isCompare ? '1' : '0'}
-                onClick={() => setDetailMode('compare')}
-              >
-                原图对比
-              </button>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <div className="wp-detail-mode-switch-inline" role="tablist" aria-label="详情视图切换">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isCompare}
+                  data-active={!isCompare ? '1' : '0'}
+                  onClick={() => setDetailMode('prompt')}
+                >
+                  提示词
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isCompare}
+                  data-active={isCompare ? '1' : '0'}
+                  onClick={() => setDetailMode('compare')}
+                >
+                  原图对比
+                </button>
+              </div>
+              {isCompare && activeRef && !localEditOpen ? (
+                <div className="wp-inline-edit-seg" role="group" aria-label="对比方式">
+                  <button
+                    type="button"
+                    data-active={compareLayout === 'side' ? '1' : '0'}
+                    onClick={() => setCompareLayout('side')}
+                    title="左右 1:1 并排对比"
+                  >
+                    并排
+                  </button>
+                  <button
+                    type="button"
+                    data-active={compareLayout === 'curtain' ? '1' : '0'}
+                    onClick={() => { setCompareLayout('curtain'); setMagnifierOn(false); }}
+                    title="左右拖拉卷帘对比"
+                  >
+                    卷帘
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : <div />}
 
-          <div className="wp-detail-topbar-right">
+          <div className="wp-detail-topbar-right" style={{ gap: 6 }}>
+            {onPrev || onNext ? (
+              <div className="wp-inline-edit-seg" aria-label="切换作品">
+                <button type="button" disabled={!onPrev || Boolean(inlineJob)} onClick={onPrev} title="上一张 (←)">‹</button>
+                {indexLabel ? <span style={{ padding: '0 6px', fontSize: 11, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center' }}>{indexLabel}</span> : null}
+                <button type="button" disabled={!onNext || Boolean(inlineJob)} onClick={onNext} title="下一张 (→)">›</button>
+              </div>
+            ) : null}
             <button
               type="button"
               className="wp-detail-close-btn"
@@ -693,8 +834,72 @@ export function LightboxModal({
           </div>
         </header>
 
-        {/* 主体内容区 */}
-        <div className="wp-detail-body" data-compare={isCompare ? '1' : '0'}>
+        {/* 主体内容区（带实时生成阶段进度浮层 + 支持并排/卷帘两种对比） */}
+        <div className="wp-detail-body" data-compare={isCompare && compareLayout === 'side' ? '1' : '0'} data-curtain={isCompare && compareLayout === 'curtain' && activeRef ? '1' : '0'} style={{ position: 'relative' }}>
+          {inlineJob ? (
+            <div className="wp-inline-job-overlay" role="status" aria-live="polite">
+              <div className="wp-inline-job-card">
+                <div className="wp-inline-job-head">
+                  <strong>{inlineJob.label}</strong>
+                  <span>{jobElapsed}s</span>
+                </div>
+                <div className="wp-inline-job-bar"><span /></div>
+                <div className="wp-inline-job-stage">{inlineJob.stage}</div>
+              </div>
+            </div>
+          ) : null}
+
+          {isCompare && compareLayout === 'curtain' && activeRef ? (
+            <section className="explore-detail-stage wp-stage-column" style={{ gridColumn: '1 / -1' }}>
+              <div className="wp-stage-bar">
+                <span className="wp-stage-title">卷帘拖拉对比（左：生成图 · 右：参考原图）</span>
+                <div className="wp-stage-thumbs-inline">
+                  {compareRefs.map((refUrl, idx) => (
+                    <button
+                      key={`c-${idx}-${refUrl.slice(-14)}`}
+                      type="button"
+                      className="wp-stage-thumb-mini"
+                      data-active={idx === compareIdx ? '1' : '0'}
+                      onClick={() => setCompareIdx(idx)}
+                      title={`切换参考图 ${idx + 1}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={refUrl} alt={`参考图 ${idx + 1}`} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div
+                className="wp-curtain-stage"
+                onPointerDown={(e) => {
+                  const el = e.currentTarget;
+                  const update = (cx: number) => {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 0) setCurtainPct(Math.max(2, Math.min(98, ((cx - r.left) / r.width) * 100)));
+                  };
+                  update(e.clientX);
+                  const onMove = (ev: PointerEvent) => update(ev.clientX);
+                  const onUp = () => {
+                    window.removeEventListener('pointermove', onMove);
+                    window.removeEventListener('pointerup', onUp);
+                  };
+                  window.addEventListener('pointermove', onMove);
+                  window.addEventListener('pointerup', onUp);
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={activeRef} alt="参考原图" className="wp-curtain-img" draggable={false} />
+                <div className="wp-curtain-clip" style={{ clipPath: `inset(0 ${100 - curtainPct}% 0 0)` }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={tile.url} alt="生成图" className="wp-curtain-img" draggable={false} />
+                </div>
+                <div className="wp-curtain-handle" style={{ left: `${curtainPct}%` }}>
+                  <span>⇄</span>
+                </div>
+              </div>
+            </section>
+          ) : (
+          <>
           {/* 左侧：生成图舞台（顶条放标签+缩放，中间纯图片，零遮挡） */}
           <section
             className="explore-detail-stage wp-stage-column"
@@ -748,6 +953,7 @@ export function LightboxModal({
                 zoom={previewZoom}
                 side="left"
                 magnifierOn={magnifierOn}
+                magScale={magScale}
                 loupe={loupe}
                 onLoupeChange={setLoupe}
                 drawActive={localEditOpen}
@@ -833,6 +1039,7 @@ export function LightboxModal({
                   zoom={previewZoom}
                   side="right"
                   magnifierOn={magnifierOn}
+                  magScale={magScale}
                   loupe={loupe}
                   onLoupeChange={setLoupe}
                   drawActive={localEditOpen}
@@ -995,6 +1202,10 @@ export function LightboxModal({
                           className="ec-ghost"
                           style={{ height: 28, padding: '0 10px', fontSize: 12 }}
                           onClick={() => {
+                            if (act === 'whitebgHero' && onInlineEdited && keepOpenOnWhitebg) {
+                              void runInlineWhitebg();
+                              return;
+                            }
                             void onQuickAction(tile, act);
                             if (act !== 'whitebgHero' || !keepOpenOnWhitebg) onClose();
                           }}
@@ -1007,6 +1218,8 @@ export function LightboxModal({
                 ) : null}
               </div>
             </aside>
+          )}
+          </>
           )}
         </div>
 

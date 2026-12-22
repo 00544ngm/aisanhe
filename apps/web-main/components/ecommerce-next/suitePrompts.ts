@@ -131,19 +131,37 @@ export const MATERIAL_SET_SYSTEM_PROMPT = [
   '{"type":"镜头类型名称","purpose":"该图用途（一句话）","need_product":true,"ratio":"1:1","prompt":"按照以下要求生成图片：\\n1. 构图与空间布局：...\\n2. 视角及产品地位：...\\n3. 光线氛围：...\\n4. 元素互动关系：...\\n5. 其他特殊效果或文案布局：...\\n6. 画面宽高比例1:1。\\n7. 保持原产品外观颜色等细节不变。"}',
 ].join('\n');
 
+export function buildSuiteSystemPrompt(mode: 'detail_set' | 'material_set', planCount?: number): string {
+  const defaultCount = mode === 'detail_set' ? 5 : 7;
+  const count = Math.max(1, Math.min(20, Number(planCount) || defaultCount));
+  if (mode === 'detail_set') {
+    return DETAIL_SET_SYSTEM_PROMPT
+      .replace('规划一套 5 张风格高度统一', `规划一套 ${count} 张风格高度统一`)
+      .replace('2. 5 张图必须保持统一的视觉色调', `2. 全部 ${count} 张图必须保持统一的视觉色调`)
+      .replace('长度固定为 5', `长度严格等于 ${count}`);
+  }
+  return MATERIAL_SET_SYSTEM_PROMPT
+    .replace('一次性规划 7 张可直接用于', `一次性规划 ${count} 张可直接用于`)
+    .replace('2. 7 张素材覆盖完整电商镜头矩阵', `2. 全部 ${count} 张素材覆盖完整电商镜头矩阵（按需扩展或精简至恰好 ${count} 张）`)
+    .replace('长度固定为 7', `长度严格等于 ${count}`);
+}
+
 export function buildSuitePlannerInstruction(input: {
   mode: 'detail_set' | 'material_set';
   productInfo: string;
+  planCount?: number;
   nation?: string;
   platform?: string;
   brandName?: string;
   extra?: string;
+  marketDirective?: string;
   ratio: string;
 }): string {
-  const count = input.mode === 'detail_set' ? 5 : 7;
+  const defaultCount = input.mode === 'detail_set' ? 5 : 7;
+  const count = Math.max(1, Math.min(20, Number(input.planCount) || defaultCount));
   const label = input.mode === 'detail_set' ? '详情套图' : '素材套图';
   const lines: string[] = [
-    `请根据上传的商品原图，规划一套完整的 ${count} 张「${label}」视觉方案。`,
+    `请根据上传的商品原图，规划一套完整的 ${count} 张「${label}」视觉方案（严格输出 ${count} 个对象，不要多也不要少）。`,
     '',
     `【商品基础信息】${input.productInfo.trim() || '请根据图片自行识别商品类别与卖点'}`,
   ];
@@ -151,6 +169,7 @@ export function buildSuitePlannerInstruction(input: {
   if (input.platform?.trim()) lines.push(`【目标电商平台】${input.platform.trim()}`);
   if (input.brandName?.trim()) lines.push(`【品牌名】${input.brandName.trim()}`);
   if (input.extra?.trim()) lines.push(`【补充生成要求】${input.extra.trim()}`);
+  if (input.marketDirective?.trim()) lines.push(input.marketDirective.trim());
   lines.push(`【统一画面比例】${input.ratio || '1:1'}`);
   lines.push('', `请直接输出包含 ${count} 个对象的纯 JSON 数组，不要输出多余说明。`);
   return lines.join('\n');

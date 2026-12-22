@@ -16,8 +16,10 @@ export function PlanEditorModal({
   plans,
   perPlanCount = 1,
   running = false,
+  regeneratingId = null,
   onChangePlan,
   onDeletePlan,
+  onRegeneratePlan,
   onClose,
   onConfirm,
 }: {
@@ -27,8 +29,10 @@ export function PlanEditorModal({
   plans: SuitePlanItem[];
   perPlanCount?: number;
   running?: boolean;
+  regeneratingId?: string | null;
   onChangePlan: (id: string, patch: Partial<SuitePlanItem>) => void;
   onDeletePlan: (id: string) => void;
+  onRegeneratePlan?: (id: string) => void;
   onClose: () => void;
   onConfirm: () => void;
 }) {
@@ -292,21 +296,35 @@ export function PlanEditorModal({
                           </div>
                         </td>
                         <td className="ec-plan-td-center">
-                          <button
-                            type="button"
-                            className="ec-plan-del-btn"
-                            title="删除该条方案"
-                            aria-label="删除该条方案"
-                            onClick={() => onDeletePlan(plan.id)}
-                          >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M3 6h18" />
-                              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                              <line x1="10" x2="10" y1="11" y2="17" />
-                              <line x1="14" x2="14" y1="11" y2="17" />
-                            </svg>
-                          </button>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            {onRegeneratePlan && plan.referenceImage ? (
+                              <button
+                                type="button"
+                                className="ec-ghost"
+                                disabled={running || Boolean(regeneratingId)}
+                                title="单独重新拆解这一张竞品图"
+                                style={{ height: 26, padding: '0 7px', fontSize: 11, whiteSpace: 'nowrap' }}
+                                onClick={() => onRegeneratePlan(plan.id)}
+                              >
+                                {regeneratingId === plan.id ? '重拆中…' : '重拆'}
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="ec-plan-del-btn"
+                              title="删除该条方案"
+                              aria-label="删除该条方案"
+                              onClick={() => onDeletePlan(plan.id)}
+                            >
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M3 6h18" />
+                                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                                <line x1="10" x2="10" y1="11" y2="17" />
+                                <line x1="14" x2="14" y1="11" y2="17" />
+                              </svg>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );

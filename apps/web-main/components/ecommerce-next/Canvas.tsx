@@ -3,6 +3,7 @@
 import React from 'react';
 import { fileToDataUrl, type GenImage } from './api';
 import { LightboxModal } from './LightboxModal';
+import { BatchLocalEditModal } from './BatchLocalEditModal';
 import { loadAllModeLabels, loadSourceRefs, normalizeSourceKey, saveSourceRefs } from './sourceRefStore';
 import { DownloadWithFormatButton, FormatSelectPill, useDownloadFormat } from '@/components/ui/DownloadFormatMenu';
 import { downloadFilesAsZip } from '@/lib/zip-download';
@@ -24,6 +25,8 @@ type Props = {
   onQuickAction?: (tile: GenImage, action: 'upscale' | 'editText' | 'removeWatermark' | 'toTask' | 'zoom' | 'cutout' | 'whitebgHero') => void | Promise<void>;
   /** 弹窗内当场局部修改完成后，把新图插入画布并切换查看 */
   onInlineEdited?: (newTile: GenImage) => void;
+  /** 批量局部圈换完成后，把多张新图插入画布 */
+  onBatchEdited?: (newTiles: GenImage[], failedCount?: number) => void;
   /** 一键清屏（只清空当前画布视图，保留正在生成的占位卡，不删除服务端资产） */
   onClearCanvas?: () => void;
   /** 空画布时一键重新拉回历史作品 */
@@ -91,7 +94,7 @@ function PendingTimer({ startedAt, busy }: { startedAt?: string | number; busy: 
   return <>{busy ? `正在生成 ${sec}s…` : `排队生成中 ${sec}s…`}</>;
 }
 
-export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onFeedback, feedbackMap, onQuickAction, onInlineEdited, onClearCanvas, onReloadHistory }: Props) {
+export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemove, onReuse, onDownload, onAnnotate, onFeedback, feedbackMap, onQuickAction, onInlineEdited, onBatchEdited, onClearCanvas, onReloadHistory }: Props) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = React.useState(1);
@@ -110,6 +113,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
   const [listMode, setListMode] = React.useState(false);
   const [selecting, setSelecting] = React.useState(false);
   const [selectedKeys, setSelectedKeys] = React.useState<string[]>([]);
+  const [batchEditOpen, setBatchEditOpen] = React.useState(false);
   const [batchDownloading, setBatchDownloading] = React.useState(false);
   const [downloadFmt, setDownloadFmt] = useDownloadFormat();
   const [searchOpen, setSearchOpen] = React.useState(false);
@@ -771,6 +775,15 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
           <FormatSelectPill format={downloadFmt} onChange={setDownloadFmt} dropUp />
           <button
             type="button"
+            className="wp-batch-btn"
+            disabled={!visible.some((t) => selectedKeys.includes(keyOf(t)) && t.status === 'done' && t.kind !== 'video' && Boolean(t.url))}
+            onClick={() => setBatchEditOpen(true)}
+            title="给选中的多张图逐张画笔圈出位置，并用 1 张满意的商品图一键批量局部替换"
+          >
+            批量局部替换
+          </button>
+          <button
+            type="button"
             className="wp-batch-btn wp-batch-btn--primary"
             disabled={!selectedKeys.length || batchDownloading}
             onClick={() => void downloadSelectedBatch()}
@@ -801,8 +814,11 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
         </div>
       ) : null}
 
-      {/* 点图看大图：零遮挡顶栏 + 同步放大镜 + 当场局部修改 + 一键白底主图 */}
-      {openTile ? (
+      {/* 点图看大图：零遮挡顶栏 + 同步放大镜 + 当场局部修改 + 一键白底主图 + ←/→ 切图 */}
+      {openTile ? (() => {
+        const navTiles = visible.filter((t) => t.status === 'done' && Boolean(t.url));
+        const curIdx = navTiles.findIndex((t) => keyOf(t) === keyOf(openTile));
+        return (
         <LightboxModal
           tile={openTile}
           modeLabel={modeOfTile(openTile)}
@@ -814,10 +830,27 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
           onAnnotate={onAnnotate}
           onQuickAction={onQuickAction}
           onAddLocalRefs={addLocalCompareFile}
+          onPrev={curIdx > 0 ? () => setOpenTile(navTiles[curIdx - 1]) : undefined}
+          onNext={curIdx >= 0 && curIdx < navTiles.length - 1 ? () => setOpenTile(navTiles[curIdx + 1]) : undefined}
+          indexLabel={curIdx >= 0 && navTiles.length > 1 ? `${curIdx + 1}/${navTiles.length}` : undefined}
           onInlineEdited={(newTile) => {
             onInlineEdited?.(newTile);
             setOpenTile(newTile);
             if (newTile.sourceRefs?.length) setResolvedRefs(newTile.sourceRefs);
+          }}
+        />
+        );
+      })() : null}
+
+      {batchEditOpen ? (
+        <BatchLocalEditModal
+          tiles={visible.filter((t) => selectedKeys.includes(keyOf(t)) && t.status === 'done' && t.kind !== 'video' && Boolean(t.url))}
+          activeModel={modelLabel}
+          onClose={() => setBatchEditOpen(false)}
+          onCompleted={(newTiles, failedCount) => {
+            onBatchEdited?.(newTiles, failedCount);
+            setSelecting(false);
+            setSelectedKeys([]);
           }}
         />
       ) : null}

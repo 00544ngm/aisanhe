@@ -17,12 +17,12 @@ import {
   assembleFinalSuitePrompt,
   buildFissionPrompt,
   buildSuitePlannerInstruction,
-  DETAIL_SET_SYSTEM_PROMPT,
-  MATERIAL_SET_SYSTEM_PROMPT,
+  buildSuiteSystemPrompt,
   parseSuitePlanJson,
   type SuitePlanItem,
 } from './suitePrompts';
 import { fileToDataUrl, submitImage, type ModelOption } from './api';
+import { buildMarketDirective, type TargetMarket } from './imitatePrompt';
 
 const RATIOS = ['1:1', '3:4', '2:3', '4:3', '3:2', '9:16', '16:9'];
 const SIZES = [
@@ -120,8 +120,10 @@ export function SuitePlanPanel({
   useKeepRefs<string>(`suite.${mode}.assist`, assistImgs, setAssistImgs, 5, { flagScope: `suite.${mode}`, keep: suiteKeep.keep });
   const productImgs = React.useMemo(() => [...mainImgs, ...assistImgs], [mainImgs, assistImgs]);
   const [productInfo, setProductInfo] = React.useState('商品名称：\n长宽高(cm)：');
-  const [nation, setNation] = React.useState('中国');
-  const [platform, setPlatform] = React.useState('淘宝/天猫');
+  const [targetMarket, setTargetMarket] = React.useState<TargetMarket>('us');
+  const [planCount, setPlanCount] = React.useState<number>(mode === 'detail_set' ? 5 : 7);
+  const [nation, setNation] = React.useState('美国');
+  const [platform, setPlatform] = React.useState('Amazon');
   const [brandName, setBrandName] = React.useState('');
   const [extra, setExtra] = React.useState('');
   // 场景裂变专属字段
@@ -138,7 +140,21 @@ export function SuitePlanPanel({
   const [planHistory, setPlanHistory] = React.useState<SavedPlanRecord[]>([]);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
+  const [planStartedAt, setPlanStartedAt] = React.useState<number | null>(null);
+  const [planElapsed, setPlanElapsed] = React.useState(0);
   const [statusMsg, setStatusMsg] = React.useState('');
+
+  React.useEffect(() => {
+    if (!planStartedAt) {
+      setPlanElapsed(0);
+      return;
+    }
+    setPlanElapsed(0);
+    const id = window.setInterval(() => {
+      setPlanElapsed(Math.max(0, Math.floor((Date.now() - planStartedAt) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [planStartedAt]);
 
   React.useEffect(() => {
     setPlans([]);
@@ -147,6 +163,7 @@ export function SuitePlanPanel({
     setUsingSavedPlan(false);
     setModalOpen(false);
     setStatusMsg('');
+    setPlanCount(mode === 'detail_set' ? 5 : 7);
     if (mode === 'detail_set' || mode === 'material_set') {
       void listPlanHistory(mode).then(setPlanHistory);
     } else {
@@ -206,17 +223,22 @@ export function SuitePlanPanel({
   const generateSuitePlan = async () => {
     if (running || mode === 'fission') return;
     if (!productImgs.length) return notify('请先上传商品原图');
+    const safeCount = Math.max(1, Math.min(20, planCount || (mode === 'detail_set' ? 5 : 7)));
     setRunning(true);
-    setStatusMsg(mode === 'detail_set' ? '正在规划 5 屏完整详情页方案…' : '正在规划 7 张全套电商素材方案…');
+    setPlanStartedAt(Date.now());
+    setStatusMsg(mode === 'detail_set' ? `正在规划 ${safeCount} 屏完整详情页方案…` : `正在规划 ${safeCount} 张全套电商素材方案…`);
     try {
-      const compactImgs = await Promise.all(productImgs.slice(0, 4).map((u) => shrinkForVision(u)));
+      const compactImgs = await Promise.all(productImgs.slice(0, 6).map((u) => shrinkForVision(u)));
+      const marketDirective = buildMarketDirective(targetMarket);
       const instruction = buildSuitePlannerInstruction({
         mode,
         productInfo,
+        planCount: safeCount,
         nation: mode === 'detail_set' ? nation : undefined,
         platform: mode === 'detail_set' ? platform : undefined,
         brandName,
         extra,
+        marketDirective,
         ratio,
       });
       const res = await fetch('/api/reverse', {
@@ -225,7 +247,7 @@ export function SuitePlanPanel({
         body: JSON.stringify({
           images: compactImgs,
           instructionTemplate: instruction,
-          systemPrompt: mode === 'detail_set' ? DETAIL_SET_SYSTEM_PROMPT : MATERIAL_SET_SYSTEM_PROMPT,
+          systemPrompt: buildSuiteSystemPrompt(mode, safeCount),
           model: visionModel,
         }),
       });
@@ -246,6 +268,7 @@ export function SuitePlanPanel({
       setStatusMsg(msg);
       notify(msg);
     } finally {
+      setPlanStartedAt(null);
       setRunning(false);
     }
   };
@@ -278,11 +301,13 @@ export function SuitePlanPanel({
         if (idx >= entries.length) return;
         const { plan, pendingId } = entries[idx];
         try {
+          const marketGuard = buildMarketDirective(targetMarket);
+          const mergedExtra = [extra.trim(), marketGuard].filter(Boolean).join('；');
           const finalPrompt = assembleFinalSuitePrompt({
             productInfo,
             nation: mode === 'detail_set' ? nation : undefined,
             platform: mode === 'detail_set' ? platform : undefined,
-            extra,
+            extra: mergedExtra,
             planPrompt: plan.prompt,
             brandName,
           });
@@ -327,16 +352,24 @@ export function SuitePlanPanel({
     setRunning(true);
     setStatusMsg(`正在同时并发裂变 ${sceneLines.length} 个场景…`);
     let done = 0;
+    const stamp = Date.now();
+    const jobs = sceneLines.map((scene, i) => ({
+      scene,
+      pendingId: `fission-${stamp}-${i}`,
+    }));
+    for (let i = jobs.length - 1; i >= 0; i -= 1) {
+      onPending?.({ id: jobs[i].pendingId, name: `裂变 · ${jobs[i].scene.slice(0, 12)}` });
+    }
+    const marketGuard = buildMarketDirective(targetMarket);
+    const mergedExtra = [extra.trim(), marketGuard].filter(Boolean).join('；');
     await Promise.all(
-      sceneLines.map(async (scene, i) => {
-        const pendingId = `fission-${Date.now()}-${i}`;
-        onPending?.({ id: pendingId, name: `裂变 · ${scene.slice(0, 12)}` });
+      jobs.map(async ({ scene, pendingId }) => {
         try {
           const prompt = buildFissionPrompt({
             productInfo,
             scene,
             audience: fissionAudience,
-            extra,
+            extra: mergedExtra,
             brandName,
             ratio,
           });
@@ -375,6 +408,40 @@ export function SuitePlanPanel({
           options={models.map((m) => ({ value: m.displayName || m.id, label: m.displayName || m.id }))}
           onChange={onModel}
         />
+      </Section>
+
+      <Section title="目标市场 / 模特风格">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+          {([
+            { id: 'us' as const, label: '美国 / 欧美', sub: '欧美模特·英文' },
+            { id: 'cn' as const, label: '国内 / 亚洲', sub: '亚洲模特·中文' },
+            { id: 'auto' as const, label: '跟随原图', sub: '不限地区' },
+          ]).map((opt) => {
+            const active = targetMarket === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTargetMarket(opt.id)}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 2,
+                  padding: '6px 4px',
+                  borderRadius: 8,
+                  border: active ? '1px solid color-mix(in srgb, var(--accent-pink, #ff58ae) 65%, var(--border))' : '1px solid var(--border)',
+                  background: active ? 'color-mix(in srgb, var(--accent-pink, #ff58ae) 14%, var(--bg-secondary))' : 'var(--bg-secondary)',
+                  color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                <span style={{ fontSize: 11.5, fontWeight: active ? 600 : 500 }}>{opt.label}</span>
+                <span style={{ fontSize: 10, opacity: 0.72 }}>{opt.sub}</span>
+              </button>
+            );
+          })}
+        </div>
       </Section>
 
       <section className="generate-control-section">
@@ -522,8 +589,22 @@ export function SuitePlanPanel({
       ) : null}
 
       <div className="ec-footer-dock">
-        {(supportsRatio || supportsSize) ? (
+        {(supportsRatio || supportsSize || mode !== 'fission') ? (
           <div className="ec-seg-params">
+            {mode !== 'fission' ? (
+              <Dropdown
+                triggerClassName="ec-seg-cell"
+                triggerLabel={`${planCount} 张`}
+                hideChevron
+                value={String(planCount)}
+                ariaLabel="生成张数"
+                options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20].map((n) => ({
+                  value: String(n),
+                  label: `${n} 张`,
+                }))}
+                onChange={(v) => setPlanCount(Math.max(1, Math.min(20, Number(v) || 5)))}
+              />
+            ) : null}
             {supportsRatio ? (
               <Dropdown
                 triggerClassName="ec-seg-cell"
@@ -550,7 +631,19 @@ export function SuitePlanPanel({
             ) : null}
           </div>
         ) : null}
-        {statusMsg ? <div className="ec-card-hint" style={{ marginTop: 0 }}>{statusMsg}</div> : null}
+        {planStartedAt ? (
+          <div className="wp-plan-progress" role="status" aria-live="polite">
+            <div className="wp-plan-progress-head">
+              <span>{statusMsg || '正在构思套图方案…'}</span>
+              <em>{planElapsed}s</em>
+            </div>
+            <div className="wp-plan-progress-track">
+              <div className="wp-plan-progress-fill" style={{ width: `${Math.min(92, 15 + planElapsed * 4)}%` }} />
+            </div>
+          </div>
+        ) : statusMsg ? (
+          <div className="ec-card-hint" style={{ marginTop: 0 }}>{statusMsg}</div>
+        ) : null}
         {mode === 'fission' ? (
           <button
             type="button"
@@ -569,10 +662,10 @@ export function SuitePlanPanel({
               onClick={generateSuitePlan}
             >
               {running
-                ? '构思方案中…'
+                ? `构思方案中（${planElapsed}s）…`
                 : mode === 'detail_set'
-                  ? '构思详情套图方案 · 免费（5 屏）'
-                  : '构思素材套图方案 · 免费（7 张）'}
+                  ? `构思详情套图方案 · 免费（${planCount} 张）`
+                  : `构思素材套图方案 · 免费（${planCount} 张）`}
             </button>
             {plans.length > 0 ? (
               <button

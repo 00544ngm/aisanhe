@@ -2032,7 +2032,15 @@ export default function EcommerceWorkspace() {
             onDownload={download}
             onInlineEdited={(newTile) => {
               setTiles((prev) => [newTile, ...prev]);
-              notify('局部修改完成，已切换至新图（可在「原图对比」查看前后差异）');
+              notify(newTile.modeLabel === '一键白底主图' ? '一键白底主图已生成（可在弹窗内直接对比）' : '局部修改完成，已切换至新图（可在「原图对比」查看前后差异）');
+            }}
+            onBatchEdited={(newTiles, failedCount = 0) => {
+              setTiles((prev) => [...newTiles, ...prev]);
+              notify(
+                failedCount > 0
+                  ? `批量局部替换完成：成功 ${newTiles.length}/${newTiles.length + failedCount} 张（${failedCount} 张失败）`
+                  : `批量局部替换完成，已生成 ${newTiles.length} 张新图`,
+              );
             }}
             /* 卡片快捷动作：**必须把图一起带过去**，只填提示词等于没带（之前就是这个毛病）。
                不同 tab 读的图片状态不一样，所以这里按 tab 分别写：

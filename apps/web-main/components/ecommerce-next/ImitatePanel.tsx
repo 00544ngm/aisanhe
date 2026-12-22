@@ -287,7 +287,22 @@ export function ImitatePanel({
   const [modalOpen, setModalOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
   const [runPhase, setRunPhase] = React.useState<'idle' | 'planning' | 'generating'>('idle');
+  const [planProgress, setPlanProgress] = React.useState<{ done: number; total: number; stage: string; startedAt: number } | null>(null);
+  const [planElapsed, setPlanElapsed] = React.useState(0);
+  const [regeneratingId, setRegeneratingId] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState('');
+
+  React.useEffect(() => {
+    if (!planProgress) {
+      setPlanElapsed(0);
+      return;
+    }
+    setPlanElapsed(0);
+    const id = window.setInterval(() => {
+      setPlanElapsed(Math.max(0, Math.floor((Date.now() - planProgress.startedAt) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [planProgress]);
 
   React.useEffect(() => {
     void listPlanHistory('imitate').then(setPlanHistory);
@@ -356,6 +371,7 @@ export function ImitatePanel({
     setRunning(true);
     setRunPhase('planning');
     setUsingSavedPlan(false);
+    setPlanProgress({ done: 0, total: mockRefs.length, stage: '正在压缩识别图片…', startedAt: Date.now() });
     setMessage('正在构思方案…');
     const stamp = Date.now();
     const seeds: Array<{ plan: SuitePlanItem; mockIndex: number }> = mockRefs.map((mock, i) => ({
@@ -447,6 +463,7 @@ export function ImitatePanel({
           let finalDraft = '';
           let themeTag = '';
           if (isTwoStep) {
+            setPlanProgress((p) => (p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：单图拆解竞品主题…` } : null));
             // 第一步：只传 1 张竞品图（零干扰），100% 锁死该竞品图的主题与功能骨架，彻底根治跨图串主题
             const step1Raw = await callReverse(
               [mockImg],
@@ -458,6 +475,9 @@ export function ImitatePanel({
             themeTag = parsed.theme;
             const step1Body = parsed.body || step1Raw;
             if (step1Body) {
+              setPlanProgress((p) =>
+                p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：按「${themeTag || '原主题'}」防侵权改写中…` } : null,
+              );
               // 第二步：带身份标签传入我方商品图 + 竞品图，严格沿着第一步锁死的主题做防侵权改写与换品
               const rewriteInstruction = buildTwoStepRewriteInstruction({
                 ...instructionInput,
@@ -492,6 +512,7 @@ export function ImitatePanel({
             },
           });
         }
+        setPlanProgress((p) => (p ? { ...p, done: result.length } : null));
         setMessage(`已完成 ${result.length}/${seeds.length} 条方案…`);
       }
     };
@@ -506,9 +527,75 @@ export function ImitatePanel({
     const ok = ordered.filter((p) => p.prompt.trim()).length;
     if (ok > 0) void persistCurrentPlan(recId, ordered, productImages);
     setMessage(`方案已生成（${ok}/${ordered.length} 条可用），已自动存入历史方案，可在弹窗中审核编辑后出图。`);
+    setPlanProgress(null);
     setRunning(false);
     setRunPhase('idle');
     if (ok > 0) setModalOpen(true);
+  };
+
+  /** 单条重新拆解（方案弹窗中对某一条不满意时单独重拆，无需整套重来） */
+  const regenerateSinglePlan = async (planId: string) => {
+    if (running || regeneratingId) return;
+    const target = plans.find((p) => p.id === planId);
+    if (!target?.referenceImage) return;
+    const prodImgs = modalProductImages.length ? modalProductImages : [...mainRefs, ...assistRefs];
+    if (!prodImgs.length) return notify('缺少商品参考图');
+
+    setRegeneratingId(planId);
+    try {
+      const [prodVision, mockVision] = await Promise.all([
+        Promise.all(prodImgs.map((u) => shrinkForReverse(u))),
+        shrinkForReverse(target.referenceImage),
+      ]);
+      const callOne = async (images: string[], instructionTemplate: string, systemPrompt: string, imageLabels: string[]) => {
+        const res = await fetch('/api/reverse', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ images, imageLabels, instructionTemplate, systemPrompt, model: visionModel }),
+        });
+        const data = (await res.json().catch(() => null)) as { prompt?: string; error?: string } | null;
+        if (!res.ok) throw new Error(data?.error || `重拆失败（HTTP ${res.status}）`);
+        return String(data?.prompt || '').trim();
+      };
+      const step1Raw = await callOne(
+        [mockVision],
+        buildSingleMockAnalyzeInstruction(target.ratio || ratio),
+        SINGLE_MOCK_ANALYZE_SYSTEM_PROMPT,
+        ['【本次唯一要拆解的竞品设计图】'],
+      );
+      const parsed = extractThemeTag(step1Raw);
+      const step1Body = parsed.body || step1Raw;
+      const imgs = [...prodVision, mockVision];
+      const labels = [
+        ...prodVision.map((_, idx) =>
+          idx === 0
+            ? '【图 1：我方商品主图（仅用于提取我方产品本体的外形、颜色、材质与细节）】'
+            : `【图 ${idx + 1}：我方商品辅助参考图（仅用于补充我方产品多角度/配件细节，严禁把此图里的场景、人物、图表或文字带入本次主题！）】`,
+        ),
+        `【图 ${prodVision.length + 1}（最后一张）：本次唯一要模仿的竞品设计图（严格以这张图的主题和功能骨架为准）】`,
+      ];
+      const rewriteInstruction = buildTwoStepRewriteInstruction({
+        productInfo,
+        brandName,
+        extra,
+        productCount: prodVision.length,
+        hasMock: true,
+        ratio: target.ratio || ratio,
+        market: targetMarket,
+        draftPrompt: step1Body,
+        themeTag: parsed.theme,
+      });
+      const rewritten = await callOne(imgs, rewriteInstruction, TWO_STEP_REWRITE_SYSTEM_PROMPT, labels);
+      const cleaned2 = extractThemeTag(rewritten || step1Body);
+      const finalPrompt = cleaned2.body || rewritten || step1Body;
+      const finalTheme = parsed.theme || cleaned2.theme || target.themeTag;
+      patchPlan(planId, { prompt: finalPrompt, themeTag: finalTheme, status: 'done', error: '' });
+      notify(`已重拆完成（主题：${finalTheme || '已更新'}）`);
+    } catch (e) {
+      notify(`重拆失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setRegeneratingId(null);
+    }
   };
 
   const modeLabelOf = (m: ImitationMode) =>
@@ -852,7 +939,23 @@ export function ImitatePanel({
             onChange={setVisionModel}
           />
         </FoldField>
-        {message ? <div className="ec-card-hint" style={{ color: 'var(--text-primary)', marginTop: 6 }}>{message}</div> : null}
+        {planProgress ? (
+          <div className="wp-plan-progress" role="status" aria-live="polite" style={{ marginTop: 8 }}>
+            <div className="wp-plan-progress-head">
+              <span>构思进度 {planProgress.done}/{planProgress.total}</span>
+              <em>{planElapsed}s</em>
+            </div>
+            <div className="wp-plan-progress-track">
+              <div
+                className="wp-plan-progress-fill"
+                style={{ width: `${Math.max(8, Math.round((planProgress.done / Math.max(1, planProgress.total)) * 100))}%` }}
+              />
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{planProgress.stage}</div>
+          </div>
+        ) : message ? (
+          <div className="ec-card-hint" style={{ color: 'var(--text-primary)', marginTop: 6 }}>{message}</div>
+        ) : null}
       </section>
 
       <PlanHistorySection
@@ -935,8 +1038,10 @@ export function ImitatePanel({
         plans={plans}
         perPlanCount={count}
         running={running}
+        regeneratingId={regeneratingId}
         onChangePlan={patchPlan}
         onDeletePlan={deletePlan}
+        onRegeneratePlan={(id) => void regenerateSinglePlan(id)}
         onClose={() => setModalOpen(false)}
         onConfirm={runAll}
       />
