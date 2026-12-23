@@ -36,6 +36,8 @@ export type GenImage = {
   createdAt?: string | number;
   /** 生成模式标签（如 防侵权重构 / 两步重构 / 先构图后换品 / 精准复刻） */
   modeLabel?: string;
+  /** 失败卡片的一键重试回调（套图/裂变/模仿套图单张失败时留在画布上可直接重跑） */
+  retryFn?: () => void;
 };
 
 export type VideoTask = {

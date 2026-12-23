@@ -100,6 +100,7 @@ export function SuitePlanPanel({
   onModel,
   onPending,
   onPendingDone,
+  onPendingFail,
   onGenerated,
   notify,
 }: {
@@ -111,6 +112,7 @@ export function SuitePlanPanel({
   onModel: (m: string) => void;
   onPending?: (info: { id: string; name: string }) => void;
   onPendingDone?: (id: string) => void;
+  onPendingFail?: (info: { id: string; error: string; prompt?: string; onRetry?: () => void }) => void;
   onGenerated: (urls: string[], prompt?: string, sourceRefs?: string[], modeLabel?: string) => void;
   notify: (msg: string) => void;
 }) {
@@ -273,6 +275,54 @@ export function SuitePlanPanel({
     }
   };
 
+  /** 执行单条套图方案（批量出图与失败卡片单张「重试」共用） */
+  const executeSuitePlan = async (plan: SuitePlanItem, pendingId: string): Promise<boolean> => {
+    const modName = mode === 'detail_set' ? 'detailed_set_pictures' : 'commerce_pictures';
+    const modeTag = mode === 'detail_set' ? '详情套图' : '素材套图';
+    const marketGuard = buildMarketDirective(targetMarket);
+    const mergedExtra = [extra.trim(), marketGuard].filter(Boolean).join('；');
+    const finalPrompt = assembleFinalSuitePrompt({
+      productInfo,
+      nation: mode === 'detail_set' ? nation : undefined,
+      platform: mode === 'detail_set' ? platform : undefined,
+      extra: mergedExtra,
+      planPrompt: plan.prompt,
+      brandName,
+    });
+    const refs = plan.needProduct
+      ? (plan.selectedGoods.length ? plan.selectedGoods : modalProductImages.slice(0, 3))
+      : [];
+    try {
+      const made = await submitImage({
+        module: modName,
+        model,
+        prompt: finalPrompt,
+        ratio: plan.ratio || ratio,
+        size,
+        references: refs,
+      });
+      const urls = made.map((m) => m.url).filter(Boolean);
+      if (!urls.length) throw new Error('上游未返回图片');
+      onPendingDone?.(pendingId);
+      onGenerated(urls, finalPrompt, refs.length ? refs : modalProductImages.slice(0, 3), modeTag);
+      return true;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      notify(`「${plan.type}」出图失败：${msg}`);
+      if (onPendingFail) {
+        onPendingFail({
+          id: pendingId,
+          error: msg,
+          prompt: finalPrompt,
+          onRetry: () => { void executeSuitePlan(plan, pendingId); },
+        });
+      } else {
+        onPendingDone?.(pendingId);
+      }
+      return false;
+    }
+  };
+
   /** 第二步（详情套图 / 素材套图）：按审核后的方案批量并发出图 */
   const runSuitePlans = async () => {
     const valid = plans.filter((p) => p.prompt.trim());
@@ -283,8 +333,7 @@ export function SuitePlanPanel({
     setStatusMsg(`正在批量出图（0/${valid.length}）…`);
 
     let done = 0;
-    const modName = mode === 'detail_set' ? 'detailed_set_pictures' : 'commerce_pictures';
-    const modeTag = mode === 'detail_set' ? '详情套图' : '素材套图';
+    let okCount = 0;
     const stamp = Date.now();
     const entries = valid.map((plan, idx) => ({
       plan,
@@ -300,42 +349,63 @@ export function SuitePlanPanel({
         const idx = cursor++;
         if (idx >= entries.length) return;
         const { plan, pendingId } = entries[idx];
-        try {
-          const marketGuard = buildMarketDirective(targetMarket);
-          const mergedExtra = [extra.trim(), marketGuard].filter(Boolean).join('；');
-          const finalPrompt = assembleFinalSuitePrompt({
-            productInfo,
-            nation: mode === 'detail_set' ? nation : undefined,
-            platform: mode === 'detail_set' ? platform : undefined,
-            extra: mergedExtra,
-            planPrompt: plan.prompt,
-            brandName,
-          });
-          const refs = plan.needProduct
-            ? (plan.selectedGoods.length ? plan.selectedGoods : modalProductImages.slice(0, 3))
-            : [];
-          const made = await submitImage({
-            module: modName,
-            model,
-            prompt: finalPrompt,
-            ratio: plan.ratio || ratio,
-            size,
-            references: refs,
-          });
-          const urls = made.map((m) => m.url).filter(Boolean);
-          if (urls.length) onGenerated(urls, finalPrompt, refs.length ? refs : modalProductImages.slice(0, 3), modeTag);
-        } catch (e) {
-          notify(`「${plan.type}」出图失败：${e instanceof Error ? e.message : String(e)}`);
-        } finally {
-          onPendingDone?.(pendingId);
-          done += 1;
-          setStatusMsg(`已完成 ${done}/${valid.length} 张`);
-        }
+        const ok = await executeSuitePlan(plan, pendingId);
+        if (ok) okCount += 1;
+        done += 1;
+        setStatusMsg(`已完成 ${done}/${valid.length} 张`);
       }
     };
     await Promise.all(Array.from({ length: workers }, () => runWorker()));
     setRunning(false);
-    setStatusMsg(`套图出图完成（共 ${valid.length} 张）`);
+    const failCount = valid.length - okCount;
+    setStatusMsg(
+      failCount > 0
+        ? `套图出图完成：成功 ${okCount}/${valid.length} 张（${failCount} 张失败，可在画布卡片直接点「重试生成」）`
+        : `套图出图完成（共 ${valid.length} 张）`,
+    );
+  };
+
+  /** 执行单条场景裂变（批量裂变与失败卡片单张「重试」共用） */
+  const executeFissionScene = async (scene: string, pendingId: string): Promise<boolean> => {
+    const marketGuard = buildMarketDirective(targetMarket);
+    const mergedExtra = [extra.trim(), marketGuard].filter(Boolean).join('；');
+    const prompt = buildFissionPrompt({
+      productInfo,
+      scene,
+      audience: fissionAudience,
+      extra: mergedExtra,
+      brandName,
+      ratio,
+    });
+    try {
+      const made = await submitImage({
+        module: 'fission_set_pictures',
+        model,
+        prompt,
+        ratio,
+        size,
+        references: productImgs.slice(0, 3),
+      });
+      const urls = made.map((m) => m.url).filter(Boolean);
+      if (!urls.length) throw new Error('上游未返回图片');
+      onPendingDone?.(pendingId);
+      onGenerated(urls, prompt, productImgs.slice(0, 3), '场景裂变');
+      return true;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      notify(`「${scene}」裂变失败：${msg}`);
+      if (onPendingFail) {
+        onPendingFail({
+          id: pendingId,
+          error: msg,
+          prompt,
+          onRetry: () => { void executeFissionScene(scene, pendingId); },
+        });
+      } else {
+        onPendingDone?.(pendingId);
+      }
+      return false;
+    }
   };
 
   /** 场景裂变（单段直出：按行拆出每个目标场景同时并发生成） */
@@ -352,6 +422,7 @@ export function SuitePlanPanel({
     setRunning(true);
     setStatusMsg(`正在同时并发裂变 ${sceneLines.length} 个场景…`);
     let done = 0;
+    let okCount = 0;
     const stamp = Date.now();
     const jobs = sceneLines.map((scene, i) => ({
       scene,
@@ -360,38 +431,18 @@ export function SuitePlanPanel({
     for (let i = jobs.length - 1; i >= 0; i -= 1) {
       onPending?.({ id: jobs[i].pendingId, name: `裂变 · ${jobs[i].scene.slice(0, 12)}` });
     }
-    const marketGuard = buildMarketDirective(targetMarket);
-    const mergedExtra = [extra.trim(), marketGuard].filter(Boolean).join('；');
     await Promise.all(
       jobs.map(async ({ scene, pendingId }) => {
-        try {
-          const prompt = buildFissionPrompt({
-            productInfo,
-            scene,
-            audience: fissionAudience,
-            extra: mergedExtra,
-            brandName,
-            ratio,
-          });
-          const made = await submitImage({
-            module: 'fission_set_pictures',
-            model,
-            prompt,
-            ratio,
-            size,
-            references: productImgs.slice(0, 3),
-          });
-          const urls = made.map((m) => m.url).filter(Boolean);
-          if (urls.length) onGenerated(urls, prompt, productImgs.slice(0, 3), '场景裂变');
-        } catch (e) {
-          notify(`「${scene}」裂变失败：${e instanceof Error ? e.message : String(e)}`);
-        } finally {
-          onPendingDone?.(pendingId);
-          done += 1;
-          setStatusMsg(`已完成 ${done}/${sceneLines.length} 个场景`);
-        }
+        const ok = await executeFissionScene(scene, pendingId);
+        if (ok) okCount += 1;
+        done += 1;
+        setStatusMsg(`已完成 ${done}/${sceneLines.length} 个场景`);
       }),
     );
+    const failCount = sceneLines.length - okCount;
+    if (failCount > 0) {
+      setStatusMsg(`场景裂变完成：成功 ${okCount}/${sceneLines.length} 个（${failCount} 个失败，可在卡片上直接重试）`);
+    }
     setRunning(false);
   };
 

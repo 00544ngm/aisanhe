@@ -57,6 +57,7 @@ export function SingleToolsPanel({
   onGenerated,
   onPending,
   onPendingDone,
+  onPendingFail,
 }: {
   model: string;
   models: ModelOption[];
@@ -68,6 +69,7 @@ export function SingleToolsPanel({
   onGenerated: (urls: string[], prompt: string, sourceRefs?: string[], modeLabel?: string) => void;
   onPending?: (info: { id: string; name: string }) => void;
   onPendingDone?: (id: string) => void;
+  onPendingFail?: (info: { id: string; error: string; prompt?: string; onRetry?: () => void }) => void;
 }) {
   const [tool, setTool] = React.useState<SingleToolKey>('translate');
   const [mainRefs, setMainRefs] = React.useState<string[]>([]);
@@ -141,23 +143,41 @@ export function SingleToolsPanel({
     const pendingId = `single-${Date.now()}`;
     onPending?.({ id: pendingId, name: meta.label });
 
+    const executeSingle = async (pid: string) => {
+      try {
+        const res = await submitImage({
+          model,
+          prompt: promptText,
+          module: `single_${tool}`,
+          ratio: supportsRatio ? ratio : undefined,
+          size: supportsSize ? size : undefined,
+          count,
+          references: sendRefs,
+        });
+        const urls = res.map((x) => x.url).filter(Boolean);
+        if (!urls.length) throw new Error('上游未返回图片');
+        onPendingDone?.(pid);
+        onGenerated(urls, promptText, sendRefs, meta.label);
+        notify(`${meta.label}已完成（${urls.length} 张）`);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        notify(`${meta.label}失败：${msg}`);
+        if (onPendingFail) {
+          onPendingFail({
+            id: pid,
+            error: msg,
+            prompt: promptText,
+            onRetry: () => { void executeSingle(pid); },
+          });
+        } else {
+          onPendingDone?.(pid);
+        }
+      }
+    };
+
     try {
-      const res = await submitImage({
-        model,
-        prompt: promptText,
-        module: `single_${tool}`,
-        ratio: supportsRatio ? ratio : undefined,
-        size: supportsSize ? size : undefined,
-        count,
-        references: sendRefs,
-      });
-      const urls = res.map((x) => x.url).filter(Boolean);
-      onGenerated(urls, promptText, sendRefs, meta.label);
-      notify(`${meta.label}已完成（${urls.length} 张）`);
-    } catch (e) {
-      notify(`${meta.label}失败：${e instanceof Error ? e.message : String(e)}`);
+      await executeSingle(pendingId);
     } finally {
-      onPendingDone?.(pendingId);
       setRunning(false);
     }
   };

@@ -510,17 +510,15 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
         <div ref={stageRef} className="ec-stage ec-stage-grid" data-list={listMode}>
           {visible.map((tile) => {
             const k = keyOf(tile);
-            const isSel = selectedKeys.includes(k);
+            const selIndex = selectedKeys.indexOf(k);
+            const isSel = selIndex >= 0;
             return (
             <article
               className="ec-tile"
               key={k}
+              data-selecting={selecting ? '1' : undefined}
+              data-selected={selecting && isSel ? '1' : undefined}
               onClick={selecting ? () => toggleSelectKey(k) : undefined}
-              style={selecting ? {
-                cursor: 'pointer',
-                outline: isSel ? '2px solid var(--text-primary)' : undefined,
-                outlineOffset: isSel ? 2 : undefined,
-              } : undefined}
             >
               <header className="ec-tile-head">
                 <span
@@ -585,6 +583,14 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 </span>
               </header>
               <div className="ec-tile-media">
+                {selecting ? (
+                  <span
+                    className={`ec-select-badge${isSel ? ' is-selected' : ''}`}
+                    aria-hidden="true"
+                  >
+                    {isSel ? selIndex + 1 : ''}
+                  </span>
+                ) : null}
                 {tile.status === 'pending' ? (
                   <div className="ec-curtain" aria-live="polite">
                     <div className="ec-curtain-glow" />
@@ -593,21 +599,90 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                     <div className="ec-curtain-text"><PendingTimer startedAt={tile.createdAt} busy={busy} /></div>
                   </div>
                 ) : tile.status === 'failed' ? (
-                  <div className="ec-tile-pending" style={{ color: '#c62828' }}>{tile.error || '生成失败'}</div>
+                  <div
+                    className="ec-tile-pending"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 10,
+                      padding: '16px 14px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: '50%',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'rgba(220, 38, 38, 0.12)',
+                        color: '#ef4444',
+                        fontSize: 16,
+                        fontWeight: 700,
+                      }}
+                      aria-hidden="true"
+                    >
+                      !
+                    </div>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: '#ef4444' }}>生成失败</div>
+                    <div
+                      style={{
+                        fontSize: 11.5,
+                        lineHeight: 1.5,
+                        color: 'var(--text-secondary, #9ca3af)',
+                        maxWidth: '92%',
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {tile.error || '上游接口暂时异常，请重试'}
+                    </div>
+                    {tile.retryFn && !selecting ? (
+                      <button
+                        type="button"
+                        className="ec-ghost"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          tile.retryFn?.();
+                        }}
+                        style={{
+                          height: 28,
+                          padding: '0 14px',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          borderRadius: 999,
+                          border: '1px solid var(--accent-pink, #ff2f92)',
+                          color: 'var(--accent-pink, #ff2f92)',
+                          background: 'color-mix(in srgb, var(--accent-pink, #ff2f92) 10%, transparent)',
+                        }}
+                      >
+                        重试生成
+                      </button>
+                    ) : null}
+                  </div>
                 ) : tile.kind === 'video' ? (
-                  <video src={tile.url} controls playsInline preload="metadata" />
+                  <video
+                    src={tile.url}
+                    controls={!selecting}
+                    playsInline
+                    preload="metadata"
+                    style={selecting ? { pointerEvents: 'none' } : undefined}
+                  />
                 ) : (
                   <img
                     src={tile.url}
                     alt={tile.prompt || '生成结果'}
                     loading="lazy"
-                    style={{ cursor: 'zoom-in' }}
-                    onClick={() => setOpenTile(tile)}
-                    title="点击查看大图"
+                    style={{ cursor: selecting ? 'pointer' : 'zoom-in' }}
+                    onClick={selecting ? undefined : () => setOpenTile(tile)}
+                    title={selecting ? (isSel ? '点击取消选中' : '点击选中') : '点击查看大图'}
                   />
                 )}
               </div>
-              <footer className="ec-tile-foot" style={{ justifyContent: 'space-between' }} onClick={(e) => { if (selecting) e.stopPropagation(); }}>
+              <footer className="ec-tile-foot" style={{ justifyContent: 'space-between' }}>
                 <span style={{ display: 'flex', gap: 4, flex: '1 1 auto', justifyContent: 'space-between', alignItems: 'center' }}>
                   {tile.kind !== 'video' && tile.status !== 'pending' && tile.status !== 'failed' && onAnnotate ? (
                     <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 6px' }} onClick={() => onAnnotate(tile)}>标注</button>

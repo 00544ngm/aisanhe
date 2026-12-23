@@ -244,6 +244,7 @@ export function ImitatePanel({
   onGenerated,
   onPending,
   onPendingDone,
+  onPendingFail,
 }: {
   model: string;
   models: ModelOption[];
@@ -257,6 +258,7 @@ export function ImitatePanel({
   /** 提交出图时立刻在画布上放一张「生成中」卡片，别让用户以为没反应 */
   onPending?: (info: { id: string; name: string }) => void;
   onPendingDone?: (id: string) => void;
+  onPendingFail?: (info: { id: string; error: string; prompt?: string; onRetry?: () => void }) => void;
 }) {
   /* ---- 三组参考图 ---- */
   const [mainRefs, setMainRefs] = React.useState<string[]>([]);
@@ -647,6 +649,7 @@ export function ImitatePanel({
     if (!prePendingId) onPending?.({ id: pendingId, name: plan.type });
     const urls: string[] = [];
     const stage1Urls: string[] = [];
+    let failed = false;
     try {
       for (let i = 0; i < Math.max(1, count); i += 1) {
         if (imitateMode === 'recompose_swap' && plan.needProduct && goodsRefs.length) {
@@ -692,17 +695,32 @@ export function ImitatePanel({
           made.forEach((m) => { if (m.url) urls.push(m.url); });
         }
       }
+      if (!urls.length) throw new Error('上游未返回图片');
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'done' } : p)));
       const compareRefs = Array.from(
         new Set([plan.referenceImage, ...goodsRefs, ...stage1Urls].filter(Boolean) as string[]),
       );
-      if (urls.length) onGenerated(urls, finalPrompt, compareRefs, modeLabelOf(imitateMode));
+      onPendingDone?.(pendingId);
+      onGenerated(urls, finalPrompt, compareRefs, modeLabelOf(imitateMode));
+      return true;
     } catch (e) {
+      failed = true;
       const msg = e instanceof Error ? e.message : String(e);
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'error', error: msg } : p)));
       notify(`「${plan.type}」出图失败：${msg}`);
+      if (onPendingFail) {
+        onPendingFail({
+          id: pendingId,
+          error: msg,
+          prompt: finalPrompt,
+          onRetry: () => { void runPlan(plan, pendingId); },
+        });
+      } else {
+        onPendingDone?.(pendingId);
+      }
+      return false;
     } finally {
-      onPendingDone?.(pendingId);
+      if (!failed && !urls.length) onPendingDone?.(pendingId);
     }
   };
 
@@ -713,6 +731,7 @@ export function ImitatePanel({
     setRunning(true);
     setRunPhase('generating');
     let finished = 0;
+    let okCount = 0;
     const concurrency = Math.min(5, runnable.length);
     setMessage(`正在并发出图（0/${runnable.length}，${concurrency} 路并行）…`);
     // 点开始设计时一次性把全部 N 张占位卡摆上画布（不再只先显示 5 张、后 3 张凭空冒出来）
@@ -725,11 +744,17 @@ export function ImitatePanel({
       onPending?.({ id: pendingEntries[i].pendingId, name: pendingEntries[i].plan.type });
     }
     await runWithConcurrency(pendingEntries, 5, async ({ plan, pendingId }) => {
-      await runPlan(plan, pendingId);
+      const ok = await runPlan(plan, pendingId);
+      if (ok) okCount += 1;
       finished += 1;
       setMessage(`正在并发出图（${finished}/${runnable.length}）…`);
     });
-    setMessage(`全部方案出图完成（共 ${runnable.length} 张）`);
+    const failCount = runnable.length - okCount;
+    setMessage(
+      failCount > 0
+        ? `方案出图完成：成功 ${okCount}/${runnable.length} 张（${failCount} 张失败，可在画布卡片直接点「重试生成」）`
+        : `全部方案出图完成（共 ${runnable.length} 张）`,
+    );
     setRunning(false);
     setRunPhase('idle');
   };

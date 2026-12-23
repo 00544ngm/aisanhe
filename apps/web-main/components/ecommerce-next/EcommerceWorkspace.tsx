@@ -1402,6 +1402,28 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
+              onPendingFail={({ id, error, prompt: fp, onRetry }) => {
+                setTiles((prev) =>
+                  prev.map((t) =>
+                    t.id === id
+                      ? {
+                          ...t,
+                          status: 'failed',
+                          error,
+                          prompt: fp || t.prompt,
+                          retryFn: onRetry
+                            ? () => {
+                                setTiles((cur) =>
+                                  cur.map((x) => (x.id === id ? { ...x, status: 'pending', error: undefined, createdAt: Date.now() } : x)),
+                                );
+                                onRetry();
+                              }
+                            : undefined,
+                        }
+                      : t,
+                  ),
+                );
+              }}
               onGenerated={(urls, p, sourceRefs, modeLabel) => {
                 if (sourceRefs?.length || modeLabel) {
                   urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs || [], modeLabel); });
@@ -1430,6 +1452,28 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
+              onPendingFail={({ id, error, prompt: fp, onRetry }) => {
+                setTiles((prev) =>
+                  prev.map((t) =>
+                    t.id === id
+                      ? {
+                          ...t,
+                          status: 'failed',
+                          error,
+                          prompt: fp || t.prompt,
+                          retryFn: onRetry
+                            ? () => {
+                                setTiles((cur) =>
+                                  cur.map((x) => (x.id === id ? { ...x, status: 'pending', error: undefined, createdAt: Date.now() } : x)),
+                                );
+                                onRetry();
+                              }
+                            : undefined,
+                        }
+                      : t,
+                  ),
+                );
+              }}
               onGenerated={(urls, p, sourceRefs, modeLabel) => {
                 if (sourceRefs?.length || modeLabel) {
                   urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs || [], modeLabel); });
@@ -1458,6 +1502,28 @@ export default function EcommerceWorkspace() {
                 ]);
               }}
               onPendingDone={(id) => setTiles((prev) => prev.filter((t) => t.id !== id))}
+              onPendingFail={({ id, error, prompt: fp, onRetry }) => {
+                setTiles((prev) =>
+                  prev.map((t) =>
+                    t.id === id
+                      ? {
+                          ...t,
+                          status: 'failed',
+                          error,
+                          prompt: fp || t.prompt,
+                          retryFn: onRetry
+                            ? () => {
+                                setTiles((cur) =>
+                                  cur.map((x) => (x.id === id ? { ...x, status: 'pending', error: undefined, createdAt: Date.now() } : x)),
+                                );
+                                onRetry();
+                              }
+                            : undefined,
+                        }
+                      : t,
+                  ),
+                );
+              }}
               onGenerated={(urls, p, sourceRefs, modeLabel) => {
                 if (sourceRefs?.length || modeLabel) {
                   urls.forEach((u) => { if (u) void saveSourceRefs(u, sourceRefs || [], modeLabel); });
