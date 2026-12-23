@@ -10500,7 +10500,7 @@
       ],
       "badge": "精选",
       "badgeTone": "pick",
-      "onSale": false,
+      "onSale": true,
       "enabled": true
     },
     {
@@ -10676,7 +10676,7 @@
       ],
       "badge": "精选",
       "badgeTone": "pick",
-      "onSale": false,
+      "onSale": true,
       "enabled": true
     },
     {
@@ -10852,7 +10852,7 @@
       ],
       "badge": "精选",
       "badgeTone": "pick",
-      "onSale": false,
+      "onSale": true,
       "enabled": true
     },
     {
@@ -10906,7 +10906,7 @@
           "required": false
         }
       ],
-      "onSale": false,
+      "onSale": true,
       "enabled": true
     },
     {
@@ -11080,7 +11080,7 @@
           "required": false
         }
       ],
-      "onSale": false,
+      "onSale": true,
       "enabled": true
     },
     {
@@ -11254,7 +11254,7 @@
           "required": false
         }
       ],
-      "onSale": false,
+      "onSale": true,
       "enabled": true
     },
     {
