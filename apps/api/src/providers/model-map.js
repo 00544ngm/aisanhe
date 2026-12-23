@@ -30,6 +30,12 @@ export const OPENAI_MODEL_MAP = {
   cats_wan27: 'wan27',
 
   // -------------------------------- 路线四：王牌（Wangpai v1）
+  wp_wpai_gpt26_flare: 'wp_0e76e79dcdec',
+  wp_wpai_gpt25_sunburst: 'wp_4378c00cdfd4',
+  wp_wpai_gpt26_sunburst: 'wp_c21fd6502a6b',
+  wp_wpai_grok_edit: 'wp_d91ab4e26d0a',
+  wp_wpai_gpt25_flare_std: 'wp_162b6f79114f',
+  wp_wpai_gpt25_sunburst_std: 'wp_24372b8af647',
   wp_wpai_gpt2: 'gpt-2',
   wp_wpai_gpt25: 'gpt-2-5',
   wp_wpai_gpt26: 'gpt-2-6',

@@ -1,14 +1,31 @@
 import { resolveUpstreamModel } from './model-map.js';
 
+const LOWERCASE_TIER_MODELS = new Set(['wp_162b6f79114f', 'wp_24372b8af647']);
+const NO_QUALITY_MODELS = new Set(['wp_d91ab4e26d0a']);
+
+function normalizeWangpaiImageQuality(raw, upstreamModel) {
+  if (NO_QUALITY_MODELS.has(upstreamModel)) return '';
+  const s = String(raw || '').trim();
+  let tier = '';
+  if (/^(1k|2k|4k)$/i.test(s)) tier = s.toUpperCase();
+  else if (/4096|3840/i.test(s)) tier = '4K';
+  else if (/2048|2560/i.test(s)) tier = '2K';
+  else if (/1024|hd|standard/i.test(s)) tier = '1K';
+  if (!tier) return '';
+  return LOWERCASE_TIER_MODELS.has(upstreamModel) ? tier.toLowerCase() : tier;
+}
+
 /**
  * 王牌线上 API（style = 'wangpai-v1'）：
  *   POST {base}/generations → 轮询 GET {base}/generations/{id} → cacheRemote 落盘
  */
 export async function callWangpaiV1(provider, gen, ctx) {
-  const { upstreamFetch, log, sleep, refsOf, cacheRemote, BROWSER_HEADERS } = ctx;
-  const key = process.env[provider.credential_ref] || '';
+  const { upstreamFetch, log, sleep, publicRef, cacheRemote, BROWSER_HEADERS } = ctx;
+  const key = provider.credential_ref ? process.env[provider.credential_ref] || '' : '';
+  if (!key) throw new Error(`未配置 ${provider.credential_ref || 'THIRD_PARTY_WANGPAI_KEY'}`);
   const base = String(provider.base_url || 'https://wangpaiai.com/api/v1').replace(/\/$/, '');
   const origin = new URL(base).origin;
+  const upstreamModel = resolveUpstreamModel(gen.model);
 
   const toLocal = (u) => {
     const s = String(u || '');
@@ -28,26 +45,37 @@ export async function callWangpaiV1(provider, gen, ctx) {
   const inputs = { prompt: String(gen.prompt || '') };
   if (gen.duration != null) inputs.duration = String(gen.duration);
   if (isImage) {
-    const res = String(gen.resolution || '').trim();
-    if (res) inputs.quality = res;
+    const q = normalizeWangpaiImageQuality(gen.resolution || gen.quality, upstreamModel);
+    if (q) inputs.quality = q;
   } else if (gen.quality) {
     inputs.quality = String(gen.quality);
   }
   if (gen.ratio) inputs.aspect_ratio = String(gen.ratio);
 
-  const refs = refsOf(gen).filter((u) => /^https?:\/\//i.test(String(u || '')));
+  let rawRefs = [];
+  try {
+    rawRefs = Array.isArray(gen.reference_urls)
+      ? gen.reference_urls
+      : typeof gen.reference_urls === 'string'
+        ? JSON.parse(gen.reference_urls || '[]')
+        : [];
+  } catch { rawRefs = []; }
+  const refs = (Array.isArray(rawRefs) ? rawRefs : [])
+    .filter(Boolean)
+    .map((u) => (typeof publicRef === 'function' ? publicRef(u) : String(u)))
+    .filter((u) => /^https?:\/\//i.test(String(u || '')) && !/127\.0\.0\.1|localhost/i.test(String(u || '')));
   if (refs.length) {
     refs.slice(0, 16).forEach((url, i) => {
       inputs[i === 0 ? 'image_url' : `image_url_${i + 1}`] = url;
     });
-  } else if (refsOf(gen).length) {
-    log.warn(`[pipeline] wangpai 参考图全是 dataURL，上游读不出尺寸，本单按纯文生处理（gen=${gen.id}）`);
+  } else if (Array.isArray(rawRefs) && rawRefs.length) {
+    log.warn(`[pipeline] wangpai 参考图无法转为公网链接，本单按纯文生处理（gen=${gen.id}）`);
   }
 
   const sub = await upstreamFetch(`${base}/generations`, {
     method: 'POST',
     headers: { ...BROWSER_HEADERS, 'Content-Type': 'application/json', ...auth, 'idempotency-key': `replica-${gen.id}` },
-    body: JSON.stringify({ modelId: resolveUpstreamModel(gen.model), outputType: gen.output_type, inputs }),
+    body: JSON.stringify({ modelId: upstreamModel, outputType: gen.output_type, inputs }),
     signal: AbortSignal.timeout(60_000),
   });
   const subText = await sub.text();

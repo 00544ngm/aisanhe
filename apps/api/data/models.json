@@ -10328,6 +10328,936 @@
       ]
     },
     {
+      "id": "wp_wpai_gpt26_flare",
+      "name": "WP · GPT Image 2.6 Flare · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 1.5,
+      "priceByTier": {
+        "1K": 1.5,
+        "2K": 2.2,
+        "4K": 3
+      },
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {
+            "resolution": "1K"
+          },
+          "priceCredits": 1.5
+        },
+        {
+          "inputs": {
+            "resolution": "2K"
+          },
+          "priceCredits": 2.2
+        },
+        {
+          "inputs": {
+            "resolution": "4K"
+          },
+          "priceCredits": 3
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "清晰度",
+          "required": false,
+          "options": [
+            "1K",
+            "2K",
+            "4K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3"
+          ],
+          "default": "1:1"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        },
+        {
+          "id": "image_url_3",
+          "type": "image",
+          "label": "参考图 3",
+          "required": false
+        },
+        {
+          "id": "image_url_4",
+          "type": "image",
+          "label": "参考图 4",
+          "required": false
+        },
+        {
+          "id": "image_url_5",
+          "type": "image",
+          "label": "参考图 5",
+          "required": false
+        },
+        {
+          "id": "image_url_6",
+          "type": "image",
+          "label": "参考图 6",
+          "required": false
+        },
+        {
+          "id": "image_url_7",
+          "type": "image",
+          "label": "参考图 7",
+          "required": false
+        },
+        {
+          "id": "image_url_8",
+          "type": "image",
+          "label": "参考图 8",
+          "required": false
+        },
+        {
+          "id": "image_url_9",
+          "type": "image",
+          "label": "参考图 9",
+          "required": false
+        },
+        {
+          "id": "image_url_10",
+          "type": "image",
+          "label": "参考图 10",
+          "required": false
+        },
+        {
+          "id": "image_url_11",
+          "type": "image",
+          "label": "参考图 11",
+          "required": false
+        },
+        {
+          "id": "image_url_12",
+          "type": "image",
+          "label": "参考图 12",
+          "required": false
+        },
+        {
+          "id": "image_url_13",
+          "type": "image",
+          "label": "参考图 13",
+          "required": false
+        },
+        {
+          "id": "image_url_14",
+          "type": "image",
+          "label": "参考图 14",
+          "required": false
+        },
+        {
+          "id": "image_url_15",
+          "type": "image",
+          "label": "参考图 15",
+          "required": false
+        },
+        {
+          "id": "image_url_16",
+          "type": "image",
+          "label": "参考图 16",
+          "required": false
+        }
+      ],
+      "badge": "精选",
+      "badgeTone": "pick",
+      "onSale": false,
+      "enabled": true
+    },
+    {
+      "id": "wp_wpai_gpt25_sunburst",
+      "name": "WP · GPT Image 2.5 Sunburst · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 1.5,
+      "priceByTier": {
+        "1K": 1.5,
+        "2K": 2.2,
+        "4K": 3
+      },
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {
+            "resolution": "1K"
+          },
+          "priceCredits": 1.5
+        },
+        {
+          "inputs": {
+            "resolution": "2K"
+          },
+          "priceCredits": 2.2
+        },
+        {
+          "inputs": {
+            "resolution": "4K"
+          },
+          "priceCredits": 3
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "清晰度",
+          "required": false,
+          "options": [
+            "1K",
+            "2K",
+            "4K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3"
+          ],
+          "default": "1:1"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        },
+        {
+          "id": "image_url_3",
+          "type": "image",
+          "label": "参考图 3",
+          "required": false
+        },
+        {
+          "id": "image_url_4",
+          "type": "image",
+          "label": "参考图 4",
+          "required": false
+        },
+        {
+          "id": "image_url_5",
+          "type": "image",
+          "label": "参考图 5",
+          "required": false
+        },
+        {
+          "id": "image_url_6",
+          "type": "image",
+          "label": "参考图 6",
+          "required": false
+        },
+        {
+          "id": "image_url_7",
+          "type": "image",
+          "label": "参考图 7",
+          "required": false
+        },
+        {
+          "id": "image_url_8",
+          "type": "image",
+          "label": "参考图 8",
+          "required": false
+        },
+        {
+          "id": "image_url_9",
+          "type": "image",
+          "label": "参考图 9",
+          "required": false
+        },
+        {
+          "id": "image_url_10",
+          "type": "image",
+          "label": "参考图 10",
+          "required": false
+        },
+        {
+          "id": "image_url_11",
+          "type": "image",
+          "label": "参考图 11",
+          "required": false
+        },
+        {
+          "id": "image_url_12",
+          "type": "image",
+          "label": "参考图 12",
+          "required": false
+        },
+        {
+          "id": "image_url_13",
+          "type": "image",
+          "label": "参考图 13",
+          "required": false
+        },
+        {
+          "id": "image_url_14",
+          "type": "image",
+          "label": "参考图 14",
+          "required": false
+        },
+        {
+          "id": "image_url_15",
+          "type": "image",
+          "label": "参考图 15",
+          "required": false
+        },
+        {
+          "id": "image_url_16",
+          "type": "image",
+          "label": "参考图 16",
+          "required": false
+        }
+      ],
+      "badge": "精选",
+      "badgeTone": "pick",
+      "onSale": false,
+      "enabled": true
+    },
+    {
+      "id": "wp_wpai_gpt26_sunburst",
+      "name": "WP · GPT Image 2.6 Sunburst · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 1.5,
+      "priceByTier": {
+        "1K": 1.5,
+        "2K": 2.2,
+        "4K": 3
+      },
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {
+            "resolution": "1K"
+          },
+          "priceCredits": 1.5
+        },
+        {
+          "inputs": {
+            "resolution": "2K"
+          },
+          "priceCredits": 2.2
+        },
+        {
+          "inputs": {
+            "resolution": "4K"
+          },
+          "priceCredits": 3
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "清晰度",
+          "required": false,
+          "options": [
+            "1K",
+            "2K",
+            "4K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3"
+          ],
+          "default": "1:1"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        },
+        {
+          "id": "image_url_3",
+          "type": "image",
+          "label": "参考图 3",
+          "required": false
+        },
+        {
+          "id": "image_url_4",
+          "type": "image",
+          "label": "参考图 4",
+          "required": false
+        },
+        {
+          "id": "image_url_5",
+          "type": "image",
+          "label": "参考图 5",
+          "required": false
+        },
+        {
+          "id": "image_url_6",
+          "type": "image",
+          "label": "参考图 6",
+          "required": false
+        },
+        {
+          "id": "image_url_7",
+          "type": "image",
+          "label": "参考图 7",
+          "required": false
+        },
+        {
+          "id": "image_url_8",
+          "type": "image",
+          "label": "参考图 8",
+          "required": false
+        },
+        {
+          "id": "image_url_9",
+          "type": "image",
+          "label": "参考图 9",
+          "required": false
+        },
+        {
+          "id": "image_url_10",
+          "type": "image",
+          "label": "参考图 10",
+          "required": false
+        },
+        {
+          "id": "image_url_11",
+          "type": "image",
+          "label": "参考图 11",
+          "required": false
+        },
+        {
+          "id": "image_url_12",
+          "type": "image",
+          "label": "参考图 12",
+          "required": false
+        },
+        {
+          "id": "image_url_13",
+          "type": "image",
+          "label": "参考图 13",
+          "required": false
+        },
+        {
+          "id": "image_url_14",
+          "type": "image",
+          "label": "参考图 14",
+          "required": false
+        },
+        {
+          "id": "image_url_15",
+          "type": "image",
+          "label": "参考图 15",
+          "required": false
+        },
+        {
+          "id": "image_url_16",
+          "type": "image",
+          "label": "参考图 16",
+          "required": false
+        }
+      ],
+      "badge": "精选",
+      "badgeTone": "pick",
+      "onSale": false,
+      "enabled": true
+    },
+    {
+      "id": "wp_wpai_grok_edit",
+      "name": "WP · Grok Imagine 图片编辑 · 文生/图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "image-to-image"
+      ],
+      "priceCredits": 1.5,
+      "priceByTier": null,
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {},
+          "priceCredits": 1.5
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3"
+          ],
+          "default": "1:1"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        }
+      ],
+      "onSale": false,
+      "enabled": true
+    },
+    {
+      "id": "wp_wpai_gpt25_flare_std",
+      "name": "WP · GPT Image 2.5 Flare 标准版 · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 1.2,
+      "priceByTier": {
+        "1K": 1.2,
+        "2K": 1.5,
+        "4K": 3
+      },
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {
+            "resolution": "1K"
+          },
+          "priceCredits": 1.2
+        },
+        {
+          "inputs": {
+            "resolution": "2K"
+          },
+          "priceCredits": 1.5
+        },
+        {
+          "inputs": {
+            "resolution": "4K"
+          },
+          "priceCredits": 3
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "清晰度",
+          "required": false,
+          "options": [
+            "1K",
+            "2K",
+            "4K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3"
+          ],
+          "default": "1:1"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        },
+        {
+          "id": "image_url_3",
+          "type": "image",
+          "label": "参考图 3",
+          "required": false
+        },
+        {
+          "id": "image_url_4",
+          "type": "image",
+          "label": "参考图 4",
+          "required": false
+        },
+        {
+          "id": "image_url_5",
+          "type": "image",
+          "label": "参考图 5",
+          "required": false
+        },
+        {
+          "id": "image_url_6",
+          "type": "image",
+          "label": "参考图 6",
+          "required": false
+        },
+        {
+          "id": "image_url_7",
+          "type": "image",
+          "label": "参考图 7",
+          "required": false
+        },
+        {
+          "id": "image_url_8",
+          "type": "image",
+          "label": "参考图 8",
+          "required": false
+        },
+        {
+          "id": "image_url_9",
+          "type": "image",
+          "label": "参考图 9",
+          "required": false
+        },
+        {
+          "id": "image_url_10",
+          "type": "image",
+          "label": "参考图 10",
+          "required": false
+        },
+        {
+          "id": "image_url_11",
+          "type": "image",
+          "label": "参考图 11",
+          "required": false
+        },
+        {
+          "id": "image_url_12",
+          "type": "image",
+          "label": "参考图 12",
+          "required": false
+        },
+        {
+          "id": "image_url_13",
+          "type": "image",
+          "label": "参考图 13",
+          "required": false
+        },
+        {
+          "id": "image_url_14",
+          "type": "image",
+          "label": "参考图 14",
+          "required": false
+        },
+        {
+          "id": "image_url_15",
+          "type": "image",
+          "label": "参考图 15",
+          "required": false
+        },
+        {
+          "id": "image_url_16",
+          "type": "image",
+          "label": "参考图 16",
+          "required": false
+        }
+      ],
+      "onSale": false,
+      "enabled": true
+    },
+    {
+      "id": "wp_wpai_gpt25_sunburst_std",
+      "name": "WP · GPT Image 2.5 Sunburst 标准版 · 文生/多图生",
+      "outputTypes": [
+        "imageUrl"
+      ],
+      "capabilities": [
+        "text-to-image",
+        "images-to-image"
+      ],
+      "priceCredits": 1.2,
+      "priceByTier": {
+        "1K": 1.2,
+        "2K": 1.5,
+        "4K": 3
+      },
+      "proratesByDuration": false,
+      "perSecondBilling": false,
+      "priceTiers": [
+        {
+          "inputs": {
+            "resolution": "1K"
+          },
+          "priceCredits": 1.2
+        },
+        {
+          "inputs": {
+            "resolution": "2K"
+          },
+          "priceCredits": 1.5
+        },
+        {
+          "inputs": {
+            "resolution": "4K"
+          },
+          "priceCredits": 3
+        }
+      ],
+      "inputs": [
+        {
+          "id": "prompt",
+          "type": "text",
+          "label": "提示词",
+          "required": true,
+          "max": 5000
+        },
+        {
+          "id": "resolution",
+          "type": "enum",
+          "label": "清晰度",
+          "required": false,
+          "options": [
+            "1K",
+            "2K",
+            "4K"
+          ],
+          "default": "1K"
+        },
+        {
+          "id": "aspect_ratio",
+          "type": "enum",
+          "label": "画面比例",
+          "required": false,
+          "options": [
+            "1:1",
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "3:2",
+            "2:3"
+          ],
+          "default": "1:1"
+        },
+        {
+          "id": "image_url",
+          "type": "image",
+          "label": "参考图 1",
+          "required": false
+        },
+        {
+          "id": "image_url_2",
+          "type": "image",
+          "label": "参考图 2",
+          "required": false
+        },
+        {
+          "id": "image_url_3",
+          "type": "image",
+          "label": "参考图 3",
+          "required": false
+        },
+        {
+          "id": "image_url_4",
+          "type": "image",
+          "label": "参考图 4",
+          "required": false
+        },
+        {
+          "id": "image_url_5",
+          "type": "image",
+          "label": "参考图 5",
+          "required": false
+        },
+        {
+          "id": "image_url_6",
+          "type": "image",
+          "label": "参考图 6",
+          "required": false
+        },
+        {
+          "id": "image_url_7",
+          "type": "image",
+          "label": "参考图 7",
+          "required": false
+        },
+        {
+          "id": "image_url_8",
+          "type": "image",
+          "label": "参考图 8",
+          "required": false
+        },
+        {
+          "id": "image_url_9",
+          "type": "image",
+          "label": "参考图 9",
+          "required": false
+        },
+        {
+          "id": "image_url_10",
+          "type": "image",
+          "label": "参考图 10",
+          "required": false
+        },
+        {
+          "id": "image_url_11",
+          "type": "image",
+          "label": "参考图 11",
+          "required": false
+        },
+        {
+          "id": "image_url_12",
+          "type": "image",
+          "label": "参考图 12",
+          "required": false
+        },
+        {
+          "id": "image_url_13",
+          "type": "image",
+          "label": "参考图 13",
+          "required": false
+        },
+        {
+          "id": "image_url_14",
+          "type": "image",
+          "label": "参考图 14",
+          "required": false
+        },
+        {
+          "id": "image_url_15",
+          "type": "image",
+          "label": "参考图 15",
+          "required": false
+        },
+        {
+          "id": "image_url_16",
+          "type": "image",
+          "label": "参考图 16",
+          "required": false
+        }
+      ],
+      "onSale": false,
+      "enabled": true
+    },
+    {
       "id": "wp_wpai_gpt2",
       "name": "GPT-2 · 文生/多图生",
       "outputTypes": [
