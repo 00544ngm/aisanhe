@@ -519,10 +519,23 @@ export function createEcommRouter({ requireAuth, q, send, err, MODELS, submitGen
       ? [requested, ...modelList.filter((m) => m !== requested)]
       : modelList.length ? modelList : ['grok-4.7-build-fast'];
 
+    const fastMode = Boolean(req.body?.fastMode);
     let lastError = null;
     for (const model of models) {
+      const isDoubao = /^doubao-/i.test(model);
+      // 豆包视觉模型优先直连火山 Ark，避免先打 Dragon NewAPI/CF 白白失败两次浪费耗时（零质量影响）；
+      // 仅当用户主动勾选前端「极速构思（fastMode=true）」时才关闭豆包深度思考，默认保持原版深度构思。
+      const orderedProviders = isDoubao
+        ? [
+            ...providers.filter((p) => /volces\.com/i.test(p.baseUrl)),
+            ...providers.filter((p) => !/volces\.com/i.test(p.baseUrl)),
+          ]
+        : providers;
+      const extra = isDoubao && fastMode
+        ? { thinking: { type: 'disabled' } }
+        : { reasoning_effort: 'low' };
       try {
-        const out = await completeChat({ providers, model, messages, extra: { reasoning_effort: 'low' } });
+        const out = await completeChat({ providers: orderedProviders, model, messages, extra });
         const prompt = String(out.text || '').trim().replace(/^```[a-z]*\n?|```$/g, '').trim();
         if (!prompt) throw new Error('上游返回空内容');
         return send(res, 200, { ok: true, prompt, model });

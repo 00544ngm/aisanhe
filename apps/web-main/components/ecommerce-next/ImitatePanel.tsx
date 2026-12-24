@@ -35,10 +35,12 @@ import {
   ORIGINAL_RECOMPOSE_SYSTEM_PROMPT,
   SINGLE_MOCK_ANALYZE_SYSTEM_PROMPT,
   TWO_STEP_REWRITE_SYSTEM_PROMPT,
+  BLIND_ORIGINAL_REWRITE_SYSTEM_PROMPT,
   buildImitationInstruction,
   buildOriginalRecomposeInstruction,
   buildSingleMockAnalyzeInstruction,
   buildTwoStepRewriteInstruction,
+  buildBlindOriginalRewriteInstruction,
   buildProductSwapPrompt,
   buildImitationPlanName,
   buildMarketDirective,
@@ -279,6 +281,8 @@ export function ImitatePanel({
   const count = 1;
   /* 反推模型：默认 Lite（描述丰富 + 更便宜），用户可在「方案」区切换 */
   const [visionModel, setVisionModel] = React.useState(DEFAULT_VISION_MODEL);
+  /* 构思速度：默认 false（原版深度构思，质量不变）；用户可手动切到「极速构思」对比体验 */
+  const [fastPlan, setFastPlan] = React.useState(false);
 
   /* ---- 方案与历史存档 ---- */
   const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
@@ -292,6 +296,8 @@ export function ImitatePanel({
   const [planProgress, setPlanProgress] = React.useState<{ done: number; total: number; stage: string; startedAt: number } | null>(null);
   const [planElapsed, setPlanElapsed] = React.useState(0);
   const [regeneratingId, setRegeneratingId] = React.useState<string | null>(null);
+  const [generatingIds, setGeneratingIds] = React.useState<string[]>([]);
+  const [submittedIds, setSubmittedIds] = React.useState<string[]>([]);
   const [message, setMessage] = React.useState('');
 
   React.useEffect(() => {
@@ -386,10 +392,13 @@ export function ImitatePanel({
         needProduct: true,
         selectedGoods: [],
         ratio,
-        status: 'draft',
+        status: 'running',
       },
     }));
     setPlans(seeds.map((s) => s.plan));
+    setSubmittedIds([]);
+    // 点构思立刻弹开方案弹窗，每构思好一条实时刷出，用户可先勾选已就绪的直接出图
+    setModalOpen(true);
 
     const productImages = [...mainRefs, ...assistRefs];
     const instructionInput = {
@@ -401,7 +410,8 @@ export function ImitatePanel({
       ratio,
       market: targetMarket,
     };
-    const isTwoStep = imitateMode === 'two_step' || imitateMode === 'recompose_swap';
+    const isBlindOriginal = imitateMode === 'blind_original';
+    const isTwoStep = imitateMode === 'two_step' || imitateMode === 'recompose_swap' || isBlindOriginal;
     const baseInstruction =
       imitateMode === 'recompose'
         ? buildOriginalRecomposeInstruction(instructionInput)
@@ -428,6 +438,7 @@ export function ImitatePanel({
           instructionTemplate,
           systemPrompt,
           model: visionModel,
+          fastMode: fastPlan,
         }),
       });
       const data = (await res.json().catch(() => null)) as { prompt?: string; error?: string } | null;
@@ -478,15 +489,44 @@ export function ImitatePanel({
             const step1Body = parsed.body || step1Raw;
             if (step1Body) {
               setPlanProgress((p) =>
-                p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：按「${themeTag || '原主题'}」防侵权改写中…` } : null,
+                p
+                  ? {
+                      ...p,
+                      stage: isBlindOriginal
+                        ? `第 ${entry.mockIndex + 1}/${seeds.length} 张：按「${themeTag || '原主题'}」原创重构全新构图中…`
+                        : `第 ${entry.mockIndex + 1}/${seeds.length} 张：按「${themeTag || '原主题'}」防侵权改写中…`,
+                    }
+                  : null,
               );
-              // 第二步：带身份标签传入我方商品图 + 竞品图，严格沿着第一步锁死的主题做防侵权改写与换品
-              const rewriteInstruction = buildTwoStepRewriteInstruction({
-                ...instructionInput,
-                draftPrompt: step1Body,
-                themeTag,
-              });
-              const rewritten = await callReverse(imgs, rewriteInstruction, TWO_STEP_REWRITE_SYSTEM_PROMPT, labels);
+              let rewritten = '';
+              if (isBlindOriginal) {
+                // 「原创重构」第二步：不传竞品原图，只传我方商品图 + 第一步抽出的主题卖点，彻底打破竞品构图惯性
+                const prodLabels = productForVision.map((_, idx) =>
+                  idx === 0
+                    ? '【图 1：我方商品主图（仅用于提取我方产品本体的外形、颜色、材质与细节）】'
+                    : `【图 ${idx + 1}：我方商品辅助参考图（仅用于补充我方产品多角度/配件细节，严禁把此图里的场景、人物、图表或文字带入本次主题！）】`,
+                );
+                const blindInstruction = buildBlindOriginalRewriteInstruction({
+                  ...instructionInput,
+                  hasMock: false,
+                  draftPrompt: step1Body,
+                  themeTag,
+                });
+                rewritten = await callReverse(
+                  productForVision,
+                  blindInstruction,
+                  BLIND_ORIGINAL_REWRITE_SYSTEM_PROMPT,
+                  prodLabels,
+                );
+              } else {
+                // 「两步重构」第二步：带身份标签传入我方商品图 + 竞品图，保留版式骨架换品换景
+                const rewriteInstruction = buildTwoStepRewriteInstruction({
+                  ...instructionInput,
+                  draftPrompt: step1Body,
+                  themeTag,
+                });
+                rewritten = await callReverse(imgs, rewriteInstruction, TWO_STEP_REWRITE_SYSTEM_PROMPT, labels);
+              }
               const cleaned2 = extractThemeTag(rewritten || step1Body);
               finalDraft = cleaned2.body || rewritten || step1Body;
               if (!themeTag && cleaned2.theme) themeTag = cleaned2.theme;
@@ -494,50 +534,47 @@ export function ImitatePanel({
           } else {
             finalDraft = await callReverse(imgs, baseInstruction, baseSysPrompt, labels);
           }
-          result.push({
-            mockIndex: entry.mockIndex,
-            plan: {
-              ...entry.plan,
-              themeTag: themeTag || undefined,
-              prompt: finalDraft,
-              status: finalDraft ? 'done' : 'error',
-              error: finalDraft ? '' : '上游返回空内容',
-            },
-          });
+          const finishedPlan: SuitePlanItem = {
+            ...entry.plan,
+            themeTag: themeTag || undefined,
+            prompt: finalDraft,
+            status: finalDraft ? 'done' : 'error',
+            error: finalDraft ? '' : '上游返回空内容',
+          };
+          result.push({ mockIndex: entry.mockIndex, plan: finishedPlan });
+          // 实时把构思好的这一条刷进弹窗（不覆盖其他条目的编辑或状态）
+          setPlans((prev) => prev.map((p) => (p.id === finishedPlan.id ? { ...p, themeTag: finishedPlan.themeTag, prompt: finishedPlan.prompt, status: finishedPlan.status, error: finishedPlan.error } : p)));
         } catch (e) {
-          result.push({
-            mockIndex: entry.mockIndex,
-            plan: {
-              ...entry.plan,
-              status: 'error',
-              error: e instanceof Error ? e.message : String(e),
-            },
-          });
+          const errPlan: SuitePlanItem = {
+            ...entry.plan,
+            status: 'error',
+            error: e instanceof Error ? e.message : String(e),
+          };
+          result.push({ mockIndex: entry.mockIndex, plan: errPlan });
+          setPlans((prev) => prev.map((p) => (p.id === errPlan.id ? { ...p, status: 'error', error: errPlan.error } : p)));
         }
         setPlanProgress((p) => (p ? { ...p, done: result.length } : null));
-        setMessage(`已完成 ${result.length}/${seeds.length} 条方案…`);
+        setMessage(`已完成 ${result.length}/${seeds.length} 条方案（已就绪的可先勾选出图）…`);
       }
     };
-    await Promise.all([worker(), worker()]);
+    await Promise.all(Array.from({ length: Math.min(4, seeds.length) }, () => worker()));
 
     result.sort((a, b) => a.mockIndex - b.mockIndex);
     const ordered = result.map((r) => r.plan);
-    setPlans(ordered);
     const recId = `imit-rec-${Date.now()}`;
     setActivePlanId(recId);
     setSavedProductImgs(productImages);
     const ok = ordered.filter((p) => p.prompt.trim()).length;
     if (ok > 0) void persistCurrentPlan(recId, ordered, productImages);
-    setMessage(`方案已生成（${ok}/${ordered.length} 条可用），已自动存入历史方案，可在弹窗中审核编辑后出图。`);
+    setMessage(`方案已生成（${ok}/${ordered.length} 条可用），已自动存入历史方案，可在弹窗中勾选出图。`);
     setPlanProgress(null);
     setRunning(false);
     setRunPhase('idle');
-    if (ok > 0) setModalOpen(true);
   };
 
   /** 单条重新拆解（方案弹窗中对某一条不满意时单独重拆，无需整套重来） */
   const regenerateSinglePlan = async (planId: string) => {
-    if (running || regeneratingId) return;
+    if (regeneratingId) return;
     const target = plans.find((p) => p.id === planId);
     if (!target?.referenceImage) return;
     const prodImgs = modalProductImages.length ? modalProductImages : [...mainRefs, ...assistRefs];
@@ -553,7 +590,7 @@ export function ImitatePanel({
         const res = await fetch('/api/reverse', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ images, imageLabels, instructionTemplate, systemPrompt, model: visionModel }),
+          body: JSON.stringify({ images, imageLabels, instructionTemplate, systemPrompt, model: visionModel, fastMode: fastPlan }),
         });
         const data = (await res.json().catch(() => null)) as { prompt?: string; error?: string } | null;
         if (!res.ok) throw new Error(data?.error || `重拆失败（HTTP ${res.status}）`);
@@ -567,27 +604,44 @@ export function ImitatePanel({
       );
       const parsed = extractThemeTag(step1Raw);
       const step1Body = parsed.body || step1Raw;
-      const imgs = [...prodVision, mockVision];
-      const labels = [
-        ...prodVision.map((_, idx) =>
-          idx === 0
-            ? '【图 1：我方商品主图（仅用于提取我方产品本体的外形、颜色、材质与细节）】'
-            : `【图 ${idx + 1}：我方商品辅助参考图（仅用于补充我方产品多角度/配件细节，严禁把此图里的场景、人物、图表或文字带入本次主题！）】`,
-        ),
-        `【图 ${prodVision.length + 1}（最后一张）：本次唯一要模仿的竞品设计图（严格以这张图的主题和功能骨架为准）】`,
-      ];
-      const rewriteInstruction = buildTwoStepRewriteInstruction({
-        productInfo,
-        brandName,
-        extra,
-        productCount: prodVision.length,
-        hasMock: true,
-        ratio: target.ratio || ratio,
-        market: targetMarket,
-        draftPrompt: step1Body,
-        themeTag: parsed.theme,
-      });
-      const rewritten = await callOne(imgs, rewriteInstruction, TWO_STEP_REWRITE_SYSTEM_PROMPT, labels);
+      const prodLabels = prodVision.map((_, idx) =>
+        idx === 0
+          ? '【图 1：我方商品主图（仅用于提取我方产品本体的外形、颜色、材质与细节）】'
+          : `【图 ${idx + 1}：我方商品辅助参考图（仅用于补充我方产品多角度/配件细节，严禁把此图里的场景、人物、图表或文字带入本次主题！）】`,
+      );
+      let rewritten = '';
+      if (imitateMode === 'blind_original') {
+        const blindInstruction = buildBlindOriginalRewriteInstruction({
+          productInfo,
+          brandName,
+          extra,
+          productCount: prodVision.length,
+          hasMock: false,
+          ratio: target.ratio || ratio,
+          market: targetMarket,
+          draftPrompt: step1Body,
+          themeTag: parsed.theme,
+        });
+        rewritten = await callOne(prodVision, blindInstruction, BLIND_ORIGINAL_REWRITE_SYSTEM_PROMPT, prodLabels);
+      } else {
+        const imgs = [...prodVision, mockVision];
+        const labels = [
+          ...prodLabels,
+          `【图 ${prodVision.length + 1}（最后一张）：本次唯一要模仿的竞品设计图（严格以这张图的主题和功能骨架为准）】`,
+        ];
+        const rewriteInstruction = buildTwoStepRewriteInstruction({
+          productInfo,
+          brandName,
+          extra,
+          productCount: prodVision.length,
+          hasMock: true,
+          ratio: target.ratio || ratio,
+          market: targetMarket,
+          draftPrompt: step1Body,
+          themeTag: parsed.theme,
+        });
+        rewritten = await callOne(imgs, rewriteInstruction, TWO_STEP_REWRITE_SYSTEM_PROMPT, labels);
+      }
       const cleaned2 = extractThemeTag(rewritten || step1Body);
       const finalPrompt = cleaned2.body || rewritten || step1Body;
       const finalTheme = parsed.theme || cleaned2.theme || target.themeTag;
@@ -603,11 +657,13 @@ export function ImitatePanel({
   const modeLabelOf = (m: ImitationMode) =>
     m === 'exact'
       ? '精准复刻'
-      : m === 'two_step'
-        ? '两步重构'
-        : m === 'recompose_swap'
-          ? '先构图后换品'
-          : '防侵权重构';
+      : m === 'blind_original'
+        ? '原创重构'
+        : m === 'two_step'
+          ? '两步重构'
+          : m === 'recompose_swap'
+            ? '先构图后换品'
+            : '防侵权重构';
 
   /** 第二步：按审核后的方案并发出图（支持单条手动指定商品图 & needProduct 开关） */
   const runPlan = async (plan: SuitePlanItem, prePendingId?: string) => {
@@ -644,7 +700,8 @@ export function ImitatePanel({
       ? (plan.selectedGoods.length ? plan.selectedGoods : fallbackGoods)
       : (plan.referenceImage ? [plan.referenceImage] : fallbackGoods);
 
-    setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: 'running', error: '' } : p)));
+    setGeneratingIds((prev) => (prev.includes(plan.id) ? prev : [...prev, plan.id]));
+    setSubmittedIds((prev) => (prev.includes(plan.id) ? prev : [...prev, plan.id]));
     const pendingId = prePendingId || `imit-pending-${plan.id}-${Date.now()}`;
     if (!prePendingId) onPending?.({ id: pendingId, name: plan.type });
     const urls: string[] = [];
@@ -720,21 +777,23 @@ export function ImitatePanel({
       }
       return false;
     } finally {
+      setGeneratingIds((prev) => prev.filter((id) => id !== plan.id));
       if (!failed && !urls.length) onPendingDone?.(pendingId);
     }
   };
 
-  const runAll = async () => {
-    const runnable = plans.filter((p) => p.status !== 'running' && p.prompt.trim());
-    if (!runnable.length) return notify('没有可出图的方案');
+  const runSelected = async (selectedIds?: string[]) => {
+    const idSet = selectedIds ? new Set(selectedIds) : null;
+    const runnable = plans.filter(
+      (p) => p.prompt.trim() && !generatingIds.includes(p.id) && (!idSet || idSet.has(p.id)),
+    );
+    if (!runnable.length) return notify('请先勾选至少 1 条已就绪的方案');
     setModalOpen(false);
-    setRunning(true);
-    setRunPhase('generating');
     let finished = 0;
     let okCount = 0;
     const concurrency = Math.min(5, runnable.length);
     setMessage(`正在并发出图（0/${runnable.length}，${concurrency} 路并行）…`);
-    // 点开始设计时一次性把全部 N 张占位卡摆上画布（不再只先显示 5 张、后 3 张凭空冒出来）
+    // 点开始设计时一次性把全部选中 N 张占位卡摆上画布
     const stamp = Date.now();
     const pendingEntries = runnable.map((plan, idx) => ({
       plan,
@@ -753,10 +812,20 @@ export function ImitatePanel({
     setMessage(
       failCount > 0
         ? `方案出图完成：成功 ${okCount}/${runnable.length} 张（${failCount} 张失败，可在画布卡片直接点「重试生成」）`
-        : `全部方案出图完成（共 ${runnable.length} 张）`,
+        : `已选方案出图完成（共 ${runnable.length} 张）`,
     );
-    setRunning(false);
-    setRunPhase('idle');
+  };
+
+  const runSingleFromModal = (planId: string) => {
+    const target = plans.find((p) => p.id === planId);
+    if (!target || !target.prompt.trim()) return;
+    if (generatingIds.includes(planId)) return;
+    notify(`已提交「${target.type}」到画布出图，可继续查看其他方案`);
+    void runPlan(target);
+  };
+
+  const runAll = () => {
+    void runSelected();
   };
 
   const patchPlan = (id: string, patch: Partial<SuitePlanItem>) => {
@@ -817,9 +886,9 @@ export function ImitatePanel({
       <Section title="创作模式">
         <div className="ec-bgseg ec-bgseg--grid2">
           {([
-            { key: 'recompose', label: '防侵权重构', sub: '单步重构 · 1 次出图', locked: true },
+            { key: 'blind_original', label: '原创重构', sub: '构图大改 · 强防侵权', locked: false },
             { key: 'exact', label: '精准复刻', sub: '1:1 构图', locked: true },
-            { key: 'two_step', label: '两步重构', sub: '先反推再重构 · 1 次图', locked: false },
+            { key: 'two_step', label: '两步重构', sub: '保留版式 · 换品换景', locked: false },
             { key: 'recompose_swap', label: '先构图后换品', sub: '原创底图 · 2 次出图', locked: true },
           ] as const).map((item) => (
             <button
@@ -848,13 +917,15 @@ export function ImitatePanel({
           ))}
         </div>
         <div className="ec-upload-subhint">
-          {imitateMode === 'recompose'
-            ? '单步反推重构：保留每张图的功能类型，全面重构构图、场景、人物与版式，1 次出图'
-            : imitateMode === 'two_step'
-              ? '两步重构：先精准反推竞品骨架，再逐项做防侵权原创改写，保留功能图型且 1 次出图'
-              : imitateMode === 'recompose_swap'
-                ? '先构图后换品：第 1 步纯文生全新原创底图摆脱主图惯性，第 2 步把我方商品 100% 换进底图（每条耗 2 次生图）'
-                : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
+          {imitateMode === 'blind_original'
+            ? '原创重构（强防侵权）：第 1 步仅提取主题与卖点，第 2 步不看竞品原图、完全围绕我方商品重画全新构图与版式，绝不串题且视觉差异最大'
+            : imitateMode === 'recompose'
+              ? '单步反推重构：保留每张图的功能类型，全面重构构图、场景、人物与版式，1 次出图'
+              : imitateMode === 'two_step'
+                ? '两步重构（保留版式）：先反推竞品骨架，再按原版式大框架换品换景，适合想保留高转化排版的图'
+                : imitateMode === 'recompose_swap'
+                  ? '先构图后换品：第 1 步纯文生全新原创底图摆脱主图惯性，第 2 步把我方商品 100% 换进底图（每条耗 2 次生图）'
+                  : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
         </div>
       </Section>
 
@@ -964,6 +1035,45 @@ export function ImitatePanel({
             onChange={setVisionModel}
           />
         </FoldField>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>构思模式</span>
+          <div style={{ display: 'inline-flex', gap: 4 }}>
+            <button
+              type="button"
+              className="ec-ghost"
+              onClick={() => setFastPlan(false)}
+              title="原版深度思考构思（默认，细节更充分）"
+              style={{
+                height: 26,
+                padding: '0 10px',
+                fontSize: 11.5,
+                fontWeight: !fastPlan ? 600 : 400,
+                borderColor: !fastPlan ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 60%, var(--border))' : undefined,
+                background: !fastPlan ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 12%, transparent)' : undefined,
+                color: !fastPlan ? 'var(--accent-pink, #ff2f92)' : undefined,
+              }}
+            >
+              深度构思
+            </button>
+            <button
+              type="button"
+              className="ec-ghost"
+              onClick={() => setFastPlan(true)}
+              title="关闭豆包长思考链，速度更快，可自行对比效果"
+              style={{
+                height: 26,
+                padding: '0 10px',
+                fontSize: 11.5,
+                fontWeight: fastPlan ? 600 : 400,
+                borderColor: fastPlan ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 60%, var(--border))' : undefined,
+                background: fastPlan ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 12%, transparent)' : undefined,
+                color: fastPlan ? 'var(--accent-pink, #ff2f92)' : undefined,
+              }}
+            >
+              极速构思
+            </button>
+          </div>
+        </div>
         {planProgress ? (
           <div className="wp-plan-progress" role="status" aria-live="polite" style={{ marginTop: 8 }}>
             <div className="wp-plan-progress-head">
@@ -1036,9 +1146,12 @@ export function ImitatePanel({
             type="button"
             className="ec-plan-open-btn"
             onClick={() => setModalOpen(true)}
-            disabled={running}
           >
-            <span>打开方案编辑弹窗（{doneCount}/{plans.length} 条）</span>
+            <span>
+              {runPhase === 'planning'
+                ? `查看构思进度 / 先选出图（${doneCount}/${plans.length} 条就绪）`
+                : `打开方案编辑弹窗（${doneCount}/${plans.length} 条）`}
+            </span>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
               <polyline points="15 3 21 3 21 9" />
@@ -1053,22 +1166,30 @@ export function ImitatePanel({
         title={
           imitateMode === 'exact'
             ? '编辑方案 · 精准复刻套图'
-            : imitateMode === 'two_step'
-              ? '编辑方案 · 两步防侵权重构'
-              : imitateMode === 'recompose_swap'
-                ? '编辑方案 · 先构图后换品（2 步出图）'
-                : '编辑方案 · 防侵权原创重构'
+            : imitateMode === 'blind_original'
+              ? '编辑方案 · 原创重构（构图大改 · 强防侵权）'
+              : imitateMode === 'two_step'
+                ? '编辑方案 · 两步重构（保留版式）'
+                : imitateMode === 'recompose_swap'
+                  ? '编辑方案 · 先构图后换品（2 步出图）'
+                  : '编辑方案 · 防侵权原创重构'
         }
         productImages={modalProductImages}
         plans={plans}
         perPlanCount={count}
-        running={running}
+        running={generatingIds.length > 0}
+        planning={runPhase === 'planning'}
+        planningProgress={planProgress}
+        generatingIds={generatingIds}
+        submittedIds={submittedIds}
         regeneratingId={regeneratingId}
         onChangePlan={patchPlan}
         onDeletePlan={deletePlan}
         onRegeneratePlan={(id) => void regenerateSinglePlan(id)}
         onClose={() => setModalOpen(false)}
         onConfirm={runAll}
+        onConfirmSelected={(ids) => void runSelected(ids)}
+        onRunSingle={runSingleFromModal}
       />
     </>
   );

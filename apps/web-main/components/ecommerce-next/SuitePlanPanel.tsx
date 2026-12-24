@@ -135,6 +135,7 @@ export function SuitePlanPanel({
   const [ratio, setRatio] = React.useState('1:1');
   const [size, setSize] = React.useState('1024x1024');
   const [visionModel, setVisionModel] = React.useState(DEFAULT_VISION_MODEL);
+  const [fastPlan, setFastPlan] = React.useState(false);
   const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
   const [activePlanId, setActivePlanId] = React.useState<string | null>(null);
   const [savedProductImgs, setSavedProductImgs] = React.useState<string[]>([]);
@@ -142,6 +143,8 @@ export function SuitePlanPanel({
   const [planHistory, setPlanHistory] = React.useState<SavedPlanRecord[]>([]);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
+  const [generatingIds, setGeneratingIds] = React.useState<string[]>([]);
+  const [submittedIds, setSubmittedIds] = React.useState<string[]>([]);
   const [planStartedAt, setPlanStartedAt] = React.useState<number | null>(null);
   const [planElapsed, setPlanElapsed] = React.useState(0);
   const [statusMsg, setStatusMsg] = React.useState('');
@@ -251,6 +254,7 @@ export function SuitePlanPanel({
           instructionTemplate: instruction,
           systemPrompt: buildSuiteSystemPrompt(mode, safeCount),
           model: visionModel,
+          fastMode: fastPlan,
         }),
       });
       const data = (await res.json().catch(() => null)) as { prompt?: string; error?: string } | null;
@@ -259,6 +263,7 @@ export function SuitePlanPanel({
       if (!parsed.length) throw new Error('未能解析出有效方案，请重试');
       const recId = `${mode}-rec-${Date.now()}`;
       setPlans(parsed);
+      setSubmittedIds([]);
       setActivePlanId(recId);
       setSavedProductImgs(productImgs);
       setUsingSavedPlan(false);
@@ -323,10 +328,11 @@ export function SuitePlanPanel({
     }
   };
 
-  /** 第二步（详情套图 / 素材套图）：按审核后的方案批量并发出图 */
-  const runSuitePlans = async () => {
-    const valid = plans.filter((p) => p.prompt.trim());
-    if (!valid.length) return notify('没有可出图的方案');
+  /** 第二步（详情套图 / 素材套图）：按审核后勾选的方案批量并发出图 */
+  const runSuitePlans = async (selectedIds?: string[]) => {
+    const idSet = selectedIds ? new Set(selectedIds) : null;
+    const valid = plans.filter((p) => p.prompt.trim() && !generatingIds.includes(p.id) && (!idSet || idSet.has(p.id)));
+    if (!valid.length) return notify('请先勾选至少 1 条已就绪的方案');
     if (!model) return notify('请先选择出图模型');
     setModalOpen(false);
     setRunning(true);
@@ -349,8 +355,14 @@ export function SuitePlanPanel({
         const idx = cursor++;
         if (idx >= entries.length) return;
         const { plan, pendingId } = entries[idx];
-        const ok = await executeSuitePlan(plan, pendingId);
-        if (ok) okCount += 1;
+        setGeneratingIds((prev) => (prev.includes(plan.id) ? prev : [...prev, plan.id]));
+        setSubmittedIds((prev) => (prev.includes(plan.id) ? prev : [...prev, plan.id]));
+        try {
+          const ok = await executeSuitePlan(plan, pendingId);
+          if (ok) okCount += 1;
+        } finally {
+          setGeneratingIds((prev) => prev.filter((id) => id !== plan.id));
+        }
         done += 1;
         setStatusMsg(`已完成 ${done}/${valid.length} 张`);
       }
@@ -363,6 +375,21 @@ export function SuitePlanPanel({
         ? `套图出图完成：成功 ${okCount}/${valid.length} 张（${failCount} 张失败，可在画布卡片直接点「重试生成」）`
         : `套图出图完成（共 ${valid.length} 张）`,
     );
+  };
+
+  /** 在弹窗内单条直接出图（不关闭弹窗） */
+  const runSingleSuiteFromModal = (planId: string) => {
+    const plan = plans.find((p) => p.id === planId);
+    if (!plan || !plan.prompt.trim() || generatingIds.includes(planId)) return;
+    if (!model) return notify('请先选择出图模型');
+    const pendingId = `${mode}-pending-${plan.id}-${Date.now()}`;
+    onPending?.({ id: pendingId, name: plan.type });
+    notify(`已提交「${plan.type}」到画布出图，可继续查看其他方案`);
+    setGeneratingIds((prev) => (prev.includes(plan.id) ? prev : [...prev, plan.id]));
+    setSubmittedIds((prev) => (prev.includes(plan.id) ? prev : [...prev, plan.id]));
+    void executeSuitePlan(plan, pendingId).finally(() => {
+      setGeneratingIds((prev) => prev.filter((id) => id !== plan.id));
+    });
   };
 
   /** 执行单条场景裂变（批量裂变与失败卡片单张「重试」共用） */
@@ -605,15 +632,56 @@ export function SuitePlanPanel({
           />
         </FoldField>
         {mode !== 'fission' ? (
-          <FoldField label="策划模型" filled={visionModel !== VISION_MODELS[0].value}>
-            <Dropdown
-              triggerClassName="mp-trigger"
-              value={visionModel}
-              ariaLabel="策划模型"
-              options={VISION_MODELS}
-              onChange={setVisionModel}
-            />
-          </FoldField>
+          <>
+            <FoldField label="策划模型" filled={visionModel !== VISION_MODELS[0].value}>
+              <Dropdown
+                triggerClassName="mp-trigger"
+                value={visionModel}
+                ariaLabel="策划模型"
+                options={VISION_MODELS}
+                onChange={setVisionModel}
+              />
+            </FoldField>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500 }}>构思模式</span>
+              <div style={{ display: 'inline-flex', gap: 4 }}>
+                <button
+                  type="button"
+                  className="ec-ghost"
+                  onClick={() => setFastPlan(false)}
+                  title="原版深度思考构思（默认，细节更充分）"
+                  style={{
+                    height: 26,
+                    padding: '0 10px',
+                    fontSize: 11.5,
+                    fontWeight: !fastPlan ? 600 : 400,
+                    borderColor: !fastPlan ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 60%, var(--border))' : undefined,
+                    background: !fastPlan ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 12%, transparent)' : undefined,
+                    color: !fastPlan ? 'var(--accent-pink, #ff2f92)' : undefined,
+                  }}
+                >
+                  深度构思
+                </button>
+                <button
+                  type="button"
+                  className="ec-ghost"
+                  onClick={() => setFastPlan(true)}
+                  title="关闭豆包长思考链，速度更快，可自行对比效果"
+                  style={{
+                    height: 26,
+                    padding: '0 10px',
+                    fontSize: 11.5,
+                    fontWeight: fastPlan ? 600 : 400,
+                    borderColor: fastPlan ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 60%, var(--border))' : undefined,
+                    background: fastPlan ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 12%, transparent)' : undefined,
+                    color: fastPlan ? 'var(--accent-pink, #ff2f92)' : undefined,
+                  }}
+                >
+                  极速构思
+                </button>
+              </div>
+            </div>
+          </>
         ) : null}
       </section>
 
@@ -723,7 +791,6 @@ export function SuitePlanPanel({
                 type="button"
                 className="ec-plan-open-btn"
                 onClick={() => setModalOpen(true)}
-                disabled={running}
               >
                 <span>打开方案编辑弹窗（{plans.length} 条）</span>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -744,7 +811,9 @@ export function SuitePlanPanel({
           productImages={modalProductImages}
           plans={plans}
           perPlanCount={1}
-          running={running}
+          running={generatingIds.length > 0}
+          generatingIds={generatingIds}
+          submittedIds={submittedIds}
           onChangePlan={(id, patch) => {
             setPlans((prev) => {
               const next = prev.map((p) => (p.id === id ? { ...p, ...patch } : p));
@@ -760,7 +829,9 @@ export function SuitePlanPanel({
             });
           }}
           onClose={() => setModalOpen(false)}
-          onConfirm={runSuitePlans}
+          onConfirm={() => void runSuitePlans()}
+          onConfirmSelected={(ids) => void runSuitePlans(ids)}
+          onRunSingle={runSingleSuiteFromModal}
         />
       ) : null}
     </>

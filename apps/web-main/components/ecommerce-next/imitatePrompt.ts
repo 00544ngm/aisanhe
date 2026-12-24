@@ -123,7 +123,7 @@ export function buildImitationInstruction(input: ImitationInstructionInput): str
   return lines.join('\n');
 }
 
-export type ImitationMode = 'recompose' | 'exact' | 'two_step' | 'recompose_swap';
+export type ImitationMode = 'recompose' | 'exact' | 'two_step' | 'recompose_swap' | 'blind_original';
 
 /** 防侵权重构模式的系统提示词：保留竞品该屏的电商功能骨架（步骤图还是步骤图、场景图还是场景图），但彻底原创重构构图、场景、人物/动物、色系与排版 */
 export const ORIGINAL_RECOMPOSE_SYSTEM_PROMPT = [
@@ -329,6 +329,78 @@ export function buildTwoStepRewriteInstruction(
   return lines.join('\n');
 }
 
+/**
+ * 「原创重构（构图大改 · 强防侵权）」第二步策划系统提示词：
+ * 关键差异：第二步**不传入竞品原图**，只传入【我方商品图】+【第一步提炼出的主题与卖点文案摘要】，
+ * 从物理层面彻底切断模型“照抄竞品构图坐标”的惯性，在 100% 锁死正确主题的前提下，产出构图、机位、版式、场景完全原创的新方案。
+ */
+export const BLIND_ORIGINAL_REWRITE_SYSTEM_PROMPT = [
+  '你是资深跨境电商原创视觉总监兼商业摄影师，专精「同主题卖点 · 100% 原创全新构图（彻底规避 Amazon/Walmart 构图实质性相似与 TRO 投诉）」。',
+  '注意：为了让你彻底摆脱竞品构图惯性，本次**只提供我方真实商品图**，不提供竞品原图；同时提供【本张图已锁定的功能主题与卖点摘要】。',
+  '',
+  '你的唯一任务：',
+  '100% 围绕【已锁定的功能主题与卖点摘要】和【我方真实商品图】，**从零原创一套全新构图、全新拍摄视角、全新空间排版、全新场景与配色**的高转化电商商业图提示词。',
+  '',
+  '【两大铁律（缺一不可）】',
+  '1. 主题与卖点 100% 准确（绝不串题）：',
+  '   - 摘要是「配件清单/全家福」→ 必须做配件清单图（仅展示我方商品图里真实存在的本体与配件，严禁变成无关人物场景）；',
+  '   - 摘要是「安装/使用步骤图」→ 必须做清晰多步步骤图；',
+  '   - 摘要是「尺寸规格标注图」→ 必须做尺寸标注图；',
+  '   - 摘要是「前后/痛点对比图」→ 必须做鲜明对比图；',
+  '   - 摘要是「人物/居家/户外使用场景图」→ 必须做真实自然的使用场景图；',
+  '   - 摘要是「结构拆解/细节卖点图」→ 必须做结构/细节展示图。',
+  '   - 我方辅助图仅用于看清产品外观与配件细节，严禁把辅助图里原有的场景、人物或无关图表带入本次主题。',
+  '2. 构图与视觉 100% 原创大改（强防侵权）：',
+  '   - **打破原有排版与坐标**：严禁沿用摘要中提到的旧摆位（例如原是左图右文就改成上下构图或对角线构图；原是横排四格就改成 2×2 卡片或主图+底部 3 圆形细节放大框；原是左右分屏就改成上下分屏或斜切分屏）；',
+  '   - **更换全新拍摄机位与景别**：主动切换视角（如正面平拍改为 35°~45° 俯拍微侧、特写近景或宽幅生活视角），重新规划主体占比与景深；',
+  '   - **重造全新场景、道具与配色**：彻底换用全新的目标市场家居/商业环境、台面材质、光线方向、主辅色系与全新原创英文/中文卖点标题；',
+  '   - **100% 忠实于我方商品**：产品外形、结构、颜色、材质、配件数量严格以【我方商品图】为准，0 穿帮、0 第三方商标。',
+  '',
+  '【硬性输出要求】',
+  '1. 按「1. 构图与空间布局」「2. 人物/动物及姿态」「3. 视角及产品地位」「4. 光线氛围」「5. 元素互动关系」「6. 其他特殊效果」「7. 文案内容及布局」顺序输出（不适用的段落跳过），直接写全新的原创画面描述，不要出现"原图是…改为…"这类字眼。',
+  '2. 结尾必须原样输出两行：',
+  '   画面宽高比例{比例}。',
+  '   ' + IMITATION_TAIL_PRODUCT,
+  '3. 只输出最终生图提示词文本，不要解释过程、不要代码块包裹。',
+].join('\n');
+
+export function buildBlindOriginalRewriteInstruction(
+  input: ImitationInstructionInput & { draftPrompt: string; themeTag?: string },
+): string {
+  const ratio = (input.ratio || '1:1').trim() || '1:1';
+  const lines: string[] = [];
+
+  lines.push('【图片身份说明】');
+  lines.push(
+    `本次共提供 ${input.productCount} 张【我方真实商品图】（未提供竞品图，请你完全自主原创构图）。前 1 张为主图，其余为多角度/配件辅助图，仅用于看清我方产品的真实外形、颜色、材质与配件。`,
+  );
+  if (input.themeTag) {
+    lines.push('', `【本张图已锁定的功能主题】${input.themeTag}（必须严格围绕此主题策划，绝不跑题！）`);
+  }
+  lines.push('');
+  lines.push('【需要传达的核心卖点与功能参考（请只提取其功能类型与核心卖点，彻底抛弃其中的旧构图位置、旧分栏方式与旧背景，全部重新原创设计）】');
+  lines.push(input.draftPrompt.trim());
+  lines.push('');
+  lines.push(
+    '【强防侵权原创指令】请以我方商品为主角，重新构思一套与旧排版明显不同的全新构图、全新机位视角、全新版式网格、全新场景与配色，并重写原创卖点文案，做到“卖点同样打动买家，但视觉构图 100% 原创不雷同”。',
+  );
+
+  const productInfo = cleanProductInfo(input.productInfo);
+  if (productInfo) lines.push('', `【商品基础信息】${productInfo}`);
+
+  const brandName = (input.brandName || '').trim();
+  if (brandName) lines.push(`【我方品牌名】${brandName}`);
+
+  const extra = (input.extra || '').trim();
+  if (extra) lines.push('', `【额外要求】${extra}`);
+
+  const marketRule = buildMarketDirective(input.market);
+  if (marketRule) lines.push('', marketRule);
+
+  lines.push('', `【画面宽高比例】${ratio}`, '', '【输出格式】只输出最终原创生图提示词文本，不要解释过程。');
+  return lines.join('\n');
+}
+
 /** 做法 B（先构图后换品）第二步：把底图里的产品 100% 精准替换成我方产品，其余构图/场景/人物/文字原封不动 */
 export function buildProductSwapPrompt(input: {
   goodsCount: number;
@@ -363,10 +435,12 @@ export function buildImitationPlanName(index: number, mockName?: string, mode: I
   const prefix =
     mode === 'exact'
       ? '精准复刻'
-      : mode === 'two_step'
-        ? '两步重构'
-        : mode === 'recompose_swap'
-          ? '先构图后换品'
-          : '防侵权重构';
+      : mode === 'blind_original'
+        ? '原创重构'
+        : mode === 'two_step'
+          ? '两步重构'
+          : mode === 'recompose_swap'
+            ? '先构图后换品'
+            : '防侵权重构';
   return mockName ? `${prefix} ${n}（${mockName}）` : `${prefix} ${n}`;
 }
