@@ -23,6 +23,7 @@ import { tx } from './db.js';
 import { intParam } from './lib/query.js';
 import { pipelineStats } from './pipeline.js';
 import { sharedRateLimitStatus } from './lib/shared-rate-limit.js';
+import { batchUserVideoQuotas, setUserVideoQuota, getUserVideoQuota } from './lib/video-quota.js';
 import { ensurePromptPresets, listPromptPresets } from './routes/ecomm.js';
 import { createAdminGenFeedbackRouter } from './routes/admin-gen-feedback.js';
 import { upstreamFetch } from './lib/upstream-fetch.js';
@@ -71,11 +72,13 @@ export function createAdminRouter({ requireAuth, requireAdmin, q, cuid, send, er
       [...params, limit, offset]
     )).rows;
     const total = (await q(`SELECT count(*) AS n FROM users ${where}`, params)).rows[0].n;
+    const videoQuotaMap = await batchUserVideoQuotas(q, rows).catch(() => new Map());
     send(res, 200, {
       users: rows.map((u) => ({
         id: u.id, email: u.email, name: u.name, avatar: u.avatar, credits: u.credits,
         plan: u.plan, isAdmin: !!u.is_admin, adminRole: u.admin_role || (u.is_admin ? 'superadmin' : null), orgId: u.org_id, orgRole: u.org_role,
         isManagedMember: !!u.is_managed_member, referralEnabled: !!u.referral_enabled,
+        videoQuota: videoQuotaMap.get(u.id) || null,
         lastLoginAt: u.last_login_at, createdAt: u.created_at,
       })),
       total: Number(total), page, limit,
@@ -139,6 +142,29 @@ export function createAdminRouter({ requireAuth, requireAdmin, q, cuid, send, er
     await audit(req.user.id, 'admin.user.credits', target.id, { delta, newBalance, reason: req.body?.reason ?? null });
     emitToUser(target.id, 'history-changed');
     send(res, 200, { ok: true, credits: newBalance, delta });
+  });
+
+  /** 设置用户视频每日/每月积分消费上限（null=默认，-1=不限，0=禁止生视频，>0=上限积分） */
+  a.patch('/users/:id/video-quota', async (req, res) => {
+    const target = (await q('SELECT * FROM users WHERE id = $1', [req.params.id])).rows[0];
+    if (!target) return err(res, 404, '未找到');
+    try {
+      await setUserVideoQuota(q, {
+        userId: target.id,
+        dailyLimit: req.body?.dailyLimit,
+        monthlyLimit: req.body?.monthlyLimit,
+        updatedBy: req.user.id,
+      });
+      const videoQuota = await getUserVideoQuota(q, target);
+      await audit(req.user.id, 'admin.user.video_quota', target.id, {
+        email: target.email,
+        dailyLimit: videoQuota.rawDailyLimit,
+        monthlyLimit: videoQuota.rawMonthlyLimit,
+      });
+      send(res, 200, { ok: true, videoQuota });
+    } catch (e) {
+      return err(res, 400, e instanceof Error ? e.message : '设置视频额度失败');
+    }
   });
 
   /** 改状态 / 角色 / 重置密码：ban、unban、setAdmin、setPlan、resetPassword */

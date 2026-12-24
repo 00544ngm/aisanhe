@@ -342,6 +342,33 @@ export function AdminActions({ tab }: { tab: string }) {
             await call(`/api/admin/users/${id}/credits`, 'POST', { delta });
             break;
           }
+          case 'video-quota': {
+            const email = el.dataset.email ?? id;
+            const curD = el.dataset.daily ?? '';
+            const curM = el.dataset.monthly ?? '';
+            const rawD = await askText(
+              `设置「${email}」每日视频额度（积分）：正数=日上限，0=禁止生视频，-1=不限，留空=跟随默认`,
+              curD,
+            );
+            if (rawD === null) return;
+            const rawM = await askText(
+              `设置「${email}」每月视频额度（积分）：正数=月上限，0=禁止生视频，-1=不限，留空=跟随默认`,
+              curM,
+            );
+            if (rawM === null) return;
+            const parseVal = (s: string) => {
+              const t = s.trim();
+              if (t === '') return null;
+              const n = Number(t);
+              if (!Number.isFinite(n)) throw new Error('额度必须为数字或留空');
+              return n;
+            };
+            const dailyLimit = parseVal(rawD);
+            const monthlyLimit = parseVal(rawM);
+            await call(`/api/admin/users/${id}/video-quota`, 'PATCH', { dailyLimit, monthlyLimit });
+            say('已更新该用户的视频额度');
+            break;
+          }
           /* 批量改额度：勾选若干用户 → 填增量 → 逐个调接口。
              同样不再要密码；逐条 try/catch，一个失败不影响其余，最后汇总数量。 */
           case 'batch-grant': {

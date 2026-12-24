@@ -5,6 +5,7 @@ import path from 'node:path';
 import { optimizePrompt } from '../lib/prompt.js';
 import { applyNegativeConstraint } from '../lib/negative.js';
 import { modelCatalog, applyOverride } from '../lib/model-price.js';
+import { ensureVideoQuotaTable, checkVideoQuota, getUserVideoQuota } from '../lib/video-quota.js';
 
 function loadModelSamples() {
   try {
@@ -361,11 +362,17 @@ export function createGenerateRouter(ctx) {
       ? referenceNames
       : (model.inputs || []).filter((f) => /Url$/.test(f.type || '') && normalized[f.id]).map((f) => normalized[f.id]);
     const type = outputType === 'videoUrl' ? 'video' : outputType === 'audioUrl' ? 'audio' : 'image';
+    if (type === 'video') {
+      await ensureVideoQuotaTable(q);
+    }
 
     let rows;
     try {
       rows = await tx(async (c) => {
         await c.query('UPDATE users SET updated_at=now() WHERE id=$1', [user.id]);
+        if (type === 'video') {
+          await checkVideoQuota((sql, p) => c.query(sql, p), user, cost);
+        }
         const active = (await c.query(
           `SELECT count(*) AS n FROM generations WHERE user_id=$1 AND status='processing'`,
           [user.id],
@@ -398,6 +405,7 @@ export function createGenerateRouter(ctx) {
       });
     } catch (e) {
       if (e?.code === 'INSUFFICIENT_CREDITS') return { status: 402, body: { error: FAIL.insufficient, stage: 'charge' } };
+      if (e?.code === 'VIDEO_QUOTA_EXCEEDED') return { status: 403, body: { error: e.message, code: 'VIDEO_QUOTA_EXCEEDED', quota: e.quota } };
       if (e?.code === 'USER_GENERATION_LIMIT') return { status: 429, body: { error: e.message } };
       log.error('generate.submit.failed', { userId: user.id, modelId, err: e });
       return { status: 500, body: { error: FAIL.server } };
@@ -414,6 +422,17 @@ export function createGenerateRouter(ctx) {
   }
 
   r.submitGeneration = submitGeneration;
+
+  /** GET /api/video/quota —— 查询当前登录用户的视频日/月额度与已用量 */
+  r.get('/video/quota', requireAuth, async (req, res) => {
+    try {
+      const quota = await getUserVideoQuota(q, req.user);
+      send(res, 200, { ok: true, quota });
+    } catch (e) {
+      log.error('video.quota.failed', { userId: req.user.id, err: e });
+      err(res, 500, '查询视频额度失败');
+    }
+  });
 
   /** POST /api/generate —— 计费 precheck + 幂等 + 建任务 */
   r.post('/generate', requireAuth, async (req, res) => {

@@ -630,20 +630,47 @@ export function AdminShell({
         ) : null}
         <Table
           head={canGrant
-            ? ['', '邮箱', '名称', '积分', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']
-            : ['邮箱', '名称', '积分', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']}
-          rows={users.map((u: any) => [
+            ? ['', '邮箱', '名称', '积分', '视频额度(日/月)', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']
+            : ['邮箱', '名称', '积分', '视频额度(日/月)', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']}
+          rows={users.map((u: any) => {
+            const vq = u.videoQuota;
+            const fmtLim = (v: number | null | undefined) => (v === null || v === undefined ? '不限' : v === 0 ? '禁用' : `${v}`);
+            const vqNode = vq
+              ? vq.dailyLimit === 0 || vq.monthlyLimit === 0
+                ? <span key="vq" style={{ color: '#ef4444', fontWeight: 600, fontSize: 12 }}>已禁止</span>
+                : (
+                  <span key="vq" style={{ fontSize: 12, lineHeight: 1.45, display: 'inline-block' }}>
+                    日 {vq.dailyUsed}/{fmtLim(vq.dailyLimit)}<br />
+                    <span style={{ opacity: 0.72 }}>月 {vq.monthlyUsed}/{fmtLim(vq.monthlyLimit)}</span>
+                  </span>
+                )
+              : '—';
+            return [
             ...(canGrant ? [<input key="pick" type="checkbox" data-admin-user-pick={u.id} />] : []),
             <span key="e" style={{ wordBreak: 'break-all' }}>{u.email}</span>,
             u.name ?? '—',
             <strong key="c">{u.credits ?? 0}</strong>,
+            vqNode,
             u.plan ?? 'free',
             u.orgRole ?? '—',
             u.isManagedMember ? '是' : '—',
             u.isAdmin ? (u.adminRole ?? 'superadmin') : '—',
             fmt(u.lastLoginAt),
             <span key="a" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {permissions.includes('*') || permissions.includes('users.credits') ? <button type="button" style={btn} data-admin="grant" data-user={u.id} data-email={u.email}>改额度</button> : null}
+              {permissions.includes('*') || permissions.includes('users.credits') ? <>
+                <button type="button" style={btn} data-admin="grant" data-user={u.id} data-email={u.email}>改额度</button>
+                <button
+                  type="button"
+                  style={btn}
+                  data-admin="video-quota"
+                  data-user={u.id}
+                  data-email={u.email}
+                  data-daily={vq?.rawDailyLimit ?? ''}
+                  data-monthly={vq?.rawMonthlyLimit ?? ''}
+                >
+                  视频额度
+                </button>
+              </> : null}
               {permissions.includes('*') || permissions.includes('users.write') ? <>
                 <button type="button" style={btn} data-admin="plan" data-user={u.id} data-plan={u.plan ?? 'free'}>改套餐</button>
                 <button type="button" style={btn} data-admin="reset-password" data-user={u.id} data-email={u.email}>重置密码</button>
@@ -655,7 +682,7 @@ export function AdminShell({
                 {u.isAdmin ? <button type="button" style={btn} data-admin="role" data-user={u.id} data-role={u.adminRole ?? 'superadmin'}>改角色</button> : null}
               </> : null}
             </span>,
-          ])}
+          ];})}
         />
         <div id="admin-msg" style={{ fontSize: 12.5, minHeight: 18, color: 'var(--text-secondary, #9aa6b2)' }} />
       </Card>,

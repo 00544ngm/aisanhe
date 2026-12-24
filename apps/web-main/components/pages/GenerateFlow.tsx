@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+import { askConfirm } from '@/lib/dialog';
 
 /* ---------- 同段切 tab 的缓冲 ----------
    Next 的 loading.tsx 只在「跨路由段」时触发；在 /generate 内部切 video / image / audio
@@ -644,6 +645,33 @@ export function GenerateFlow({
       }
       const count = controls?.modelId === model.id ? controls.count : 1;
       const infinite = main.querySelector('.rapid-seg-inf')?.getAttribute('aria-pressed') === 'true';
+
+      // 视频单条消耗高，提交前拉取当前视频日/月额度并弹窗二次确认，防止误点刷爆余额
+      if (kindOfModel(model) === 'video') {
+        const unitPrice = Number((model as any).priceCredits ?? 0);
+        const estCost = Math.round(unitPrice * count * 100) / 100;
+        let quotaLine = '';
+        try {
+          const qr = await api('/api/video/quota');
+          const q = qr.body?.quota as
+            | { dailyUsed?: number; dailyLimit?: number | null; monthlyUsed?: number; monthlyLimit?: number | null }
+            | undefined;
+          if (q) {
+            if (q.dailyLimit === 0 || q.monthlyLimit === 0) {
+              setState({ phase: 'failed', prompt, error: '当前账号暂未开通视频生成额度，请联系管理员。' });
+              return;
+            }
+            const dLim = q.dailyLimit === null || q.dailyLimit === undefined ? '不限' : `${q.dailyLimit} 币`;
+            const mLim = q.monthlyLimit === null || q.monthlyLimit === undefined ? '不限' : `${q.monthlyLimit} 币`;
+            quotaLine = `\n今日视频已用：${q.dailyUsed ?? 0} / ${dLim} · 本月：${q.monthlyUsed ?? 0} / ${mLim}`;
+          }
+        } catch { /* 额度展示拉取失败不阻塞，后端提交事务仍会强校验 */ }
+        const ok = await askConfirm(
+          `确认提交视频生成？\n模型：${model.name || model.id}（${count} 条${estCost > 0 ? `，预计约 ${estCost} 币` : ''}）${quotaLine}\n\n若生成失败，积分会自动全额退还且不计入视频额度。`,
+        );
+        if (!ok) return;
+      }
+
       submitting = true;
       setState({ phase: 'running', prompt });
       try {
