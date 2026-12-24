@@ -289,7 +289,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
       if (!hay.includes(q)) return false;
     }
     if (filter === 'all') return true;
-    if (filter === 'done') return t.status === 'done';
+    if (filter === 'done') return t.status !== 'pending' && t.status !== 'failed' && Boolean(t.url);
     return t.status === 'failed';
   });
 
@@ -851,7 +851,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
           <button
             type="button"
             className="wp-batch-btn"
-            disabled={!visible.some((t) => selectedKeys.includes(keyOf(t)) && t.status === 'done' && t.kind !== 'video' && Boolean(t.url))}
+            disabled={!visible.some((t) => selectedKeys.includes(keyOf(t)) && t.status !== 'pending' && t.status !== 'failed' && t.kind !== 'video' && Boolean(t.url))}
             onClick={() => setBatchEditOpen(true)}
             title="给选中的多张图逐张画笔圈出位置，并用 1 张满意的商品图一键批量局部替换"
           >
@@ -891,7 +891,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
 
       {/* 点图看大图：零遮挡顶栏 + 同步放大镜 + 当场局部修改 + 一键白底主图 + ←/→ 切图 */}
       {openTile ? (() => {
-        const navTiles = visible.filter((t) => t.status === 'done' && Boolean(t.url));
+        const navTiles = visible.filter((t) => t.status !== 'pending' && t.status !== 'failed' && Boolean(t.url));
         const curIdx = navTiles.findIndex((t) => keyOf(t) === keyOf(openTile));
         return (
         <LightboxModal
@@ -919,7 +919,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
 
       {batchEditOpen ? (
         <BatchLocalEditModal
-          tiles={visible.filter((t) => selectedKeys.includes(keyOf(t)) && t.status === 'done' && t.kind !== 'video' && Boolean(t.url))}
+          tiles={visible.filter((t) => selectedKeys.includes(keyOf(t)) && t.status !== 'pending' && t.status !== 'failed' && t.kind !== 'video' && Boolean(t.url))}
           activeModel={modelLabel}
           onClose={() => setBatchEditOpen(false)}
           onCompleted={(newTiles, failedCount) => {

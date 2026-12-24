@@ -741,7 +741,7 @@ export function LightboxModal({
                   </svg>
                   <span>{localEditOpen ? '退出修改' : '当场局部修改'}</span>
                 </button>
-                {tile.status === 'done' && (onInlineEdited || onQuickAction) ? (
+                {tile.status !== 'pending' && tile.status !== 'failed' && Boolean(tile.url) && (onInlineEdited || onQuickAction) ? (
                   <button
                     type="button"
                     className="wp-detail-tool-btn"
@@ -1181,7 +1181,7 @@ export function LightboxModal({
                   </section>
                 ) : null}
 
-                {tile.status === 'done' && tile.kind !== 'video' && onQuickAction ? (
+                {tile.status !== 'pending' && tile.status !== 'failed' && Boolean(tile.url) && tile.kind !== 'video' && onQuickAction ? (
                   <section className="explore-detail-section">
                     <h3>快捷工具</h3>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>

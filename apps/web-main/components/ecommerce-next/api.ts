@@ -237,7 +237,7 @@ export async function submitImage(input: SubmitImageInput): Promise<GenImage[]> 
     { method: 'POST', body: JSON.stringify(body), signal: input.signal },
   );
   if (!first.pending || !first.generationId) {
-    return (first.data || []).map((d) => ({ url: d.url, prompt: input.prompt, model: input.model, id: first.generationId, createdAt: Date.now() }));
+    return (first.data || []).map((d) => ({ url: d.url, status: 'done' as const, prompt: input.prompt, model: input.model, id: first.generationId, createdAt: Date.now() }));
   }
   const started = Date.now();
   while (Date.now() - started < 240_000) {
@@ -249,7 +249,7 @@ export async function submitImage(input: SubmitImageInput): Promise<GenImage[]> 
       { signal: input.signal },
     );
     if (r.status === 'done') {
-      return (r.data || []).map((d) => ({ url: d.url, prompt: input.prompt, model: input.model, id: first.generationId, createdAt: Date.now() }));
+      return (r.data || []).map((d) => ({ url: d.url, status: 'done' as const, prompt: input.prompt, model: input.model, id: first.generationId, createdAt: Date.now() }));
     }
     if (r.status === 'failed') throw new Error(r.error || '生成失败');
   }
