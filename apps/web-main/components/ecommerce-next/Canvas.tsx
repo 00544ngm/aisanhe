@@ -719,7 +719,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                   ) : (
                     <button type="button" className="ec-ghost" style={{ whiteSpace: 'nowrap', padding: '0 6px' }} onClick={() => onDownload(tile)}>下载</button>
                   )}
-                  {tile.status === 'done' && tile.kind !== 'video' && onQuickAction ? (
+                  {tile.status !== 'pending' && tile.status !== 'failed' && Boolean(tile.url) && tile.kind !== 'video' && onQuickAction ? (
                     <button
                       type="button"
                       className="ec-ghost"
@@ -757,7 +757,7 @@ export function Canvas({ tiles, busy, prompt, modelLabel, onUseTemplate, onRemov
                 </span>
               </footer>
               {/* 快捷动作条按单张卡片独立展开/收起，默认收起保持卡片整齐利落 */}
-              {tile.status === 'done' && tile.kind !== 'video' && onQuickAction && expandedTools.has(keyOf(tile)) ? (
+              {tile.status !== 'pending' && tile.status !== 'failed' && Boolean(tile.url) && tile.kind !== 'video' && onQuickAction && expandedTools.has(keyOf(tile)) ? (
                 <div className="ec-tile-quick" onClick={(e) => { if (selecting) e.stopPropagation(); }}>
                   <button type="button" onClick={() => onQuickAction(tile, 'whitebgHero')}>一键白底主图</button>
                   <button type="button" onClick={() => onQuickAction(tile, 'cutout')}>抠图/PSD</button>

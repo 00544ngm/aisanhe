@@ -229,8 +229,24 @@ const PROMPT_PRESETS: Record<string, { label: string; text: string }[]> = {
     { label: '桌面场景', text: '产品置于木质桌面，暖光，背景虚化，商业摄影' },
   ],
 };
+const LAST_TAB_STORAGE_KEY = 'sanhe.ecomm.lastTab';
+
 export default function EcommerceWorkspace() {
   const [tab, setTab] = React.useState<TabKey>('image');
+
+  // 刷新页面时恢复到上次打开的模块（在挂载后读取，避免 SSR/CSR hydration 不一致）
+  React.useEffect(() => {
+    try {
+      const validKeys = new Set(TABS.map((t) => t.key));
+      const urlTab = new URLSearchParams(window.location.search).get('tab') as TabKey | null;
+      const saved = window.localStorage.getItem(LAST_TAB_STORAGE_KEY) as TabKey | null;
+      const target = (urlTab && validKeys.has(urlTab) ? urlTab : saved && validKeys.has(saved) ? saved : null);
+      if (target && target !== 'image') {
+        setTab(target);
+        if (EMPTY_PROMPT[target] !== undefined) setPrompt(EMPTY_PROMPT[target]);
+      }
+    } catch { /* ignore */ }
+  }, []);
   const [models, setModels] = React.useState<ModelOption[]>([]);
   /** 模型 → 支持的参数名（来自 /api/generate/models 的 inputs） */
   const [modelSpecs, setModelSpecs] = React.useState<Record<string, ModelArgSpec>>({});
@@ -574,6 +590,9 @@ export default function EcommerceWorkspace() {
     stopInfiniteRef.current = true;
     setInfiniteRunning(false);
     setTab(key);
+    try {
+      window.localStorage.setItem(LAST_TAB_STORAGE_KEY, key);
+    } catch { /* ignore */ }
     /* 这里原来有一句 setTiles([])：切 tab 就把画布清空。
        但画布是**跨 tab 共用**的（用户生成完切去别的 tab 再回来，图应该还在），
        清空之后只能靠 loadHistory() 从服务端补，那是一次异步往返 ——
@@ -1430,7 +1449,7 @@ export default function EcommerceWorkspace() {
                 }
                 const now = Date.now();
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, modeLabel, createdAt: now })),
+                  ...urls.map<GenImage>((url) => ({ url, status: 'done', prompt: p || '', model, kind: 'image', sourceRefs, modeLabel, createdAt: now })),
                   ...prev,
                 ]);
               }}
@@ -1480,7 +1499,7 @@ export default function EcommerceWorkspace() {
                 }
                 const now = Date.now();
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, modeLabel, createdAt: now })),
+                  ...urls.map<GenImage>((url) => ({ url, status: 'done', prompt: p || '', model, kind: 'image', sourceRefs, modeLabel, createdAt: now })),
                   ...prev,
                 ]);
               }}
@@ -1530,7 +1549,7 @@ export default function EcommerceWorkspace() {
                 }
                 const now = Date.now();
                 setTiles((prev) => [
-                  ...urls.map<GenImage>((url) => ({ url, prompt: p || '', model, kind: 'image', sourceRefs, modeLabel, createdAt: now })),
+                  ...urls.map<GenImage>((url) => ({ url, status: 'done', prompt: p || '', model, kind: 'image', sourceRefs, modeLabel, createdAt: now })),
                   ...prev,
                 ]);
               }}
