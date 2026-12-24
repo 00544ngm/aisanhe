@@ -5,7 +5,7 @@ import path from 'node:path';
 import { optimizePrompt } from '../lib/prompt.js';
 import { applyNegativeConstraint } from '../lib/negative.js';
 import { modelCatalog, applyOverride } from '../lib/model-price.js';
-import { ensureVideoQuotaTable, checkVideoQuota, getUserVideoQuota } from '../lib/video-quota.js';
+import { ensureVideoQuotaTable, checkMediaQuota, getUserVideoQuota } from '../lib/video-quota.js';
 
 function loadModelSamples() {
   try {
@@ -362,7 +362,7 @@ export function createGenerateRouter(ctx) {
       ? referenceNames
       : (model.inputs || []).filter((f) => /Url$/.test(f.type || '') && normalized[f.id]).map((f) => normalized[f.id]);
     const type = outputType === 'videoUrl' ? 'video' : outputType === 'audioUrl' ? 'audio' : 'image';
-    if (type === 'video') {
+    if (type === 'video' || type === 'image') {
       await ensureVideoQuotaTable(q);
     }
 
@@ -370,8 +370,8 @@ export function createGenerateRouter(ctx) {
     try {
       rows = await tx(async (c) => {
         await c.query('UPDATE users SET updated_at=now() WHERE id=$1', [user.id]);
-        if (type === 'video') {
-          await checkVideoQuota((sql, p) => c.query(sql, p), user, cost);
+        if (type === 'video' || type === 'image') {
+          await checkMediaQuota((sql, p) => c.query(sql, p), user, type, cost);
         }
         const active = (await c.query(
           `SELECT count(*) AS n FROM generations WHERE user_id=$1 AND status='processing'`,
@@ -405,7 +405,9 @@ export function createGenerateRouter(ctx) {
       });
     } catch (e) {
       if (e?.code === 'INSUFFICIENT_CREDITS') return { status: 402, body: { error: FAIL.insufficient, stage: 'charge' } };
-      if (e?.code === 'VIDEO_QUOTA_EXCEEDED') return { status: 403, body: { error: e.message, code: 'VIDEO_QUOTA_EXCEEDED', quota: e.quota } };
+      if (e?.code === 'VIDEO_QUOTA_EXCEEDED' || e?.code === 'IMAGE_QUOTA_EXCEEDED') {
+        return { status: 403, body: { error: e.message, code: e.code, quota: e.quota } };
+      }
       if (e?.code === 'USER_GENERATION_LIMIT') return { status: 429, body: { error: e.message } };
       log.error('generate.submit.failed', { userId: user.id, modelId, err: e });
       return { status: 500, body: { error: FAIL.server } };

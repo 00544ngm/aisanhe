@@ -369,6 +369,58 @@ export function AdminActions({ tab }: { tab: string }) {
             say('已更新该用户的视频额度');
             break;
           }
+          case 'image-quota': {
+            const email = el.dataset.email ?? id;
+            const curD = el.dataset.daily ?? '';
+            const curM = el.dataset.monthly ?? '';
+            const rawD = await askText(
+              `设置「${email}」每日生图额度（积分）：正数=日上限，0=禁止生图，-1=不限，留空=跟随默认`,
+              curD,
+            );
+            if (rawD === null) return;
+            const rawM = await askText(
+              `设置「${email}」每月生图额度（积分）：正数=月上限，0=禁止生图，-1=不限，留空=跟随默认`,
+              curM,
+            );
+            if (rawM === null) return;
+            const parseVal = (s: string) => {
+              const t = s.trim();
+              if (t === '') return null;
+              const n = Number(t);
+              if (!Number.isFinite(n)) throw new Error('额度必须为数字或留空');
+              return n;
+            };
+            const dailyLimit = parseVal(rawD);
+            const monthlyLimit = parseVal(rawM);
+            await call(`/api/admin/users/${id}/image-quota`, 'PATCH', { dailyLimit, monthlyLimit });
+            say('已更新该用户的生图额度');
+            break;
+          }
+          case 'quota-defaults': {
+            const parseDef = (s: string) => {
+              const t = s.trim();
+              if (t === '' || t === '-1') return -1;
+              const n = Number(t);
+              if (!Number.isFinite(n)) throw new Error('请输入有效数字（-1=不限，0=禁止）');
+              return n;
+            };
+            const vd = await askText('全员默认【每日视频额度】（币，-1=不限，0=全员禁止）', el.dataset.vd ?? '100');
+            if (vd === null) return;
+            const vm = await askText('全员默认【每月视频额度】（币，-1=不限，0=全员禁止）', el.dataset.vm ?? '1000');
+            if (vm === null) return;
+            const idv = await askText('全员默认【每日生图额度】（币，-1=不限，0=全员禁止）', el.dataset.id ?? '-1');
+            if (idv === null) return;
+            const imv = await askText('全员默认【每月生图额度】（币，-1=不限，0=全员禁止）', el.dataset.im ?? '-1');
+            if (imv === null) return;
+            await call('/api/admin/quota-defaults', 'PATCH', {
+              videoDaily: parseDef(vd),
+              videoMonthly: parseDef(vm),
+              imageDaily: parseDef(idv),
+              imageMonthly: parseDef(imv),
+            });
+            say('已更新全员默认视频/生图日/月额度');
+            break;
+          }
           /* 批量改额度：勾选若干用户 → 填增量 → 逐个调接口。
              同样不再要密码；逐条 try/catch，一个失败不影响其余，最后汇总数量。 */
           case 'batch-grant': {

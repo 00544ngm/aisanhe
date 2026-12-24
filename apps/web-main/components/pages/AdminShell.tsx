@@ -592,13 +592,17 @@ export function AdminShell({
   if (tab === 'users') {
     const users = pickList(data.users);
     const canGrant = permissions.includes('*') || permissions.includes('users.credits');
+    const qd = (data as any).quotaDefaults as
+      | { videoDaily?: number | null; videoMonthly?: number | null; imageDaily?: number | null; imageMonthly?: number | null }
+      | null
+      | undefined;
+    const fmtDef = (v: number | null | undefined) => (v === null || v === undefined ? '不限' : v === 0 ? '禁止' : `${v} 币`);
     return shell(
       <Card
         title={`用户（${users.length}）`}
         extra={<input id="admin-user-search" placeholder="搜索邮箱 / 名称 / ID" defaultValue="" style={{ ...btn, height: 30, width: 220, cursor: 'text' }} />}
       >
-        {/* 批量改额度：勾选若干用户 → 填一个增量 → 一次改完。
-            额度是「增量」语义（正数加、负数扣），和行内「改额度」按钮一致。 */}
+        {/* 批量改额度 + 全员默认日/月视频与生图额度 */}
         {canGrant ? (
           <div
             style={{
@@ -623,33 +627,50 @@ export function AdminShell({
             />
             <button type="button" style={btn} data-admin="batch-grant">批量改额度</button>
             <button type="button" style={btn} data-admin="batch-clear">清空选择</button>
+            <span style={{ width: 1, height: 18, background: 'var(--border, #d4d4d8)', margin: '0 2px' }} />
             <span style={{ fontSize: 12, color: 'var(--text-secondary, #5a5a62)' }}>
-              正数增加 / 负数扣减；需校验管理员密码，逐条写审计日志
+              全员默认：视频(日 {fmtDef(qd?.videoDaily)} / 月 {fmtDef(qd?.videoMonthly)}) · 生图(日 {fmtDef(qd?.imageDaily)} / 月 {fmtDef(qd?.imageMonthly)})
             </span>
+            <button
+              type="button"
+              style={btn}
+              data-admin="quota-defaults"
+              data-vd={qd?.videoDaily ?? -1}
+              data-vm={qd?.videoMonthly ?? -1}
+              data-id={qd?.imageDaily ?? -1}
+              data-im={qd?.imageMonthly ?? -1}
+            >
+              调整全局默认额度
+            </button>
           </div>
         ) : null}
         <Table
           head={canGrant
-            ? ['', '邮箱', '名称', '积分', '视频额度(日/月)', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']
-            : ['邮箱', '名称', '积分', '视频额度(日/月)', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']}
+            ? ['', '邮箱', '名称', '积分', '生图额度(日/月)', '视频额度(日/月)', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']
+            : ['邮箱', '名称', '积分', '生图额度(日/月)', '视频额度(日/月)', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']}
           rows={users.map((u: any) => {
             const vq = u.videoQuota;
+            const iq = u.imageQuota;
             const fmtLim = (v: number | null | undefined) => (v === null || v === undefined ? '不限' : v === 0 ? '禁用' : `${v}`);
-            const vqNode = vq
-              ? vq.dailyLimit === 0 || vq.monthlyLimit === 0
-                ? <span key="vq" style={{ color: '#ef4444', fontWeight: 600, fontSize: 12 }}>已禁止</span>
-                : (
-                  <span key="vq" style={{ fontSize: 12, lineHeight: 1.45, display: 'inline-block' }}>
-                    日 {vq.dailyUsed}/{fmtLim(vq.dailyLimit)}<br />
-                    <span style={{ opacity: 0.72 }}>月 {vq.monthlyUsed}/{fmtLim(vq.monthlyLimit)}</span>
-                  </span>
-                )
-              : '—';
+            const renderQuota = (qObj: any, key: string) =>
+              qObj
+                ? qObj.dailyLimit === 0 || qObj.monthlyLimit === 0
+                  ? <span key={key} style={{ color: '#ef4444', fontWeight: 600, fontSize: 12 }}>已禁止</span>
+                  : (
+                    <span key={key} style={{ fontSize: 12, lineHeight: 1.45, display: 'inline-block' }}>
+                      日 {qObj.dailyUsed}/{fmtLim(qObj.dailyLimit)}<br />
+                      <span style={{ opacity: 0.72 }}>月 {qObj.monthlyUsed}/{fmtLim(qObj.monthlyLimit)}</span>
+                    </span>
+                  )
+                : '—';
+            const iqNode = renderQuota(iq, 'iq');
+            const vqNode = renderQuota(vq, 'vq');
             return [
             ...(canGrant ? [<input key="pick" type="checkbox" data-admin-user-pick={u.id} />] : []),
             <span key="e" style={{ wordBreak: 'break-all' }}>{u.email}</span>,
             u.name ?? '—',
             <strong key="c">{u.credits ?? 0}</strong>,
+            iqNode,
             vqNode,
             u.plan ?? 'free',
             u.orgRole ?? '—',
@@ -659,6 +680,17 @@ export function AdminShell({
             <span key="a" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {permissions.includes('*') || permissions.includes('users.credits') ? <>
                 <button type="button" style={btn} data-admin="grant" data-user={u.id} data-email={u.email}>改额度</button>
+                <button
+                  type="button"
+                  style={btn}
+                  data-admin="image-quota"
+                  data-user={u.id}
+                  data-email={u.email}
+                  data-daily={iq?.rawDailyLimit ?? ''}
+                  data-monthly={iq?.rawMonthlyLimit ?? ''}
+                >
+                  生图额度
+                </button>
                 <button
                   type="button"
                   style={btn}
