@@ -16,6 +16,156 @@ import { useRouter } from 'next/navigation';
  *   密钥   撤销
  * 另含用户表的客户端搜索过滤。所有写操作后端都会落审计日志。
  */
+function readExistingGroups(): Array<{ name: string; count: number }> {
+  const el = document.getElementById('admin-users-filter-bar');
+  if (!el) return [];
+  try {
+    const arr = JSON.parse(el.dataset.existingGroups || '[]');
+    return Array.isArray(arr) ? arr.filter((x) => x && typeof x.name === 'string' && x.name.trim()) : [];
+  } catch {
+    return [];
+  }
+}
+
+function askGroupModal(
+  title: string,
+  currentGroup: string,
+  existingGroups: Array<{ name: string; count: number }>,
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText =
+      'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.64);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;';
+
+    const card = document.createElement('div');
+    card.style.cssText =
+      'width:min(460px,94vw);background:var(--bg-elevated,#18181b);color:var(--text-primary,#f4f4f5);border:1px solid var(--border,#2a3340);border-radius:14px;padding:18px 20px;box-shadow:0 20px 56px rgba(0,0,0,.55);display:grid;gap:14px;';
+
+    const finish = (val: string | null) => {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+      resolve(val);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') finish(null);
+    };
+    document.addEventListener('keydown', onKey);
+    overlay.addEventListener('mousedown', (e) => {
+      if (e.target === overlay) finish(null);
+    });
+
+    // Header
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;';
+    const h = document.createElement('strong');
+    h.style.cssText = 'font-size:15px;font-weight:600;line-height:1.4;';
+    h.textContent = title;
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '✕';
+    closeBtn.style.cssText =
+      'width:28px;height:28px;border-radius:8px;border:1px solid var(--border,#2a3340);background:transparent;color:var(--text-secondary,#a1a1aa);cursor:pointer;font-size:13px;';
+    closeBtn.onclick = () => finish(null);
+    head.append(h, closeBtn);
+    card.appendChild(head);
+
+    // Existing groups chips
+    const sec = document.createElement('div');
+    sec.style.cssText = 'display:grid;gap:8px;';
+    const lbl = document.createElement('div');
+    lbl.style.cssText = 'font-size:12px;color:var(--text-secondary,#9aa6b2);';
+    lbl.textContent = existingGroups.length
+      ? '已有分组（点击直接分配）：'
+      : '当前暂无已建分组，可在下方直接输入创建：';
+    sec.appendChild(lbl);
+
+    if (existingGroups.length) {
+      const grid = document.createElement('div');
+      grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;';
+      existingGroups.forEach((g) => {
+        const active = g.name === currentGroup;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.style.cssText = [
+          'display:inline-flex', 'align-items:center', 'gap:6px',
+          'padding:6px 12px', 'border-radius:999px', 'font-size:12.5px', 'cursor:pointer',
+          active
+            ? 'border:1.5px solid var(--accent-pink,#ff2f92);background:color-mix(in srgb,var(--accent-pink,#ff2f92) 15%,transparent);color:var(--accent-pink,#ff2f92);font-weight:600'
+            : 'border:1px solid var(--border,#2a3340);background:var(--bg-card,#161616);color:var(--text-primary,#f4f4f5)',
+        ].join(';');
+        chip.innerHTML = `<span>${g.name.replace(/</g, '&lt;')}</span><span style="font-size:11px;opacity:.68">${g.count}人</span>${active ? '<span style="font-size:11px">✓</span>' : ''}`;
+        chip.onmouseenter = () => {
+          if (!active) chip.style.borderColor = 'var(--accent-pink,#ff2f92)';
+        };
+        chip.onmouseleave = () => {
+          if (!active) chip.style.borderColor = 'var(--border,#2a3340)';
+        };
+        chip.onclick = () => finish(g.name);
+        grid.appendChild(chip);
+      });
+      sec.appendChild(grid);
+    }
+    card.appendChild(sec);
+
+    // Create new group row
+    const createWrap = document.createElement('div');
+    createWrap.style.cssText = 'display:grid;gap:6px;';
+    const createLbl = document.createElement('div');
+    createLbl.style.cssText = 'font-size:12px;color:var(--text-secondary,#9aa6b2);';
+    createLbl.textContent = '或新建分组：';
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = currentGroup && !existingGroups.some((g) => g.name === currentGroup) ? currentGroup : '';
+    input.placeholder = '输入新分组名称，如：三合 / 美工组 / 运营组';
+    input.style.cssText =
+      'flex:1;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--border,#2a3340);background:var(--bg-secondary,#111113);color:var(--text-primary,#f4f4f5);font-size:13px;outline:none;';
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.textContent = '确认分配';
+    saveBtn.style.cssText =
+      'height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--accent-pink,#ff2f92);background:color-mix(in srgb,var(--accent-pink,#ff2f92) 16%,transparent);color:var(--accent-pink,#ff2f92);font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;';
+    const submitNew = () => {
+      const v = input.value.trim();
+      if (!v) return input.focus();
+      finish(v);
+    };
+    saveBtn.onclick = submitNew;
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitNew();
+      }
+    });
+    row.append(input, saveBtn);
+    createWrap.append(createLbl, row);
+    card.appendChild(createWrap);
+
+    // Footer
+    const foot = document.createElement('div');
+    foot.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid var(--border-subtle,#22272e);';
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.textContent = '移出分组（设为未分组）';
+    clearBtn.style.cssText =
+      'height:30px;padding:0 12px;border-radius:8px;border:1px solid rgba(239,68,68,.35);background:transparent;color:#f87171;font-size:12px;cursor:pointer;';
+    clearBtn.onclick = () => finish('');
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.textContent = '取消';
+    cancelBtn.style.cssText =
+      'height:30px;padding:0 14px;border-radius:8px;border:1px solid var(--border,#2a3340);background:transparent;color:var(--text-secondary,#a1a1aa);font-size:12px;cursor:pointer;';
+    cancelBtn.onclick = () => finish(null);
+    foot.append(clearBtn, cancelBtn);
+    card.appendChild(foot);
+
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    setTimeout(() => input.focus(), 30);
+  });
+}
+
 /**
  * 管理台内联（innerHTML 生成）的小下拉：原生 <select> 的系统弹层是蓝底白字，
  * 与站点主题无关。这里用按钮 + 自绘面板替换，保留隐藏 input 供原逻辑读取。
@@ -424,7 +574,7 @@ export function AdminActions({ tab }: { tab: string }) {
           case 'user-group': {
             const email = el.dataset.email ?? id;
             const cur = el.dataset.group ?? '';
-            const raw = await askText(`设置「${email}」的分组名称（如：美工组 / 亚马逊运营 / 五金组，留空=移除分组）`, cur);
+            const raw = await askGroupModal(`为「${email}」选择或新建分组`, cur, readExistingGroups());
             if (raw === null) return;
             await call(`/api/admin/users/${id}/group`, 'PATCH', { groupName: raw.trim() || null });
             say(raw.trim() ? `已将用户分配到「${raw.trim()}」` : '已清除该用户分组');
@@ -433,7 +583,7 @@ export function AdminActions({ tab }: { tab: string }) {
           case 'batch-group': {
             const picked = [...document.querySelectorAll<HTMLInputElement>('input[data-admin-user-pick]:checked')];
             if (!picked.length) return say('请先勾选要分组的用户', false);
-            const raw = await askText(`将已勾选的 ${picked.length} 人批量分配到哪个分组？（留空=清除分组）`, '');
+            const raw = await askGroupModal(`将已勾选的 ${picked.length} 人批量分配到分组`, '', readExistingGroups());
             if (raw === null) return;
             const userIds = picked.map((box) => box.dataset.adminUserPick || '').filter(Boolean);
             await call('/api/admin/users/batch-group', 'POST', { userIds, groupName: raw.trim() || null });

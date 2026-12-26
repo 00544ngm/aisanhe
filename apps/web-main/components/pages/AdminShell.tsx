@@ -624,6 +624,10 @@ export function AdminShell({
       >
         {/* 日期筛选 + 分组筛选 + 排序 + 导出 CSV */}
         <div
+          id="admin-users-filter-bar"
+          data-existing-groups={JSON.stringify(
+            groups.filter((g) => g.name !== '未分组').map((g) => ({ name: g.name, count: g.userCount })),
+          )}
           style={{
             display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
             padding: '10px 12px', marginBottom: 10, borderRadius: 10,
