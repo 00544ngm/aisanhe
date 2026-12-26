@@ -13,6 +13,8 @@ type Props = {
   onChange?: (value: string) => void;
   /** 给隐藏 input 用，便于既有脚本按 id 读值 */
   id?: string;
+  /** 选中后自动触发点击某个元素（例如筛选应用按钮） */
+  autoClickSelector?: string;
   ariaLabel?: string;
   minWidth?: number;
   style?: React.CSSProperties;
@@ -46,6 +48,7 @@ export function AdminSelect({
   defaultValue,
   onChange,
   id,
+  autoClickSelector,
   ariaLabel,
   minWidth = 160,
   style,
@@ -54,6 +57,7 @@ export function AdminSelect({
   const current = value !== undefined ? value : inner;
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState<{ left: number; top: number; width: number; maxH: number; placement: 'above' | 'below' } | null>(null);
+  const hiddenRef = React.useRef<HTMLInputElement>(null);
   const btnRef = React.useRef<HTMLButtonElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
 
@@ -111,13 +115,18 @@ export function AdminSelect({
 
   const pick = (next: string) => {
     if (value === undefined) setInner(next);
+    if (hiddenRef.current) hiddenRef.current.value = next;
     onChange?.(next);
     setOpen(false);
+    if (autoClickSelector) {
+      const target = document.querySelector<HTMLElement>(autoClickSelector);
+      if (target) target.click();
+    }
   };
 
   return (
     <>
-      {id ? <input type="hidden" id={id} value={current} readOnly /> : null}
+      {id ? <input ref={hiddenRef} type="hidden" id={id} value={current} readOnly /> : null}
       <button
         ref={btnRef}
         type="button"

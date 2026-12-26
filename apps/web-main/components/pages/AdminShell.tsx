@@ -154,7 +154,7 @@ export function AdminShell({
 }) {
   const visibleTabs = TABS.filter(([, , required]) => permissions.includes('*') || required.some((permission) => permissions.includes(permission)));
   const shell = (body: React.ReactNode) => (
-    <div className="admin-shell" style={{ display: 'grid', gap: 16, maxWidth: 1240 }}>
+    <div className="admin-shell" style={{ display: 'grid', gap: 16, width: '100%' }}>
       <header style={{ display: 'grid', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>平台管理台</h1>
@@ -635,25 +635,39 @@ export function AdminShell({
           <button type="button" style={btn} data-admin="user-filter-preset" data-preset="7d">近 7 天</button>
           <button type="button" style={range.preset === 'month' ? activeChip : btn} data-admin="user-filter-preset" data-preset="month">本月</button>
           <button type="button" style={range.preset === 'all' ? activeChip : btn} data-admin="user-filter-preset" data-preset="all">全部</button>
-          <input id="admin-u-from" type="date" defaultValue={range.fromDate || ''} style={{ ...btn, height: 28, cursor: 'text' }} />
+          <input id="admin-u-from" type="date" defaultValue={range.fromDate || ''} style={{ ...btn, height: 30, cursor: 'text', background: 'var(--bg-card, #161616)' }} />
           <span style={{ fontSize: 12, opacity: 0.6 }}>至</span>
-          <input id="admin-u-to" type="date" defaultValue={range.toDate || ''} style={{ ...btn, height: 28, cursor: 'text' }} />
-          <select id="admin-u-group" defaultValue={groupFilter} style={{ ...btn, height: 28 }}>
-            <option value="">全部分组</option>
-            {groups.filter((g) => g.name !== '未分组').map((g) => (
-              <option key={g.name} value={g.name}>{g.name}（{g.userCount}人）</option>
-            ))}
-            <option value="__ungrouped__">未分组</option>
-          </select>
-          <select id="admin-u-sort" defaultValue={sort} style={{ ...btn, height: 28 }}>
-            <option value="spent_desc">按消耗从高到低</option>
-            <option value="spent_asc">按消耗从低到高</option>
-            <option value="count_desc">按生成次数从高到低</option>
-            <option value="credits_desc">按剩余积分从高到低</option>
-            <option value="created_desc">按注册时间最新</option>
-          </select>
-          <button type="button" style={activeChip} data-admin="user-filter-apply">应用筛选</button>
-          <button type="button" style={btn} data-admin="export-users-csv">导出 Excel(CSV)</button>
+          <input id="admin-u-to" type="date" defaultValue={range.toDate || ''} style={{ ...btn, height: 30, cursor: 'text', background: 'var(--bg-card, #161616)' }} />
+          <AdminSelect
+            id="admin-u-group"
+            defaultValue={groupFilter}
+            ariaLabel="按分组筛选"
+            minWidth={136}
+            autoClickSelector='[data-admin="user-filter-apply"]'
+            style={{ minHeight: 30, height: 30, padding: '0 10px', fontSize: 12.5, background: 'var(--bg-card, #161616)' }}
+            options={[
+              { value: '', label: '全部分组' },
+              ...groups.filter((g) => g.name !== '未分组').map((g) => ({ value: g.name, label: `${g.name}（${g.userCount}人）` })),
+              { value: '__ungrouped__', label: '未分组' },
+            ]}
+          />
+          <AdminSelect
+            id="admin-u-sort"
+            defaultValue={sort}
+            ariaLabel="排序方式"
+            minWidth={166}
+            autoClickSelector='[data-admin="user-filter-apply"]'
+            style={{ minHeight: 30, height: 30, padding: '0 10px', fontSize: 12.5, background: 'var(--bg-card, #161616)' }}
+            options={[
+              { value: 'spent_desc', label: '按消耗从高到低' },
+              { value: 'spent_asc', label: '按消耗从低到高' },
+              { value: 'count_desc', label: '按生成次数从高到低' },
+              { value: 'credits_desc', label: '按剩余积分从高到低' },
+              { value: 'created_desc', label: '按注册时间最新' },
+            ]}
+          />
+          <button type="button" style={{ ...activeChip, height: 30 }} data-admin="user-filter-apply">应用筛选</button>
+          <button type="button" style={{ ...btn, height: 30, marginLeft: 'auto' }} data-admin="export-users-csv">导出 Excel(CSV)</button>
         </div>
 
         {/* 分组汇总卡片（点击任意分组一键筛选） */}
@@ -777,7 +791,7 @@ export function AdminShell({
                 ? qObj.dailyLimit === 0 || qObj.monthlyLimit === 0
                   ? <span key={key} style={{ color: '#ef4444', fontWeight: 600, fontSize: 12 }}>已禁止</span>
                   : (
-                    <span key={key} style={{ fontSize: 12, lineHeight: 1.45, display: 'inline-block' }}>
+                    <span key={key} style={{ fontSize: 12, lineHeight: 1.45, display: 'inline-block', whiteSpace: 'nowrap' }}>
                       日 {qObj.dailyUsed}/{fmtLim(qObj.dailyLimit)}<br />
                       <span style={{ opacity: 0.72 }}>月 {qObj.monthlyUsed}/{fmtLim(qObj.monthlyLimit)}</span>
                     </span>
@@ -800,22 +814,22 @@ export function AdminShell({
                 credits: u.credits ?? 0,
                 lastLoginAt: fmt(u.lastLoginAt),
               })}
-              style={{ wordBreak: 'break-all' }}
+              style={{ whiteSpace: 'nowrap' }}
             >
               {u.email}
             </span>,
             u.name ?? '—',
             u.groupName
               ? <span key="grp" style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 999, fontSize: 11.5, fontWeight: 600, background: 'color-mix(in srgb, var(--accent-pink, #ff2f92) 12%, transparent)', color: 'var(--accent-pink, #ff2f92)', whiteSpace: 'nowrap' }}>{u.groupName}</span>
-              : <span key="grp" style={{ fontSize: 12, opacity: 0.55 }}>未分组</span>,
+              : <span key="grp" style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 999, fontSize: 11.5, border: '1px solid var(--border, #2a3340)', color: 'var(--text-secondary, #9aa6b2)', whiteSpace: 'nowrap' }}>未分组</span>,
             <span key="us" style={{ fontSize: 12, lineHeight: 1.45, display: 'inline-block', whiteSpace: 'nowrap' }}>
               <strong style={{ color: us.netCredits > 0 ? 'var(--accent-pink, #ff2f92)' : undefined }}>{us.netCredits} 币</strong><br />
               <span style={{ opacity: 0.72 }}>图 {us.imageCount} · 视 {us.videoCount}{us.failCount ? ` · 败 ${us.failCount}` : ''}</span>
             </span>,
-            <strong key="c">{u.credits ?? 0}</strong>,
+            <strong key="c" style={{ whiteSpace: 'nowrap' }}>{u.credits ?? 0}</strong>,
             iqNode,
             vqNode,
-            fmt(u.lastLoginAt),
+            <span key="ll" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{fmt(u.lastLoginAt)}</span>,
             <span key="a" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button
                 type="button"
