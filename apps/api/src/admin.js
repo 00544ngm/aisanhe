@@ -30,6 +30,12 @@ import {
   getGlobalQuotaDefaults,
   setGlobalQuotaDefaults,
 } from './lib/video-quota.js';
+import {
+  buildUsersAnalytics,
+  setUserGroup,
+  batchSetUserGroup,
+  getUserUsageDetail,
+} from './lib/user-groups.js';
 import { ensurePromptPresets, listPromptPresets } from './routes/ecomm.js';
 import { createAdminGenFeedbackRouter } from './routes/admin-gen-feedback.js';
 import { upstreamFetch } from './lib/upstream-fetch.js';
@@ -71,13 +77,44 @@ export function createAdminRouter({ requireAuth, requireAdmin, q, cuid, send, er
     /* is_admin 是 boolean 列，`= 1` 会抛 operator does not exist: boolean = integer */
     if (req.query.isAdmin === '1') conds.push('is_admin = true');
     const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
-    const rows = (await q(
+    const allRows = (await q(
       `SELECT id,email,name,avatar,credits,plan,is_admin,admin_role,org_id,org_role,is_managed_member,
               referral_enabled,last_login_at,created_at
-       FROM users ${where} ORDER BY created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-      [...params, limit, offset]
+       FROM users ${where} ORDER BY created_at DESC LIMIT 500`,
+      params
     )).rows;
-    const total = (await q(`SELECT count(*) AS n FROM users ${where}`, params)).rows[0].n;
+
+    const from = typeof req.query.from === 'string' ? req.query.from : '';
+    const to = typeof req.query.to === 'string' ? req.query.to : '';
+    const groupFilter = typeof req.query.group === 'string' ? req.query.group : '';
+    const sort = typeof req.query.sort === 'string' ? req.query.sort : 'spent_desc';
+
+    const analytics = await buildUsersAnalytics(q, allRows, { from, to, groupFilter }).catch(() => ({
+      groupMap: new Map(),
+      usageMap: new Map(),
+      groups: [],
+      modelBreakdown: [],
+      range: { fromDate: '', toDate: '', preset: 'month' },
+      matchedUsers: allRows,
+    }));
+
+    const sortedUsers = [...analytics.matchedUsers].sort((a, b) => {
+      const ua = analytics.usageMap.get(a.id);
+      const ub = analytics.usageMap.get(b.id);
+      const sa = ua?.netCredits || 0;
+      const sb = ub?.netCredits || 0;
+      const ca = ua?.totalCount || 0;
+      const cb = ub?.totalCount || 0;
+      if (sort === 'spent_asc') return sa - sb || ca - cb;
+      if (sort === 'count_desc') return cb - ca || sb - sa;
+      if (sort === 'credits_desc') return (Number(b.credits) || 0) - (Number(a.credits) || 0);
+      if (sort === 'created_desc') return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+      // 默认 spent_desc：按消耗从高到低
+      return sb - sa || cb - ca || (Number(b.credits) || 0) - (Number(a.credits) || 0);
+    });
+
+    const total = sortedUsers.length;
+    const rows = sortedUsers.slice(offset, offset + limit);
     const quotaBundle = await batchUserMediaQuotas(q, rows).catch(() => ({
       videoMap: new Map(),
       imageMap: new Map(),
@@ -88,13 +125,57 @@ export function createAdminRouter({ requireAuth, requireAdmin, q, cuid, send, er
         id: u.id, email: u.email, name: u.name, avatar: u.avatar, credits: u.credits,
         plan: u.plan, isAdmin: !!u.is_admin, adminRole: u.admin_role || (u.is_admin ? 'superadmin' : null), orgId: u.org_id, orgRole: u.org_role,
         isManagedMember: !!u.is_managed_member, referralEnabled: !!u.referral_enabled,
+        groupName: analytics.groupMap.get(u.id) || null,
+        usage: analytics.usageMap.get(u.id) || { totalCount: 0, doneCount: 0, failCount: 0, imageCount: 0, videoCount: 0, netCredits: 0 },
         videoQuota: quotaBundle.videoMap.get(u.id) || null,
         imageQuota: quotaBundle.imageMap.get(u.id) || null,
         lastLoginAt: u.last_login_at, createdAt: u.created_at,
       })),
+      groups: analytics.groups,
+      modelBreakdown: analytics.modelBreakdown,
+      range: analytics.range,
+      sort,
+      groupFilter,
       quotaDefaults: quotaBundle.defaults,
-      total: Number(total), page, limit,
+      total, page, limit,
     });
+  });
+
+  /** 给单个用户设置/清除分组 */
+  a.patch('/users/:id/group', async (req, res) => {
+    const target = (await q('SELECT id, email FROM users WHERE id = $1', [req.params.id])).rows[0];
+    if (!target) return err(res, 404, '未找到');
+    const groupName = await setUserGroup(q, {
+      userId: target.id,
+      groupName: req.body?.groupName,
+      updatedBy: req.user.id,
+    });
+    await audit(req.user.id, 'admin.user.group', target.id, { email: target.email, groupName });
+    send(res, 200, { ok: true, groupName });
+  });
+
+  /** 批量给勾选的用户分配分组 */
+  a.post('/users/batch-group', async (req, res) => {
+    const userIds = Array.isArray(req.body?.userIds) ? req.body.userIds.map(String).filter(Boolean) : [];
+    if (!userIds.length) return err(res, 400, '请先勾选用户');
+    const result = await batchSetUserGroup(q, {
+      userIds,
+      groupName: req.body?.groupName,
+      updatedBy: req.user.id,
+    });
+    await audit(req.user.id, 'admin.user.batch_group', 'batch', { count: result.count, groupName: result.groupName });
+    send(res, 200, { ok: true, ...result });
+  });
+
+  /** 单个用户的使用记录、按模型消耗明细与积分流水（支持日期范围） */
+  a.get('/users/:id/usage-detail', async (req, res) => {
+    const target = (await q('SELECT id, email, name, credits, plan FROM users WHERE id = $1', [req.params.id])).rows[0];
+    if (!target) return err(res, 404, '未找到');
+    const detail = await getUserUsageDetail(q, target, {
+      from: typeof req.query.from === 'string' ? req.query.from : '',
+      to: typeof req.query.to === 'string' ? req.query.to : '',
+    });
+    send(res, 200, { ok: true, ...detail });
   });
 
   a.get('/users/:id', async (req, res) => {

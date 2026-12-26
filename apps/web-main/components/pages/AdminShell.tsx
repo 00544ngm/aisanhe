@@ -590,19 +590,137 @@ export function AdminShell({
 
   // ---------------------------------------------------------------- 用户
   if (tab === 'users') {
+    const usersPayload = (data.users && typeof data.users === 'object' ? data.users : {}) as any;
     const users = pickList(data.users);
     const canGrant = permissions.includes('*') || permissions.includes('users.credits');
-    const qd = (data as any).quotaDefaults as
+    const qd = usersPayload.quotaDefaults as
       | { videoDaily?: number | null; videoMonthly?: number | null; imageDaily?: number | null; imageMonthly?: number | null }
       | null
       | undefined;
+    const groups = (Array.isArray(usersPayload.groups) ? usersPayload.groups : []) as Array<{
+      name: string; userCount: number; totalCount: number; doneCount: number; imageCount: number; videoCount: number; netCredits: number; totalCredits: number;
+    }>;
+    const modelBreakdown = (Array.isArray(usersPayload.modelBreakdown) ? usersPayload.modelBreakdown : []) as Array<{
+      model: string; type: string; totalCount: number; doneCount: number; failCount: number; netCredits: number; userCount: number;
+    }>;
+    const range = (usersPayload.range || {}) as { fromDate?: string; toDate?: string; preset?: string };
+    const sort = String(usersPayload.sort || 'spent_desc');
+    const groupFilter = String(usersPayload.groupFilter || '');
     const fmtDef = (v: number | null | undefined) => (v === null || v === undefined ? '不限' : v === 0 ? '禁止' : `${v} 币`);
+    const totalSpentInView = Math.round(users.reduce((acc: number, u: any) => acc + Number(u.usage?.netCredits || 0), 0) * 10) / 10;
+    const totalGensInView = users.reduce((acc: number, u: any) => acc + Number(u.usage?.totalCount || 0), 0);
+    const activeChip: React.CSSProperties = {
+      ...btn,
+      borderColor: 'var(--accent-pink, #ff2f92)',
+      color: 'var(--accent-pink, #ff2f92)',
+      background: 'color-mix(in srgb, var(--accent-pink, #ff2f92) 12%, transparent)',
+      fontWeight: 600,
+    };
+
     return shell(
       <Card
-        title={`用户（${users.length}）`}
-        extra={<input id="admin-user-search" placeholder="搜索邮箱 / 名称 / ID" defaultValue="" style={{ ...btn, height: 30, width: 220, cursor: 'text' }} />}
+        title={`用户（${users.length} 人 · 期间生成 ${totalGensInView} 次 · 净消耗 ${totalSpentInView} 币）`}
+        extra={<input id="admin-user-search" placeholder="搜索邮箱 / 名称 / ID / 分组" defaultValue="" style={{ ...btn, height: 30, width: 230, cursor: 'text' }} />}
       >
-        {/* 批量改额度 + 全员默认日/月视频与生图额度 */}
+        {/* 日期筛选 + 分组筛选 + 排序 + 导出 CSV */}
+        <div
+          style={{
+            display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+            padding: '10px 12px', marginBottom: 10, borderRadius: 10,
+            border: '1px solid var(--border, #e6e6ea)', background: 'var(--bg-secondary, #f1f1f3)',
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary, #5a5a62)' }}>统计日期：</span>
+          <button type="button" style={range.preset === 'today' ? activeChip : btn} data-admin="user-filter-preset" data-preset="today">今日</button>
+          <button type="button" style={btn} data-admin="user-filter-preset" data-preset="7d">近 7 天</button>
+          <button type="button" style={range.preset === 'month' ? activeChip : btn} data-admin="user-filter-preset" data-preset="month">本月</button>
+          <button type="button" style={range.preset === 'all' ? activeChip : btn} data-admin="user-filter-preset" data-preset="all">全部</button>
+          <input id="admin-u-from" type="date" defaultValue={range.fromDate || ''} style={{ ...btn, height: 28, cursor: 'text' }} />
+          <span style={{ fontSize: 12, opacity: 0.6 }}>至</span>
+          <input id="admin-u-to" type="date" defaultValue={range.toDate || ''} style={{ ...btn, height: 28, cursor: 'text' }} />
+          <select id="admin-u-group" defaultValue={groupFilter} style={{ ...btn, height: 28 }}>
+            <option value="">全部分组</option>
+            {groups.filter((g) => g.name !== '未分组').map((g) => (
+              <option key={g.name} value={g.name}>{g.name}（{g.userCount}人）</option>
+            ))}
+            <option value="__ungrouped__">未分组</option>
+          </select>
+          <select id="admin-u-sort" defaultValue={sort} style={{ ...btn, height: 28 }}>
+            <option value="spent_desc">按消耗从高到低</option>
+            <option value="spent_asc">按消耗从低到高</option>
+            <option value="count_desc">按生成次数从高到低</option>
+            <option value="credits_desc">按剩余积分从高到低</option>
+            <option value="created_desc">按注册时间最新</option>
+          </select>
+          <button type="button" style={activeChip} data-admin="user-filter-apply">应用筛选</button>
+          <button type="button" style={btn} data-admin="export-users-csv">导出 Excel(CSV)</button>
+        </div>
+
+        {/* 分组汇总卡片（点击任意分组一键筛选） */}
+        {groups.length > 0 ? (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+            {groups.map((g) => {
+              const targetVal = g.name === '未分组' ? '__ungrouped__' : g.name;
+              const isCur = groupFilter === targetVal;
+              return (
+                <button
+                  key={g.name}
+                  type="button"
+                  data-admin="user-filter-group"
+                  data-group={isCur ? '' : targetVal}
+                  style={{
+                    textAlign: 'left',
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    cursor: 'pointer',
+                    border: isCur ? '1.5px solid var(--accent-pink, #ff2f92)' : '1px solid var(--border, #e6e6ea)',
+                    background: isCur
+                      ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 10%, var(--bg-card, #fff))'
+                      : 'var(--bg-card, #fff)',
+                    color: 'var(--text-primary)',
+                    minWidth: 148,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 3 }}>
+                    <strong style={{ fontSize: 12.5 }}>{g.name}</strong>
+                    <span style={{ fontSize: 11, opacity: 0.7 }}>{g.userCount} 人</span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    消耗 <strong style={{ color: 'var(--accent-pink, #ff2f92)' }}>{g.netCredits}</strong> 币 · {g.totalCount} 次
+                  </div>
+                  <div style={{ fontSize: 11, opacity: 0.68 }}>
+                    余币 {g.totalCredits} · 图 {g.imageCount} / 视 {g.videoCount}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {/* 当前筛选范围的按模型消耗明细 */}
+        {modelBreakdown.length > 0 ? (
+          <details style={{ marginBottom: 10, border: '1px solid var(--border, #e6e6ea)', borderRadius: 10, padding: '8px 12px', background: 'var(--bg-secondary, #f1f1f3)' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 600 }}>
+              当前范围「按模型消耗明细」（共 {modelBreakdown.length} 个模型，点击展开/收起）
+            </summary>
+            <div style={{ marginTop: 8 }}>
+              <Table
+                head={['模型', '类型', '总调用', '成功', '失败', '净消耗（币）', '使用人数']}
+                rows={modelBreakdown.map((m) => [
+                  <code key="m" style={{ fontSize: 12 }}>{m.model}</code>,
+                  m.type === 'video' ? '视频' : '生图',
+                  m.totalCount,
+                  m.doneCount,
+                  m.failCount,
+                  <strong key="c">{m.netCredits}</strong>,
+                  `${m.userCount} 人`,
+                ])}
+              />
+            </div>
+          </details>
+        ) : null}
+
+        {/* 批量改额度 + 批量分组 + 全员默认日/月视频与生图额度 */}
         {canGrant ? (
           <div
             style={{
@@ -623,9 +741,10 @@ export function AdminShell({
               type="number"
               defaultValue={1000}
               placeholder="增量，如 1000 或 -500"
-              style={{ ...btn, height: 30, width: 190, cursor: 'text' }}
+              style={{ ...btn, height: 30, width: 170, cursor: 'text' }}
             />
             <button type="button" style={btn} data-admin="batch-grant">批量改额度</button>
+            <button type="button" style={btn} data-admin="batch-group">批量分组</button>
             <button type="button" style={btn} data-admin="batch-clear">清空选择</button>
             <span style={{ width: 1, height: 18, background: 'var(--border, #d4d4d8)', margin: '0 2px' }} />
             <span style={{ fontSize: 12, color: 'var(--text-secondary, #5a5a62)' }}>
@@ -646,11 +765,12 @@ export function AdminShell({
         ) : null}
         <Table
           head={canGrant
-            ? ['', '邮箱', '名称', '积分', '生图额度(日/月)', '视频额度(日/月)', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']
-            : ['邮箱', '名称', '积分', '生图额度(日/月)', '视频额度(日/月)', '套餐', '组织角色', '受管', '管理员', '最近登录', '操作']}
+            ? ['', '邮箱', '名称', '分组', '期间消耗', '剩余积分', '生图额度(日/月)', '视频额度(日/月)', '最近登录', '操作']
+            : ['邮箱', '名称', '分组', '期间消耗', '剩余积分', '生图额度(日/月)', '视频额度(日/月)', '最近登录', '操作']}
           rows={users.map((u: any) => {
             const vq = u.videoQuota;
             const iq = u.imageQuota;
+            const us = u.usage || { totalCount: 0, doneCount: 0, failCount: 0, imageCount: 0, videoCount: 0, netCredits: 0 };
             const fmtLim = (v: number | null | undefined) => (v === null || v === undefined ? '不限' : v === 0 ? '禁用' : `${v}`);
             const renderQuota = (qObj: any, key: string) =>
               qObj
@@ -667,17 +787,56 @@ export function AdminShell({
             const vqNode = renderQuota(vq, 'vq');
             return [
             ...(canGrant ? [<input key="pick" type="checkbox" data-admin-user-pick={u.id} />] : []),
-            <span key="e" style={{ wordBreak: 'break-all' }}>{u.email}</span>,
+            <span
+              key="e"
+              data-csv-row={JSON.stringify({
+                email: u.email,
+                name: u.name || '',
+                group: u.groupName || '未分组',
+                netCredits: us.netCredits,
+                totalCount: us.totalCount,
+                imageCount: us.imageCount,
+                videoCount: us.videoCount,
+                credits: u.credits ?? 0,
+                lastLoginAt: fmt(u.lastLoginAt),
+              })}
+              style={{ wordBreak: 'break-all' }}
+            >
+              {u.email}
+            </span>,
             u.name ?? '—',
+            u.groupName
+              ? <span key="grp" style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 999, fontSize: 11.5, fontWeight: 600, background: 'color-mix(in srgb, var(--accent-pink, #ff2f92) 12%, transparent)', color: 'var(--accent-pink, #ff2f92)', whiteSpace: 'nowrap' }}>{u.groupName}</span>
+              : <span key="grp" style={{ fontSize: 12, opacity: 0.55 }}>未分组</span>,
+            <span key="us" style={{ fontSize: 12, lineHeight: 1.45, display: 'inline-block', whiteSpace: 'nowrap' }}>
+              <strong style={{ color: us.netCredits > 0 ? 'var(--accent-pink, #ff2f92)' : undefined }}>{us.netCredits} 币</strong><br />
+              <span style={{ opacity: 0.72 }}>图 {us.imageCount} · 视 {us.videoCount}{us.failCount ? ` · 败 ${us.failCount}` : ''}</span>
+            </span>,
             <strong key="c">{u.credits ?? 0}</strong>,
             iqNode,
             vqNode,
-            u.plan ?? 'free',
-            u.orgRole ?? '—',
-            u.isManagedMember ? '是' : '—',
-            u.isAdmin ? (u.adminRole ?? 'superadmin') : '—',
             fmt(u.lastLoginAt),
             <span key="a" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                style={activeChip}
+                data-admin="user-usage-detail"
+                data-user={u.id}
+                data-email={u.email}
+                data-name={u.name || ''}
+              >
+                消耗明细
+              </button>
+              <button
+                type="button"
+                style={btn}
+                data-admin="user-group"
+                data-user={u.id}
+                data-email={u.email}
+                data-group={u.groupName || ''}
+              >
+                改分组
+              </button>
               {permissions.includes('*') || permissions.includes('users.credits') ? <>
                 <button type="button" style={btn} data-admin="grant" data-user={u.id} data-email={u.email}>改额度</button>
                 <button

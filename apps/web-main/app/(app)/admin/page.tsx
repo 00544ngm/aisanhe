@@ -21,7 +21,7 @@ type Tab = (typeof TABS)[number];
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; days?: string; status?: string }>;
+  searchParams: Promise<{ tab?: string; days?: string; status?: string; from?: string; to?: string; group?: string; sort?: string }>;
 }) {
   const sp = await searchParams;
   const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as Tab) : 'overview';
@@ -56,7 +56,12 @@ export default async function AdminPage({
   } else if (tab === 'content') {
     await take('content', '/api/admin/content');
   } else if (tab === 'users') {
-    await take('users', '/api/admin/users?limit=50');
+    const qs = new URLSearchParams({ limit: '200' });
+    if (sp.from) qs.set('from', sp.from);
+    if (sp.to) qs.set('to', sp.to);
+    if (sp.group) qs.set('group', sp.group);
+    if (sp.sort) qs.set('sort', sp.sort);
+    await take('users', `/api/admin/users?${qs.toString()}`);
   } else if (tab === 'pending') {
     await Promise.all([
       take('teamApps', '/api/admin/pending-applications'),

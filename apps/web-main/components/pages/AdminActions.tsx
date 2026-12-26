@@ -421,6 +421,226 @@ export function AdminActions({ tab }: { tab: string }) {
             say('已更新全员默认视频/生图日/月额度');
             break;
           }
+          case 'user-group': {
+            const email = el.dataset.email ?? id;
+            const cur = el.dataset.group ?? '';
+            const raw = await askText(`设置「${email}」的分组名称（如：美工组 / 亚马逊运营 / 五金组，留空=移除分组）`, cur);
+            if (raw === null) return;
+            await call(`/api/admin/users/${id}/group`, 'PATCH', { groupName: raw.trim() || null });
+            say(raw.trim() ? `已将用户分配到「${raw.trim()}」` : '已清除该用户分组');
+            break;
+          }
+          case 'batch-group': {
+            const picked = [...document.querySelectorAll<HTMLInputElement>('input[data-admin-user-pick]:checked')];
+            if (!picked.length) return say('请先勾选要分组的用户', false);
+            const raw = await askText(`将已勾选的 ${picked.length} 人批量分配到哪个分组？（留空=清除分组）`, '');
+            if (raw === null) return;
+            const userIds = picked.map((box) => box.dataset.adminUserPick || '').filter(Boolean);
+            await call('/api/admin/users/batch-group', 'POST', { userIds, groupName: raw.trim() || null });
+            say(raw.trim() ? `已将 ${userIds.length} 人批量分入「${raw.trim()}」` : `已清除 ${userIds.length} 人的分组`);
+            break;
+          }
+          case 'user-filter-preset': {
+            refresh = false;
+            const preset = el.dataset.preset || 'month';
+            const pad = (n: number) => String(n).padStart(2, '0');
+            const now = new Date();
+            const fmtD = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', 'users');
+            if (preset === 'all') {
+              url.searchParams.set('from', 'all');
+              url.searchParams.delete('to');
+            } else if (preset === 'today') {
+              const t = fmtD(now);
+              url.searchParams.set('from', t);
+              url.searchParams.set('to', t);
+            } else if (preset === '7d') {
+              const s = new Date(now.getTime() - 6 * 86400_000);
+              url.searchParams.set('from', fmtD(s));
+              url.searchParams.set('to', fmtD(now));
+            } else {
+              url.searchParams.set('from', `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`);
+              url.searchParams.set('to', fmtD(now));
+            }
+            window.location.href = url.toString();
+            return;
+          }
+          case 'user-filter-group': {
+            refresh = false;
+            const grp = el.dataset.group ?? '';
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', 'users');
+            if (grp) url.searchParams.set('group', grp);
+            else url.searchParams.delete('group');
+            window.location.href = url.toString();
+            return;
+          }
+          case 'user-filter-apply': {
+            refresh = false;
+            const fromV = (document.getElementById('admin-u-from') as HTMLInputElement | null)?.value.trim() || '';
+            const toV = (document.getElementById('admin-u-to') as HTMLInputElement | null)?.value.trim() || '';
+            const grpV = (document.getElementById('admin-u-group') as HTMLSelectElement | null)?.value || '';
+            const sortV = (document.getElementById('admin-u-sort') as HTMLSelectElement | null)?.value || 'spent_desc';
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', 'users');
+            if (fromV) url.searchParams.set('from', fromV); else url.searchParams.delete('from');
+            if (toV) url.searchParams.set('to', toV); else url.searchParams.delete('to');
+            if (grpV) url.searchParams.set('group', grpV); else url.searchParams.delete('group');
+            if (sortV) url.searchParams.set('sort', sortV); else url.searchParams.delete('sort');
+            window.location.href = url.toString();
+            return;
+          }
+          case 'export-users-csv': {
+            refresh = false;
+            const nodes = [...document.querySelectorAll<HTMLElement>('[data-csv-row]')];
+            const rows = nodes
+              .map((n) => {
+                try { return JSON.parse(n.dataset.csvRow || '{}'); } catch { return null; }
+              })
+              .filter(Boolean);
+            const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const header = ['邮箱', '名称', '分组', '期间净消耗(币)', '期间总次数', '生图次数', '视频次数', '当前剩余积分', '最近登录'];
+            const lines = [
+              header.map(esc).join(','),
+              ...rows.map((r: any) =>
+                [r.email, r.name, r.group, r.netCredits, r.totalCount, r.imageCount, r.videoCount, r.credits, r.lastLoginAt].map(esc).join(','),
+              ),
+            ];
+            const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            const fromV = (document.getElementById('admin-u-from') as HTMLInputElement | null)?.value || 'all';
+            const toV = (document.getElementById('admin-u-to') as HTMLInputElement | null)?.value || '';
+            a.download = `sanhe-users-usage-${fromV}${toV ? '_' + toV : ''}.csv`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+            say(`已导出 ${rows.length} 条用户消耗统计 CSV`);
+            return;
+          }
+          case 'user-usage-detail': {
+            refresh = false;
+            const fromV = (document.getElementById('admin-u-from') as HTMLInputElement | null)?.value || '';
+            const toV = (document.getElementById('admin-u-to') as HTMLInputElement | null)?.value || '';
+            const openModal = async (f: string, t: string) => {
+              const qs = new URLSearchParams();
+              if (f) qs.set('from', f);
+              if (t) qs.set('to', t);
+              const r = await fetch(`/api/admin/users/${encodeURIComponent(id)}/usage-detail?${qs.toString()}`, { credentials: 'include' });
+              const d = await r.json();
+              if (!r.ok) throw new Error(d?.error || `HTTP ${r.status}`);
+
+              document.getElementById('admin-usage-modal')?.remove();
+              const wrap = document.createElement('div');
+              wrap.id = 'admin-usage-modal';
+              wrap.style.cssText = 'position:fixed;inset:0;z-index:7000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;';
+              const escHtml = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+              const fmtTime = (iso: string) => {
+                if (!iso) return '—';
+                const dt = new Date(iso);
+                return Number.isNaN(dt.getTime()) ? iso : dt.toLocaleString('zh-CN', { hour12: false });
+              };
+              const u = d.user || {};
+              const s = d.summary || {};
+              const rng = d.range || {};
+              const modelsHtml = (d.byModel || []).length
+                ? (d.byModel || []).map((m: any) => `<tr><td style="padding:6px 8px"><code>${escHtml(m.model)}</code></td><td style="padding:6px 8px">${m.type === 'video' ? '视频' : '生图'}</td><td style="padding:6px 8px">${m.totalCount}</td><td style="padding:6px 8px">${m.doneCount} / ${m.failCount}</td><td style="padding:6px 8px"><b>${m.netCredits} 币</b></td></tr>`).join('')
+                : '<tr><td colspan="5" style="padding:12px;text-align:center;opacity:.6">该时间段暂无模型消耗</td></tr>';
+              const gensHtml = (d.generations || []).length
+                ? (d.generations || []).map((g: any) => `<tr><td style="padding:6px 8px;white-space:nowrap">${escHtml(fmtTime(g.createdAt))}</td><td style="padding:6px 8px">${g.type === 'video' ? '视频' : '生图'}</td><td style="padding:6px 8px"><code>${escHtml(g.model)}</code></td><td style="padding:6px 8px;color:${g.status === 'done' ? '#10b981' : g.status === 'failed' ? '#ef4444' : '#f59e0b'}">${escHtml(g.status)}</td><td style="padding:6px 8px"><b>${g.status === 'failed' ? '0(已退)' : g.costCredits + ' 币'}</b></td><td style="padding:6px 8px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(g.prompt)}">${escHtml(g.prompt || '—')}</td></tr>`).join('')
+                : '<tr><td colspan="6" style="padding:14px;text-align:center;opacity:.6">该时间段暂无使用记录</td></tr>';
+              const logsHtml = (d.creditLogs || []).length
+                ? (d.creditLogs || []).map((l: any) => `<tr><td style="padding:6px 8px;white-space:nowrap">${escHtml(fmtTime(l.createdAt))}</td><td style="padding:6px 8px">${escHtml(l.kind)}</td><td style="padding:6px 8px;font-weight:600;color:${Number(l.delta) >= 0 ? '#10b981' : '#ef4444'}">${Number(l.delta) >= 0 ? '+' : ''}${l.delta}</td><td style="padding:6px 8px">${l.balance}</td><td style="padding:6px 8px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(typeof l.meta === 'string' ? l.meta : JSON.stringify(l.meta || ''))}</td></tr>`).join('')
+                : '<tr><td colspan="5" style="padding:14px;text-align:center;opacity:.6">该时间段暂无积分流水</td></tr>';
+
+              wrap.innerHTML = `
+                <div style="width:min(980px,96vw);max-height:88vh;display:flex;flex-direction:column;border-radius:14px;background:var(--bg-card,#18181b);color:var(--text-primary,#fff);border:1px solid var(--border,rgba(255,255,255,.14));box-shadow:0 24px 60px rgba(0,0,0,.45);overflow:hidden;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border,rgba(255,255,255,.12));gap:10px;flex-wrap:wrap;">
+                    <div>
+                      <strong style="font-size:15px">${escHtml(u.name || u.email)}</strong>
+                      <span style="font-size:12px;opacity:.7;margin-left:8px">${escHtml(u.email)} · 分组：${escHtml(u.groupName || '未分组')} · 当前余币：${escHtml(u.credits)}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <input id="um-from" type="date" value="${escHtml(rng.fromDate || '')}" style="height:28px;padding:0 8px;border-radius:7px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);font-size:12px" />
+                      <span style="font-size:12px;opacity:.6">至</span>
+                      <input id="um-to" type="date" value="${escHtml(rng.toDate || '')}" style="height:28px;padding:0 8px;border-radius:7px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);font-size:12px" />
+                      <button id="um-apply" type="button" style="height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--accent-pink,#ff2f92);background:transparent;color:var(--accent-pink,#ff2f92);font-size:12px;cursor:pointer">筛选</button>
+                      <button id="um-all" type="button" style="height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);font-size:12px;cursor:pointer">全部时间</button>
+                      <button id="um-export" type="button" style="height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);font-size:12px;cursor:pointer">导出明细CSV</button>
+                      <button id="um-close" type="button" style="height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text-primary);font-size:13px;cursor:pointer">✕</button>
+                    </div>
+                  </div>
+                  <div style="padding:14px 18px;overflow:auto;display:flex;flex-direction:column;gap:14px;">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
+                      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-secondary);border:1px solid var(--border)"><div style="font-size:11.5px;opacity:.7">期间净消耗</div><div style="font-size:18px;font-weight:700;color:var(--accent-pink,#ff2f92)">${s.netCredits ?? 0} 币</div></div>
+                      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-secondary);border:1px solid var(--border)"><div style="font-size:11.5px;opacity:.7">总生成次数</div><div style="font-size:18px;font-weight:700">${s.totalCount ?? 0}</div></div>
+                      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-secondary);border:1px solid var(--border)"><div style="font-size:11.5px;opacity:.7">生图 / 视频</div><div style="font-size:18px;font-weight:700">${s.imageCount ?? 0} / ${s.videoCount ?? 0}</div></div>
+                      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-secondary);border:1px solid var(--border)"><div style="font-size:11.5px;opacity:.7">成功 / 失败</div><div style="font-size:18px;font-weight:700">${s.doneCount ?? 0} / ${s.failCount ?? 0}</div></div>
+                    </div>
+                    <div>
+                      <div style="font-size:12.5px;font-weight:600;margin-bottom:6px">按模型消耗拆分</div>
+                      <table style="width:100%;border-collapse:collapse;font-size:12px">
+                        <thead><tr style="border-bottom:1px solid var(--border);text-align:left;opacity:.75"><th style="padding:6px 8px">模型</th><th style="padding:6px 8px">类型</th><th style="padding:6px 8px">总次</th><th style="padding:6px 8px">成功/失败</th><th style="padding:6px 8px">净消耗</th></tr></thead>
+                        <tbody>${modelsHtml}</tbody>
+                      </table>
+                    </div>
+                    <div>
+                      <div style="display:flex;gap:8px;margin-bottom:8px">
+                        <button id="um-tab-gens" type="button" style="height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--accent-pink,#ff2f92);background:color-mix(in srgb,var(--accent-pink,#ff2f92) 14%,transparent);color:var(--accent-pink,#ff2f92);font-size:12px;font-weight:600;cursor:pointer">使用记录（${(d.generations || []).length}）</button>
+                        <button id="um-tab-logs" type="button" style="height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);font-size:12px;cursor:pointer">积分流水（${(d.creditLogs || []).length}）</button>
+                      </div>
+                      <div id="um-panel-gens" style="overflow-x:auto">
+                        <table style="width:100%;border-collapse:collapse;font-size:12px">
+                          <thead><tr style="border-bottom:1px solid var(--border);text-align:left;opacity:.75"><th style="padding:6px 8px">时间</th><th style="padding:6px 8px">类型</th><th style="padding:6px 8px">模型</th><th style="padding:6px 8px">状态</th><th style="padding:6px 8px">消耗</th><th style="padding:6px 8px">提示词摘要</th></tr></thead>
+                          <tbody>${gensHtml}</tbody>
+                        </table>
+                      </div>
+                      <div id="um-panel-logs" style="display:none;overflow-x:auto">
+                        <table style="width:100%;border-collapse:collapse;font-size:12px">
+                          <thead><tr style="border-bottom:1px solid var(--border);text-align:left;opacity:.75"><th style="padding:6px 8px">时间</th><th style="padding:6px 8px">类型</th><th style="padding:6px 8px">变动</th><th style="padding:6px 8px">结余</th><th style="padding:6px 8px">备注/元数据</th></tr></thead>
+                          <tbody>${logsHtml}</tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+              document.body.appendChild(wrap);
+              wrap.addEventListener('mousedown', (ev) => { if (ev.target === wrap) wrap.remove(); });
+              wrap.querySelector('#um-close')?.addEventListener('click', () => wrap.remove());
+              wrap.querySelector('#um-apply')?.addEventListener('click', () => {
+                const nf = (wrap.querySelector('#um-from') as HTMLInputElement | null)?.value || '';
+                const nt = (wrap.querySelector('#um-to') as HTMLInputElement | null)?.value || '';
+                void openModal(nf, nt);
+              });
+              wrap.querySelector('#um-all')?.addEventListener('click', () => void openModal('all', ''));
+              wrap.querySelector('#um-tab-gens')?.addEventListener('click', () => {
+                (wrap.querySelector('#um-panel-gens') as HTMLElement).style.display = 'block';
+                (wrap.querySelector('#um-panel-logs') as HTMLElement).style.display = 'none';
+              });
+              wrap.querySelector('#um-tab-logs')?.addEventListener('click', () => {
+                (wrap.querySelector('#um-panel-gens') as HTMLElement).style.display = 'none';
+                (wrap.querySelector('#um-panel-logs') as HTMLElement).style.display = 'block';
+              });
+              wrap.querySelector('#um-export')?.addEventListener('click', () => {
+                const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const lines = [
+                  ['时间', '类型', '模型', '状态', '消耗(币)', '提示词摘要'].map(esc).join(','),
+                  ...(d.generations || []).map((g: any) =>
+                    [fmtTime(g.createdAt), g.type === 'video' ? '视频' : '生图', g.model, g.status, g.status === 'failed' ? 0 : g.costCredits, g.prompt].map(esc).join(','),
+                  ),
+                ];
+                const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `sanhe-user-${u.email || id}-${rng.fromDate || 'all'}.csv`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+              });
+            };
+            await openModal(fromV, toV);
+            return;
+          }
           /* 批量改额度：勾选若干用户 → 填增量 → 逐个调接口。
              同样不再要密码；逐条 try/catch，一个失败不影响其余，最后汇总数量。 */
           case 'batch-grant': {
