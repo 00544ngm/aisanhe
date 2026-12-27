@@ -20,6 +20,7 @@ import { PARAM_ICON_RATIO, PARAM_ICON_RES, Section } from './Panels';
 import { Dropdown } from './Dropdown';
 import { TiltRefDock } from '@/components/ui/TiltRefDock';
 import { PlanEditorModal } from './PlanEditorModal';
+import { SubjectCircleModal, type SubjectCircleResult } from './SubjectCircleModal';
 import { KeepRefsPill, useKeepRefs } from './useKeepRefs';
 import { PlanHistorySection } from './PlanHistorySection';
 import {
@@ -36,15 +37,22 @@ import {
   SINGLE_MOCK_ANALYZE_SYSTEM_PROMPT,
   TWO_STEP_REWRITE_SYSTEM_PROMPT,
   BLIND_ORIGINAL_REWRITE_SYSTEM_PROMPT,
+  SUBJECT_FINGERPRINT_SYSTEM_PROMPT,
+  LOCKED_MOCK_ANALYZE_SYSTEM_PROMPT,
+  LOCKED_ANTI_INFRINGE_REWRITE_SYSTEM_PROMPT,
   buildImitationInstruction,
   buildOriginalRecomposeInstruction,
   buildSingleMockAnalyzeInstruction,
   buildTwoStepRewriteInstruction,
   buildBlindOriginalRewriteInstruction,
+  buildSubjectFingerprintInstruction,
+  buildLockedMockAnalyzeInstruction,
+  buildLockedAntiInfringeRewriteInstruction,
   buildProductSwapPrompt,
   buildImitationPlanName,
   buildMarketDirective,
   extractThemeTag,
+  extractThemeAndLogos,
   type ImitationMode,
   type TargetMarket,
 } from './imitatePrompt';
@@ -283,6 +291,21 @@ export function ImitatePanel({
   const [visionModel, setVisionModel] = React.useState(DEFAULT_VISION_MODEL);
   /* 构思速度：默认 false（原版深度构思，质量不变）；用户可手动切到「极速构思」对比体验 */
   const [fastPlan, setFastPlan] = React.useState(false);
+  /* 「锁体防侵权」专用状态（不影响其他模式） */
+  const [circleModalOpen, setCircleModalOpen] = React.useState(false);
+  const [subjectCircle, setSubjectCircle] = React.useState<SubjectCircleResult | null>(null);
+  const [stripAllLogos, setStripAllLogos] = React.useState(true);
+  const subjectFingerprintRef = React.useRef<string>('');
+  const prevMainRef = React.useRef<string>('');
+
+  React.useEffect(() => {
+    const cur = mainRefs[0] || '';
+    if (prevMainRef.current && prevMainRef.current !== cur) {
+      setSubjectCircle(null);
+      subjectFingerprintRef.current = '';
+    }
+    prevMainRef.current = cur;
+  }, [mainRefs]);
 
   /* ---- 方案与历史存档 ---- */
   const [plans, setPlans] = React.useState<SuitePlanItem[]>([]);
@@ -411,7 +434,8 @@ export function ImitatePanel({
       market: targetMarket,
     };
     const isBlindOriginal = imitateMode === 'blind_original';
-    const isTwoStep = imitateMode === 'two_step' || imitateMode === 'recompose_swap' || isBlindOriginal;
+    const isLockedAntiInfringe = imitateMode === 'locked_anti_infringe';
+    const isTwoStep = imitateMode === 'two_step' || imitateMode === 'recompose_swap' || isBlindOriginal || isLockedAntiInfringe;
     const baseInstruction =
       imitateMode === 'recompose'
         ? buildOriginalRecomposeInstruction(instructionInput)
@@ -422,6 +446,14 @@ export function ImitatePanel({
     setMessage('正在压缩识别图片…');
     const productForVision = await Promise.all(productImages.map((u) => shrinkForReverse(u)));
     const mockForVision = await Promise.all(mockRefs.map((m) => shrinkForReverse(m.url)));
+    const croppedForVision =
+      isLockedAntiInfringe && subjectCircle?.croppedDataUrl
+        ? await shrinkForReverse(subjectCircle.croppedDataUrl)
+        : '';
+    const lockedVisionProd =
+      isLockedAntiInfringe && croppedForVision
+        ? [croppedForVision, ...productForVision.slice(1)]
+        : productForVision;
 
     const callReverse = async (
       images: string[],
@@ -464,6 +496,38 @@ export function ImitatePanel({
       return { imgs, labels };
     };
 
+    // 「锁体防侵权」专用预处理：先提取一次全套共享的【商品不可变结构指纹】（不影响其他模式）
+    let lockedFingerprint = '';
+    if (isLockedAntiInfringe) {
+      setPlanProgress((p) => (p ? { ...p, stage: '正在锁定我方商品结构指纹（全套共享）…' } : null));
+      try {
+        const fpImgs = subjectCircle?.markedDataUrl
+          ? [subjectCircle.markedDataUrl, ...productForVision.slice(1)]
+          : productForVision;
+        const fpLabels = fpImgs.map((_, idx) =>
+          idx === 0
+            ? subjectCircle?.markedDataUrl
+              ? '【图 1：带玫红圈定标记的我方商品主图（仅分析圈定区域内的商品本体）】'
+              : '【图 1：我方商品主图】'
+            : `【图 ${idx + 1}：我方商品辅助角度参考图】`,
+        );
+        lockedFingerprint = await callReverse(
+          fpImgs,
+          buildSubjectFingerprintInstruction({
+            hasMark: Boolean(subjectCircle?.markedDataUrl),
+            stripAllLogos,
+            productInfo,
+            brandName,
+          }),
+          SUBJECT_FINGERPRINT_SYSTEM_PROMPT,
+          fpLabels,
+        );
+        subjectFingerprintRef.current = lockedFingerprint;
+      } catch {
+        lockedFingerprint = '';
+      }
+    }
+
     const queue = [...seeds];
     const result: Array<{ plan: SuitePlanItem; mockIndex: number }> = [];
     const worker = async () => {
@@ -475,7 +539,48 @@ export function ImitatePanel({
           const { imgs, labels } = buildLabeledImages(mockImg);
           let finalDraft = '';
           let themeTag = '';
-          if (isTwoStep) {
+          if (isLockedAntiInfringe) {
+            setPlanProgress((p) => (p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：拆解主题并清查竞品 Logo/商标…` } : null));
+            const step1Raw = await callReverse(
+              [mockImg],
+              buildLockedMockAnalyzeInstruction(ratio),
+              LOCKED_MOCK_ANALYZE_SYSTEM_PROMPT,
+              ['【本次唯一要拆解与清查侵权 Logo 的竞品设计图】'],
+            );
+            const parsed = extractThemeAndLogos(step1Raw);
+            themeTag = parsed.theme;
+            const step1Body = parsed.body || step1Raw;
+            if (step1Body) {
+              const logoHint = parsed.logos.length ? `（已屏蔽 ${parsed.logos.length} 项竞品标）` : '';
+              setPlanProgress((p) =>
+                p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：按「${themeTag || '原主题'}」锁体防侵权重构中${logoHint}…` } : null,
+              );
+              const lockedLabels = lockedVisionProd.map((_, idx) =>
+                idx === 0
+                  ? '【图 1：已锁定聚焦的我方商品本体主图（必须严格保持外形、零件数与材质比例不变）】'
+                  : `【图 ${idx + 1}：我方商品多角度辅助参考图】`,
+              );
+              const lockedInstruction = buildLockedAntiInfringeRewriteInstruction({
+                ...instructionInput,
+                productCount: lockedVisionProd.length,
+                hasMock: false,
+                draftPrompt: step1Body,
+                themeTag,
+                subjectFingerprint: lockedFingerprint,
+                detectedLogos: parsed.logos,
+                stripAllLogos,
+              });
+              const rewritten = await callReverse(
+                lockedVisionProd,
+                lockedInstruction,
+                LOCKED_ANTI_INFRINGE_REWRITE_SYSTEM_PROMPT,
+                lockedLabels,
+              );
+              const cleaned2 = extractThemeAndLogos(rewritten || step1Body);
+              finalDraft = cleaned2.body || rewritten || step1Body;
+              if (!themeTag && cleaned2.theme) themeTag = cleaned2.theme;
+            }
+          } else if (isTwoStep) {
             setPlanProgress((p) => (p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：单图拆解竞品主题…` } : null));
             // 第一步：只传 1 张竞品图（零干扰），100% 锁死该竞品图的主题与功能骨架，彻底根治跨图串主题
             const step1Raw = await callReverse(
@@ -596,6 +701,47 @@ export function ImitatePanel({
         if (!res.ok) throw new Error(data?.error || `重拆失败（HTTP ${res.status}）`);
         return String(data?.prompt || '').trim();
       };
+      let rewritten = '';
+      let parsedTheme = '';
+      if (imitateMode === 'locked_anti_infringe') {
+        const step1Raw = await callOne(
+          [mockVision],
+          buildLockedMockAnalyzeInstruction(target.ratio || ratio),
+          LOCKED_MOCK_ANALYZE_SYSTEM_PROMPT,
+          ['【本次唯一要拆解与清查侵权 Logo 的竞品设计图】'],
+        );
+        const parsedLocked = extractThemeAndLogos(step1Raw);
+        parsedTheme = parsedLocked.theme;
+        const step1Body = parsedLocked.body || step1Raw;
+        const croppedVision = subjectCircle?.croppedDataUrl ? await shrinkForReverse(subjectCircle.croppedDataUrl) : '';
+        const lockedProd = croppedVision ? [croppedVision, ...prodVision.slice(1)] : prodVision;
+        const lockedLabels = lockedProd.map((_, idx) =>
+          idx === 0
+            ? '【图 1：已锁定聚焦的我方商品本体主图（必须严格保持外形、零件数与材质比例不变）】'
+            : `【图 ${idx + 1}：我方商品多角度辅助参考图】`,
+        );
+        const lockedInstruction = buildLockedAntiInfringeRewriteInstruction({
+          productInfo,
+          brandName,
+          extra,
+          productCount: lockedProd.length,
+          hasMock: false,
+          ratio: target.ratio || ratio,
+          market: targetMarket,
+          draftPrompt: step1Body,
+          themeTag: parsedLocked.theme,
+          subjectFingerprint: subjectFingerprintRef.current,
+          detectedLogos: parsedLocked.logos,
+          stripAllLogos,
+        });
+        rewritten = await callOne(lockedProd, lockedInstruction, LOCKED_ANTI_INFRINGE_REWRITE_SYSTEM_PROMPT, lockedLabels);
+        const cleanedLocked = extractThemeAndLogos(rewritten || step1Body);
+        const finalPrompt = cleanedLocked.body || rewritten || step1Body;
+        const finalTheme = parsedTheme || cleanedLocked.theme || target.themeTag;
+        patchPlan(planId, { prompt: finalPrompt, themeTag: finalTheme, status: 'done', error: '' });
+        notify(`已重拆完成（主题：${finalTheme || '已更新'}）`);
+        return;
+      }
       const step1Raw = await callOne(
         [mockVision],
         buildSingleMockAnalyzeInstruction(target.ratio || ratio),
@@ -609,7 +755,6 @@ export function ImitatePanel({
           ? '【图 1：我方商品主图（仅用于提取我方产品本体的外形、颜色、材质与细节）】'
           : `【图 ${idx + 1}：我方商品辅助参考图（仅用于补充我方产品多角度/配件细节，严禁把此图里的场景、人物、图表或文字带入本次主题！）】`,
       );
-      let rewritten = '';
       if (imitateMode === 'blind_original') {
         const blindInstruction = buildBlindOriginalRewriteInstruction({
           productInfo,
@@ -659,11 +804,13 @@ export function ImitatePanel({
       ? '精准复刻'
       : m === 'blind_original'
         ? '原创重构'
-        : m === 'two_step'
-          ? '两步重构'
-          : m === 'recompose_swap'
-            ? '先构图后换品'
-            : '防侵权重构';
+        : m === 'locked_anti_infringe'
+          ? '锁体防侵权'
+          : m === 'two_step'
+            ? '两步重构'
+            : m === 'recompose_swap'
+              ? '先构图后换品'
+              : '防侵权重构';
 
   /** 第二步：按审核后的方案并发出图（支持单条手动指定商品图 & needProduct 开关） */
   const runPlan = async (plan: SuitePlanItem, prePendingId?: string) => {
@@ -676,11 +823,15 @@ export function ImitatePanel({
     const antiInfringeExtra = [
       extra.trim(),
       marketGuard,
-      isAntiInfringe
-        ? imitateMode === 'recompose_swap'
-          ? '严格原创构图，严禁出现任何第三方商标、Logo 或水印'
-          : '参考图仅用于提取核心产品本体的外形、颜色与材质，严禁照搬白底参考图的拼贴构图或无关配件；严格原创构图，严禁出现任何第三方商标、Logo 或水印'
-        : '',
+      imitateMode === 'locked_anti_infringe'
+        ? stripAllLogos
+          ? '严格锁死图 1 商品本体的几何轮廓、零件数量、颜色与材质比例零形变；商品表面及整张画面 100% 白牌无标，严禁出现任何品牌文字、Logo 图形、®/™/©、水印或竞品标识'
+          : '严格锁死图 1 商品本体的几何轮廓、零件数量、颜色与材质比例零形变；彻底屏蔽一切竞品品牌文字、Logo 图形、®/™/© 或水印，仅保留我方主图原有标识'
+        : isAntiInfringe
+          ? imitateMode === 'recompose_swap'
+            ? '严格原创构图，严禁出现任何第三方商标、Logo 或水印'
+            : '参考图仅用于提取核心产品本体的外形、颜色与材质，严禁照搬白底参考图的拼贴构图或无关配件；严格原创构图，严禁出现任何第三方商标、Logo 或水印'
+          : '',
     ]
       .filter(Boolean)
       .join('；');
@@ -688,7 +839,7 @@ export function ImitatePanel({
       productInfo,
       extra: antiInfringeExtra,
       planPrompt: body,
-      brandName,
+      brandName: imitateMode === 'locked_anti_infringe' && stripAllLogos ? '' : brandName,
     });
     const fallbackGoods =
       usingSavedPlan && savedProductImgs.length
@@ -696,9 +847,13 @@ export function ImitatePanel({
         : mainRefs.length
           ? mainRefs
           : savedProductImgs.slice(0, 4);
-    const goodsRefs = plan.needProduct
+    const baseGoodsRefs = plan.needProduct
       ? (plan.selectedGoods.length ? plan.selectedGoods : fallbackGoods)
       : (plan.referenceImage ? [plan.referenceImage] : fallbackGoods);
+    const goodsRefs =
+      imitateMode === 'locked_anti_infringe' && plan.needProduct && subjectCircle?.croppedDataUrl && !plan.selectedGoods.length
+        ? Array.from(new Set([subjectCircle.croppedDataUrl, ...baseGoodsRefs]))
+        : baseGoodsRefs;
 
     setGeneratingIds((prev) => (prev.includes(plan.id) ? prev : [...prev, plan.id]));
     setSubmittedIds((prev) => (prev.includes(plan.id) ? prev : [...prev, plan.id]));
@@ -886,10 +1041,11 @@ export function ImitatePanel({
       <Section title="创作模式">
         <div className="ec-bgseg ec-bgseg--grid2">
           {([
-            { key: 'blind_original', label: '原创重构', sub: '构图大改 · 强防侵权', locked: false },
-            { key: 'exact', label: '精准复刻', sub: '1:1 构图', locked: true },
-            { key: 'two_step', label: '两步重构', sub: '保留版式 · 换品换景', locked: false },
-            { key: 'recompose_swap', label: '先构图后换品', sub: '原创底图 · 2 次出图', locked: true },
+            { key: 'blind_original', label: '原创重构', sub: '构图大改 · 强防侵权', locked: false, span2: false },
+            { key: 'exact', label: '精准复刻', sub: '1:1 构图', locked: true, span2: false },
+            { key: 'two_step', label: '两步重构', sub: '保留版式 · 换品换景', locked: false, span2: false },
+            { key: 'recompose_swap', label: '先构图后换品', sub: '原创底图 · 2 次出图', locked: true, span2: false },
+            { key: 'locked_anti_infringe', label: '锁体防侵权', sub: '主图圈主体防变形 · 自动去竞品 Logo', locked: false, span2: true },
           ] as const).map((item) => (
             <button
               key={item.key}
@@ -898,6 +1054,7 @@ export function ImitatePanel({
               data-on={!item.locked && imitateMode === item.key}
               data-locked={item.locked ? '1' : undefined}
               title={item.locked ? '该模式暂未开放' : item.sub}
+              style={item.span2 ? { gridColumn: '1 / -1' } : undefined}
               onClick={() => {
                 if (item.locked) return;
                 setImitateMode(item.key);
@@ -917,15 +1074,17 @@ export function ImitatePanel({
           ))}
         </div>
         <div className="ec-upload-subhint">
-          {imitateMode === 'blind_original'
-            ? '原创重构（强防侵权）：第 1 步仅提取主题与卖点，第 2 步不看竞品原图、完全围绕我方商品重画全新构图与版式，绝不串题且视觉差异最大'
-            : imitateMode === 'recompose'
-              ? '单步反推重构：保留每张图的功能类型，全面重构构图、场景、人物与版式，1 次出图'
-              : imitateMode === 'two_step'
-                ? '两步重构（保留版式）：先反推竞品骨架，再按原版式大框架换品换景，适合想保留高转化排版的图'
-                : imitateMode === 'recompose_swap'
-                  ? '先构图后换品：第 1 步纯文生全新原创底图摆脱主图惯性，第 2 步把我方商品 100% 换进底图（每条耗 2 次生图）'
-                  : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
+          {imitateMode === 'locked_anti_infringe'
+            ? '锁体防侵权（新增独立模式）：先在第 1 张主图圈定商品本体提取结构指纹与纯净特写，全套图自动锁定主体防变形，并自动清查屏蔽竞品 Logo/商标'
+            : imitateMode === 'blind_original'
+              ? '原创重构（强防侵权）：第 1 步仅提取主题与卖点，第 2 步不看竞品原图、完全围绕我方商品重画全新构图与版式，绝不串题且视觉差异最大'
+              : imitateMode === 'recompose'
+                ? '单步反推重构：保留每张图的功能类型，全面重构构图、场景、人物与版式，1 次出图'
+                : imitateMode === 'two_step'
+                  ? '两步重构（保留版式）：先反推竞品骨架，再按原版式大框架换品换景，适合想保留高转化排版的图'
+                  : imitateMode === 'recompose_swap'
+                    ? '先构图后换品：第 1 步纯文生全新原创底图摆脱主图惯性，第 2 步把我方商品 100% 换进底图（每条耗 2 次生图）'
+                    : '1:1 复刻竞品构图与版式，仅将画面主体替换为你上传的商品'}
         </div>
       </Section>
 
@@ -970,6 +1129,98 @@ export function ImitatePanel({
         onRemove={(i) => setMainRefs((prev) => prev.filter((_, k) => k !== i))}
         onClear={() => setMainRefs([])}
       />
+
+      {imitateMode === 'locked_anti_infringe' ? (
+        <section
+          className="generate-control-section"
+          style={{
+            padding: '10px 12px',
+            borderRadius: 10,
+            border: '1px solid color-mix(in srgb, var(--accent-pink, #ff2f92) 38%, var(--border))',
+            background: 'color-mix(in srgb, var(--accent-pink, #ff2f92) 6%, var(--bg-secondary))',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+              锁体防侵权设置
+            </span>
+            {subjectCircle ? (
+              <span style={{ fontSize: 11, color: 'var(--accent-pink, #ff2f92)', fontWeight: 600 }}>
+                已圈定主体 ✓
+              </span>
+            ) : (
+              <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>推荐圈定主体</span>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {subjectCircle?.croppedDataUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={subjectCircle.croppedDataUrl}
+                alt="已提取纯净主体特写"
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 8,
+                  objectFit: 'contain',
+                  background: '#fff',
+                  border: '1.5px solid var(--accent-pink, #ff2f92)',
+                  flexShrink: 0,
+                }}
+              />
+            ) : null}
+            <button
+              type="button"
+              className="ec-ghost"
+              disabled={!mainRefs.length}
+              onClick={() => setCircleModalOpen(true)}
+              style={{
+                flex: 1,
+                height: 32,
+                fontSize: 12,
+                fontWeight: 600,
+                borderColor: mainRefs.length ? 'color-mix(in srgb, var(--accent-pink, #ff2f92) 60%, var(--border))' : undefined,
+                color: mainRefs.length ? 'var(--accent-pink, #ff2f92)' : undefined,
+                opacity: mainRefs.length ? 1 : 0.5,
+              }}
+            >
+              {!mainRefs.length
+                ? '请先上传商品主参考图'
+                : subjectCircle
+                  ? '重新圈定商品主体'
+                  : '第一步：圈定商品主体（全套锁死）'}
+            </button>
+            {subjectCircle ? (
+              <button
+                type="button"
+                className="ec-ghost"
+                onClick={() => {
+                  setSubjectCircle(null);
+                  subjectFingerprintRef.current = '';
+                }}
+                style={{ height: 32, padding: '0 8px', fontSize: 11.5 }}
+                title="清除当前主体圈定"
+              >
+                清除
+              </button>
+            ) : null}
+          </div>
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 7, fontSize: 11.5, color: 'var(--text-secondary)', cursor: 'pointer', lineHeight: 1.45 }}>
+            <input
+              type="checkbox"
+              checked={stripAllLogos}
+              onChange={(e) => setStripAllLogos(e.target.checked)}
+              style={{ marginTop: 2, accentColor: 'var(--accent-pink, #ff2f92)', cursor: 'pointer' }}
+            />
+            <span>
+              <strong style={{ color: 'var(--text-primary)', fontWeight: 500 }}>白牌强去标（严禁出现任何 Logo/商标/®™）</strong>
+              <br />
+              如商品自带自家 Logo 可取消勾选，仍会自动清查并屏蔽竞品 Logo
+            </span>
+          </label>
+        </section>
+      ) : null}
 
       <UploadZone
         title="商品辅助参考图"
@@ -1168,11 +1419,13 @@ export function ImitatePanel({
             ? '编辑方案 · 精准复刻套图'
             : imitateMode === 'blind_original'
               ? '编辑方案 · 原创重构（构图大改 · 强防侵权）'
-              : imitateMode === 'two_step'
-                ? '编辑方案 · 两步重构（保留版式）'
-                : imitateMode === 'recompose_swap'
-                  ? '编辑方案 · 先构图后换品（2 步出图）'
-                  : '编辑方案 · 防侵权原创重构'
+              : imitateMode === 'locked_anti_infringe'
+                ? '编辑方案 · 锁体防侵权（锁主体 · 自动去竞品 Logo）'
+                : imitateMode === 'two_step'
+                  ? '编辑方案 · 两步重构（保留版式）'
+                  : imitateMode === 'recompose_swap'
+                    ? '编辑方案 · 先构图后换品（2 步出图）'
+                    : '编辑方案 · 防侵权原创重构'
         }
         productImages={modalProductImages}
         plans={plans}
@@ -1190,6 +1443,18 @@ export function ImitatePanel({
         onConfirm={runAll}
         onConfirmSelected={(ids) => void runSelected(ids)}
         onRunSingle={runSingleFromModal}
+      />
+
+      <SubjectCircleModal
+        open={circleModalOpen}
+        imageSrc={mainRefs[0] || ''}
+        onClose={() => setCircleModalOpen(false)}
+        onConfirm={(res) => {
+          setSubjectCircle(res);
+          subjectFingerprintRef.current = '';
+          setCircleModalOpen(false);
+          notify(`已圈定商品主体（覆盖 ${res.coveragePct}%），整套图将自动锁定该主体`);
+        }}
       />
     </>
   );

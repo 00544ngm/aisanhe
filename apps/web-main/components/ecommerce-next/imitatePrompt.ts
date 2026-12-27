@@ -123,7 +123,7 @@ export function buildImitationInstruction(input: ImitationInstructionInput): str
   return lines.join('\n');
 }
 
-export type ImitationMode = 'recompose' | 'exact' | 'two_step' | 'recompose_swap' | 'blind_original';
+export type ImitationMode = 'recompose' | 'exact' | 'two_step' | 'recompose_swap' | 'blind_original' | 'locked_anti_infringe';
 
 /** 防侵权重构模式的系统提示词：保留竞品该屏的电商功能骨架（步骤图还是步骤图、场景图还是场景图），但彻底原创重构构图、场景、人物/动物、色系与排版 */
 export const ORIGINAL_RECOMPOSE_SYSTEM_PROMPT = [
@@ -429,6 +429,187 @@ export function buildProductSwapPrompt(input: {
   return lines.join('\n');
 }
 
+/**
+ * 「锁体防侵权（圈主体 · 去竞品Logo）」专用提示词集合（纯新增，不影响任何既有模式）
+ */
+export const SUBJECT_FINGERPRINT_SYSTEM_PROMPT = [
+  '你是高精度工业产品与电商商品视觉分析师。用户会提供我方真实商品图（若用户已圈定主体，图 1 中半透明玫红色涂抹/框选区域即为唯一指定的商品本体）。',
+  '',
+  '你的唯一任务：提取一份精准、紧凑、可直接约束生图模型的【商品不可变结构指纹】（约 120~220 字中文），确保后续整套图里每一张生成的商品外形都与本图高度一致、不发生形变或漏件。',
+  '',
+  '【必须包含的 5 项硬核特征】',
+  '1. 几何轮廓与结构：整体外形、折角/弧度、厚度、开孔/凹槽/卡扣/手柄等关键结构特征；',
+  '2. 组成件数与配件：精确列出商品主体数量及附带配件清单（如几件支架、几颗螺丝、几个膨胀管），严禁多编或漏算；',
+  '3. 材质与表面工艺：如哑光黑喷塑金属、拉丝不锈钢、透明玻璃、食品级硅胶等；',
+  '4. 颜色分布：主色与局部点缀色（如红色防滑手柄、黑色主体）；',
+  '5. 表面标识状态：明确说明商品表面是「纯白牌无任何文字/Logo」还是带有我方自有标识。',
+  '',
+  '【严禁】不要描写背景、不要提及红框/玫红色涂抹标记本身，只输出客观精准的商品结构指纹正文。',
+].join('\n');
+
+export function buildSubjectFingerprintInstruction(input: {
+  hasMark: boolean;
+  stripAllLogos: boolean;
+  productInfo?: string;
+  brandName?: string;
+}): string {
+  const lines: string[] = [];
+  if (input.hasMark) {
+    lines.push('图 1 中用半透明玫红色涂抹/框选标出的区域，即为本次整套图唯一锁定的【我方商品本体】（背景与未涂抹区域全部忽略，且输出描述中不要提及红色标记本身）。');
+  } else {
+    lines.push('请分析图中【我方商品本体】的精确外观与结构（忽略纯白或杂乱背景）。');
+  }
+  if (input.stripAllLogos) {
+    lines.push('【白牌去标要求】本品按无标白牌输出，商品表面严禁出现任何品牌文字、Logo 图形、®/™ 标。');
+  } else if (input.brandName?.trim()) {
+    lines.push(`【我方自有品牌】${input.brandName.trim()}（仅保留我方商品原有标识，严禁混入任何竞品标）。`);
+  }
+  const info = cleanProductInfo(input.productInfo);
+  if (info) lines.push(`【商品基础信息参考】${info}`);
+  lines.push('请输出简洁、精准、可直接用于强约束生图的【商品不可变结构指纹】。');
+  return lines.join('\n');
+}
+
+export const LOCKED_MOCK_ANALYZE_SYSTEM_PROMPT = [
+  '你是资深跨境电商视觉拆解师兼知识产权防侵权审核员。用户只给你【1 张要分析的竞品电商设计图】。',
+  '',
+  '你的任务：',
+  '1. 100% 忠实拆解眼前这一张图的功能图型、场景主题、卖点逻辑与文案结构；',
+  '2. 专门清查画面中所有可能构成商标/版权侵权的元素（竞品品牌名、Logo 图形、包装标、®/™/© 标识、水印、店铺角标、专利徽章等），并在第二行明确列出以便后续彻底屏蔽！',
+  '',
+  '【硬性输出格式】',
+  '1. 第一行必须单独输出本图的功能图型与场景主题标签：',
+  '   【图型主题】<4~14字精炼标签>',
+  '2. 第二行必须单独输出检测到的竞品侵权标识清单（没有则写「无」）：',
+  '   【竞品侵权清查】<逗号分隔列出检测到的竞品品牌名、Logo、®/™/©、水印或特殊徽章；若无则写：无>',
+  '3. 第三行起按 1~7 项拆解画面真实存在的功能与卖点（正文描述中**不要**把竞品品牌名写进推荐文案里，用「本产品」替代）：',
+  '   1. 构图与空间布局',
+  '   2. 人物/动物及姿态（仅当画面真有人物或宠物）',
+  '   3. 视角及产品地位',
+  '   4. 光线氛围',
+  '   5. 元素互动关系',
+  '   6. 其他特殊效果',
+  '   7. 文案内容及布局（仅当画面有文字；已去除竞品品牌词）',
+  '只输出上述正文，不要前言、不要代码块包裹。',
+].join('\n');
+
+export function buildLockedMockAnalyzeInstruction(ratio?: string): string {
+  const r = (ratio || '1:1').trim() || '1:1';
+  return [
+    '请仅针对眼前这 1 张竞品设计图进行精准拆解与侵权 Logo 清查。',
+    '第 1 行输出「【图型主题】...」，第 2 行输出「【竞品侵权清查】...」，随后按 1~7 项拆解功能与卖点。',
+    `目标画面比例参考：${r}。`,
+  ].join('\n');
+}
+
+export function extractThemeAndLogos(raw: string): { theme: string; logos: string[]; body: string } {
+  const text = String(raw || '').trim();
+  if (!text) return { theme: '', logos: [], body: '' };
+  const lines = text.split(/\r?\n/);
+  let theme = '';
+  let logos: string[] = [];
+  const kept: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
+    if (!theme && i <= 3) {
+      const m = /^(?:\*\*)?【(?:图型主题|主题标签|场景主题)】(?:\*\*)?\s*[:：]?\s*(.+)$/.exec(line);
+      if (m) {
+        theme = m[1].replace(/\*\*/g, '').trim().slice(0, 28);
+        continue;
+      }
+    }
+    if (!logos.length && i <= 4) {
+      const lm = /^(?:\*\*)?【(?:竞品侵权清查|竞品Logo|侵权元素)】(?:\*\*)?\s*[:：]?\s*(.+)$/.exec(line);
+      if (lm) {
+        const val = lm[1].replace(/\*\*/g, '').trim();
+        if (val && !/^(无|没有|未检测到|none|n\/a)$/i.test(val)) {
+          logos = val
+            .split(/[、,，;；/|]+/)
+            .map((s) => s.trim())
+            .filter((s) => s && !/^(无|没有|none)$/i.test(s))
+            .slice(0, 12);
+        }
+        continue;
+      }
+    }
+    kept.push(lines[i]);
+  }
+  return { theme, logos, body: kept.join('\n').trim() };
+}
+
+export const LOCKED_ANTI_INFRINGE_REWRITE_SYSTEM_PROMPT = [
+  '你是资深跨境电商防侵权视觉总监兼工业级产品保真专家。',
+  '本次任务同时满足三大最高标准：① 100% 锁死我方商品本体零形变；② 100% 清零所有竞品 Logo/商标/水印；③ 原创高转化构图与版式。',
+  '',
+  '【三大最高红线（违反任一条即失败）】',
+  '1. 主体结构 100% 锁死（防形变）：',
+  '   - 严格以【我方真实商品图】和【已锁定的商品不可变结构指纹】为唯一几何标准；',
+  '   - 商品的外形轮廓、折角/孔位、零件数量、颜色分布、材质纹理与比例必须 100% 忠实还原，严禁擅自改造型、严禁增删零件、严禁把参考图里的杂物或红线带入画面；',
+  '   - 优先选用最利于忠实呈现商品原貌的清晰稳定视角（避免为了炫技强行大角度扭曲商品结构导致形变）。',
+  '2. 品牌与 Logo 100% 防侵权（零商标泄露）：',
+  '   - 彻底屏蔽【已检测到的竞品侵权元素】中的所有品牌名、Logo 图形、®/™/©、包装标、水印与角标，画面与文案中绝不出现任何竞品相关字样或相似徽章；',
+  '   - 若开启「白牌强去标」，商品本体表面及整张画面严禁出现任何品牌 Logo、商标文字或伪造英文品牌名。',
+  '3. 同主题原创构图（不跑题、不撞版）：',
+  '   - 严格保留【已锁定的功能主题】（配件清单仍是配件清单、尺寸图仍是尺寸图、步骤图仍是步骤图、场景图仍是场景图）；',
+  '   - 重新设计原创的空间布局、背景道具、光线色温、色系与全新原创卖点文案，避免与竞品版面雷同。',
+  '',
+  '【硬性输出要求】',
+  '1. 按「1. 构图与空间布局」「2. 人物/动物及姿态」「3. 视角及产品地位」「4. 光线氛围」「5. 元素互动关系」「6. 其他特殊效果」「7. 文案内容及布局」顺序输出（不适用的段落跳过），直接描写全新画面。',
+  '2. 结尾必须原样输出两行：',
+  '   画面宽高比例{比例}。',
+  '   ' + IMITATION_TAIL_PRODUCT,
+  '3. 只输出最终生图提示词文本，不要解释过程、不要代码块包裹。',
+].join('\n');
+
+export function buildLockedAntiInfringeRewriteInstruction(
+  input: ImitationInstructionInput & {
+    draftPrompt: string;
+    themeTag?: string;
+    subjectFingerprint?: string;
+    detectedLogos?: string[];
+    stripAllLogos?: boolean;
+  },
+): string {
+  const ratio = (input.ratio || '1:1').trim() || '1:1';
+  const lines: string[] = [];
+
+  lines.push('【图片身份说明】');
+  lines.push(
+    `本次共提供 ${input.productCount} 张【我方真实商品图】（图 1 为已锁定聚焦的我方商品本体特写/主图，其余为多角度辅助图；未传入竞品原图，彻底杜绝竞品 Logo 与构图泄露）。`,
+  );
+  if (input.subjectFingerprint?.trim()) {
+    lines.push('', '【已锁定的商品不可变结构指纹（生图描述必须严格遵守，严禁商品形变或漏件）】');
+    lines.push(input.subjectFingerprint.trim());
+  }
+  if (input.themeTag) {
+    lines.push('', `【本张图已锁定的功能主题】${input.themeTag}（必须严格围绕此主题策划，绝不跑题！）`);
+  }
+  if (input.detectedLogos?.length) {
+    lines.push('', `【已清查到的竞品侵权元素（严禁以任何形式出现在画面或文案中）】${input.detectedLogos.join('、')}`);
+  }
+  if (input.stripAllLogos) {
+    lines.push('【白牌强去标铁律】商品表面与画面任何位置严禁出现任何品牌 Logo、商标字样、®/™/© 标识或水印。');
+  }
+  lines.push('');
+  lines.push('【本屏功能与卖点参考（仅提取卖点与功能类型，全部改用全新原创构图与全新原创文案）】');
+  lines.push(input.draftPrompt.trim());
+
+  const productInfo = cleanProductInfo(input.productInfo);
+  if (productInfo) lines.push('', `【商品基础信息】${productInfo}`);
+
+  const brandName = (input.brandName || '').trim();
+  if (brandName && !input.stripAllLogos) lines.push(`【我方品牌名】${brandName}`);
+
+  const extra = (input.extra || '').trim();
+  if (extra) lines.push('', `【额外要求】${extra}`);
+
+  const marketRule = buildMarketDirective(input.market);
+  if (marketRule) lines.push('', marketRule);
+
+  lines.push('', `【画面宽高比例】${ratio}`, '', '【输出格式】只输出最终锁体防侵权生图提示词文本，不要解释过程。');
+  return lines.join('\n');
+}
+
 /** 方案默认名 */
 export function buildImitationPlanName(index: number, mockName?: string, mode: ImitationMode = 'recompose'): string {
   const n = index + 1;
@@ -437,10 +618,12 @@ export function buildImitationPlanName(index: number, mockName?: string, mode: I
       ? '精准复刻'
       : mode === 'blind_original'
         ? '原创重构'
-        : mode === 'two_step'
-          ? '两步重构'
-          : mode === 'recompose_swap'
-            ? '先构图后换品'
-            : '防侵权重构';
+        : mode === 'locked_anti_infringe'
+          ? '锁体防侵权'
+          : mode === 'two_step'
+            ? '两步重构'
+            : mode === 'recompose_swap'
+              ? '先构图后换品'
+              : '防侵权重构';
   return mockName ? `${prefix} ${n}（${mockName}）` : `${prefix} ${n}`;
 }
