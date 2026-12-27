@@ -540,12 +540,22 @@ export function ImitatePanel({
           let finalDraft = '';
           let themeTag = '';
           if (isLockedAntiInfringe) {
-            setPlanProgress((p) => (p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：拆解主题并清查竞品 Logo/商标…` } : null));
+            setPlanProgress((p) => (p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：对照主图圈定，识别本图对应商品部件并清查 Logo…` } : null));
+            const masterRefForMatch = subjectCircle?.markedDataUrl || productForVision[0];
             const step1Raw = await callReverse(
-              [mockImg],
-              buildLockedMockAnalyzeInstruction(ratio),
+              [masterRefForMatch, mockImg],
+              buildLockedMockAnalyzeInstruction({
+                ratio,
+                hasMark: Boolean(subjectCircle?.markedDataUrl),
+                subjectFingerprint: lockedFingerprint,
+              }),
               LOCKED_MOCK_ANALYZE_SYSTEM_PROMPT,
-              ['【本次唯一要拆解与清查侵权 Logo 的竞品设计图】'],
+              [
+                subjectCircle?.markedDataUrl
+                  ? '【图 1：带玫红圈定标记的我方全套商品总清单】'
+                  : '【图 1：我方全套商品总清单主图】',
+                '【图 2：本次要对号入座识别商品部件与清查侵权 Logo 的参考套图】',
+              ],
             );
             const parsed = extractThemeAndLogos(step1Raw);
             themeTag = parsed.theme;
@@ -553,25 +563,30 @@ export function ImitatePanel({
             if (step1Body) {
               const logoHint = parsed.logos.length ? `（已屏蔽 ${parsed.logos.length} 项竞品标）` : '';
               setPlanProgress((p) =>
-                p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：按「${themeTag || '原主题'}」锁体防侵权重构中${logoHint}…` } : null,
+                p ? { ...p, stage: `第 ${entry.mockIndex + 1}/${seeds.length} 张：锁死本图商品部件不变 + 重构新构图${logoHint}…` } : null,
               );
-              const lockedLabels = lockedVisionProd.map((_, idx) =>
-                idx === 0
-                  ? '【图 1：已锁定聚焦的我方商品本体主图（必须严格保持外形、零件数与材质比例不变）】'
-                  : `【图 ${idx + 1}：我方商品多角度辅助参考图】`,
-              );
+              const lockedImgs = [...lockedVisionProd, mockImg];
+              const lockedLabels = [
+                ...lockedVisionProd.map((_, idx) =>
+                  idx === 0
+                    ? '【图 1：我方圈定商品纯净特写/主图（锁死真实材质、颜色与细节）】'
+                    : `【图 ${idx + 1}：我方商品多角度辅助参考图】`,
+                ),
+                `【图 ${lockedVisionProd.length + 1}（最后一张）：本屏参考套图（仅用于锁定本图对应商品部件的真实立体结构与准确角度防形变；背景、构图、人物与文案必须全部换新防侵权！）】`,
+              ];
               const lockedInstruction = buildLockedAntiInfringeRewriteInstruction({
                 ...instructionInput,
                 productCount: lockedVisionProd.length,
-                hasMock: false,
+                hasMock: true,
                 draftPrompt: step1Body,
                 themeTag,
+                matchedParts: parsed.matchedParts,
                 subjectFingerprint: lockedFingerprint,
                 detectedLogos: parsed.logos,
                 stripAllLogos,
               });
               const rewritten = await callReverse(
-                lockedVisionProd,
+                lockedImgs,
                 lockedInstruction,
                 LOCKED_ANTI_INFRINGE_REWRITE_SYSTEM_PROMPT,
                 lockedLabels,
@@ -704,37 +719,52 @@ export function ImitatePanel({
       let rewritten = '';
       let parsedTheme = '';
       if (imitateMode === 'locked_anti_infringe') {
+        const masterRefForMatch = subjectCircle?.markedDataUrl || prodVision[0];
         const step1Raw = await callOne(
-          [mockVision],
-          buildLockedMockAnalyzeInstruction(target.ratio || ratio),
+          [masterRefForMatch, mockVision],
+          buildLockedMockAnalyzeInstruction({
+            ratio: target.ratio || ratio,
+            hasMark: Boolean(subjectCircle?.markedDataUrl),
+            subjectFingerprint: subjectFingerprintRef.current,
+          }),
           LOCKED_MOCK_ANALYZE_SYSTEM_PROMPT,
-          ['【本次唯一要拆解与清查侵权 Logo 的竞品设计图】'],
+          [
+            subjectCircle?.markedDataUrl
+              ? '【图 1：带玫红圈定标记的我方全套商品总清单】'
+              : '【图 1：我方全套商品总清单主图】',
+            '【图 2：本次要对号入座识别商品部件与清查侵权 Logo 的参考套图】',
+          ],
         );
         const parsedLocked = extractThemeAndLogos(step1Raw);
         parsedTheme = parsedLocked.theme;
         const step1Body = parsedLocked.body || step1Raw;
         const croppedVision = subjectCircle?.croppedDataUrl ? await shrinkForReverse(subjectCircle.croppedDataUrl) : '';
         const lockedProd = croppedVision ? [croppedVision, ...prodVision.slice(1)] : prodVision;
-        const lockedLabels = lockedProd.map((_, idx) =>
-          idx === 0
-            ? '【图 1：已锁定聚焦的我方商品本体主图（必须严格保持外形、零件数与材质比例不变）】'
-            : `【图 ${idx + 1}：我方商品多角度辅助参考图】`,
-        );
+        const lockedImgs = [...lockedProd, mockVision];
+        const lockedLabels = [
+          ...lockedProd.map((_, idx) =>
+            idx === 0
+              ? '【图 1：我方圈定商品纯净特写/主图（锁死真实材质、颜色与细节）】'
+              : `【图 ${idx + 1}：我方商品多角度辅助参考图】`,
+          ),
+          `【图 ${lockedProd.length + 1}（最后一张）：本屏参考套图（仅用于锁定本图对应商品部件的真实立体结构与准确角度防形变；背景、构图、人物与文案必须全部换新防侵权！）】`,
+        ];
         const lockedInstruction = buildLockedAntiInfringeRewriteInstruction({
           productInfo,
           brandName,
           extra,
           productCount: lockedProd.length,
-          hasMock: false,
+          hasMock: true,
           ratio: target.ratio || ratio,
           market: targetMarket,
           draftPrompt: step1Body,
           themeTag: parsedLocked.theme,
+          matchedParts: parsedLocked.matchedParts,
           subjectFingerprint: subjectFingerprintRef.current,
           detectedLogos: parsedLocked.logos,
           stripAllLogos,
         });
-        rewritten = await callOne(lockedProd, lockedInstruction, LOCKED_ANTI_INFRINGE_REWRITE_SYSTEM_PROMPT, lockedLabels);
+        rewritten = await callOne(lockedImgs, lockedInstruction, LOCKED_ANTI_INFRINGE_REWRITE_SYSTEM_PROMPT, lockedLabels);
         const cleanedLocked = extractThemeAndLogos(rewritten || step1Body);
         const finalPrompt = cleanedLocked.body || rewritten || step1Body;
         const finalTheme = parsedTheme || cleanedLocked.theme || target.themeTag;
@@ -825,8 +855,8 @@ export function ImitatePanel({
       marketGuard,
       imitateMode === 'locked_anti_infringe'
         ? stripAllLogos
-          ? '严格锁死图 1 商品本体的几何轮廓、零件数量、颜色与材质比例零形变；商品表面及整张画面 100% 白牌无标，严禁出现任何品牌文字、Logo 图形、®/™/©、水印或竞品标识'
-          : '严格锁死图 1 商品本体的几何轮廓、零件数量、颜色与材质比例零形变；彻底屏蔽一切竞品品牌文字、Logo 图形、®/™/© 或水印，仅保留我方主图原有标识'
+          ? '参考图角色铁律：图 1 为我方圈定商品本体（锁定材质与细节），最后一张参考套图仅用于锁定本屏对应商品部件的真实立体结构与准确角度（避免换角度变形）；必须 100% 保住该商品部件外形、件数与结构零形变，同时彻底更换最后一张图的构图排布、背景环境、人物道具、光线色系与文案（绝不照搬原构图）；商品表面与整张画面 100% 白牌无标，严禁出现任何品牌文字、Logo、®/™/© 或水印'
+          : '参考图角色铁律：图 1 为我方圈定商品本体（锁定材质与细节），最后一张参考套图仅用于锁定本屏对应商品部件的真实立体结构与准确角度（避免换角度变形）；必须 100% 保住该商品部件外形、件数与结构零形变，同时彻底更换最后一张图的构图排布、背景环境、人物道具、光线色系与文案（绝不照搬原构图）；彻底屏蔽一切竞品品牌文字、Logo、®/™/© 或水印，仅保留我方主图原有标识'
         : isAntiInfringe
           ? imitateMode === 'recompose_swap'
             ? '严格原创构图，严禁出现任何第三方商标、Logo 或水印'
@@ -851,8 +881,16 @@ export function ImitatePanel({
       ? (plan.selectedGoods.length ? plan.selectedGoods : fallbackGoods)
       : (plan.referenceImage ? [plan.referenceImage] : fallbackGoods);
     const goodsRefs =
-      imitateMode === 'locked_anti_infringe' && plan.needProduct && subjectCircle?.croppedDataUrl && !plan.selectedGoods.length
-        ? Array.from(new Set([subjectCircle.croppedDataUrl, ...baseGoodsRefs]))
+      imitateMode === 'locked_anti_infringe' && plan.needProduct
+        ? Array.from(
+            new Set(
+              [
+                !plan.selectedGoods.length && subjectCircle?.croppedDataUrl ? subjectCircle.croppedDataUrl : '',
+                ...baseGoodsRefs,
+                plan.referenceImage || '',
+              ].filter(Boolean),
+            ),
+          )
         : baseGoodsRefs;
 
     setGeneratingIds((prev) => (prev.includes(plan.id) ? prev : [...prev, plan.id]));
@@ -1075,7 +1113,7 @@ export function ImitatePanel({
         </div>
         <div className="ec-upload-subhint">
           {imitateMode === 'locked_anti_infringe'
-            ? '锁体防侵权（新增独立模式）：先在第 1 张主图圈定商品本体提取结构指纹与纯净特写，全套图自动锁定主体防变形，并自动清查屏蔽竞品 Logo/商标'
+            ? '锁体防侵权（新增独立模式）：在第 1 张全套主图圈出产品总清单，下面每张套图自动对号入座认出自己对应的商品部件并锁死形态/角度不变形，只把周围构图、背景、光影、文案和竞品 Logo 全部换新'
             : imitateMode === 'blind_original'
               ? '原创重构（强防侵权）：第 1 步仅提取主题与卖点，第 2 步不看竞品原图、完全围绕我方商品重画全新构图与版式，绝不串题且视觉差异最大'
               : imitateMode === 'recompose'
